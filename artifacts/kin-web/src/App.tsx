@@ -24,6 +24,7 @@ const AuthCallback = lazy(() => import("@/pages/AuthCallback"));
 
 // Marketing & Fallback Pages (Code-split)
 const Home = lazy(() => import("@/pages/home"));
+const FeaturePage = lazy(() => import("@/pages/FeaturePage"));
 const Terms = lazy(() => import("@/pages/terms"));
 const DownloadPage = lazy(() => import("@/pages/DownloadPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -53,6 +54,9 @@ function Router() {
     (location === "/landing" ||
      location === "/terms" ||
      location === "/download" ||
+     location === "/features" ||
+     location.startsWith("/features/") ||
+     location === "/group-dating" ||
      (isMarketingHost && location === "/"));
 
   if (isMarketingRoute) {
@@ -63,6 +67,9 @@ function Router() {
           <Switch>
             <Route path="/" component={Home} />
             <Route path="/landing" component={Home} />
+            <Route path="/features" component={FeaturePage} />
+            <Route path="/features/:slug" component={FeaturePage} />
+            <Route path="/group-dating" component={FeaturePage} />
             <Route path="/terms" component={Terms} />
             <Route path="/download" component={DownloadPage} />
           </Switch>
