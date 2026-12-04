@@ -136,8 +136,11 @@ export default function NotificationsScreen() {
           <Text style={[styles.heading, { color: colors.foreground }]}>Notifications</Text>
           <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Your latest KINN activity</Text>
         </View>
-        <Pressable onPress={() => void load(true)} hitSlop={12}>
-          <Feather name="refresh-cw" size={19} color={colors.primary} />
+        <Pressable onPress={() => setShowPreferences((value) => !value)} hitSlop={12} accessibilityLabel="Notification preferences">
+          <Feather name="settings" size={20} color={colors.primary} />
+        </Pressable>
+        <Pressable onPress={() => void load(true)} hitSlop={12} accessibilityLabel="Refresh notifications">
+          <Feather name="refresh-cw" size={19} color={colors.foreground} />
         </Pressable>
       </View>
 
@@ -158,7 +161,7 @@ export default function NotificationsScreen() {
       )}
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
-      ) : error ? (
+      ) : error && items.length === 0 ? (
         <View style={styles.center}>
           <Feather name="alert-circle" size={34} color={colors.mutedForeground} />
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{error}</Text>
@@ -167,6 +170,8 @@ export default function NotificationsScreen() {
           </Pressable>
         </View>
       ) : (
+        <>
+        {!!error && <Text style={{ color: "#E06B6B", paddingHorizontal: 16, paddingTop: 8, fontSize: 12 }}>{error}</Text>}
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
@@ -201,6 +206,7 @@ export default function NotificationsScreen() {
             );
           }}
         />
+        </>
       )}
     </View>
   );
