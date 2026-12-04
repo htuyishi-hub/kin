@@ -312,6 +312,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       const sharedTags = (myProfile.tags ?? []).filter((tag) => (c.tags ?? []).includes(tag)).length;
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
       const rank =
+        (incoming?.isGoldenBid ? 1000 : 0) +
         (viewerIntent === candidateIntent ? 100 : 0) +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
