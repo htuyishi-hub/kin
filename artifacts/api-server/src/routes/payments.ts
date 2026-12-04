@@ -182,7 +182,7 @@ router.post("/admin/payments/:paymentId/approve", requireAuth, async (req, res) 
       .where(
         and(
           eq(paymentsTable.id, paymentId),
-          eq(paymentsTable.productType, "marriage_room_access"),
+          eq(paymentsTable.productType, requestedPayment.productType),
           eq(paymentsTable.status, "pending"),
           eq(paymentsTable.fulfilled, false),
         ),
