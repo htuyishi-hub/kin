@@ -44,6 +44,7 @@ import {
   Gift,
   Dices,
   Lock,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from '@workspace/i18n';
 import { AccountAppealPage } from '@/components/AccountAppealPage';
