@@ -317,7 +317,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         sharedTags * 5 +
         (activeRecently ? 10 : 0);
 
-      return { c, isGoldenBid: false, incomingReaction: incoming?.reactionType ?? null, rank, distanceKm };
+      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm };
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
