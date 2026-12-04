@@ -216,6 +216,7 @@ export default function AppScreen() {
   const [isUnblurringAdmirers, setIsUnblurringAdmirers] = useState(false);
   const [matchingAdmirerId, setMatchingAdmirerId] = useState<string | null>(null);
   const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
+  const [deckLoaded, setDeckLoaded] = useState(false);
   const [webFiltersOpen, setWebFiltersOpen] = useState(false);
   const [webIntentFilter, setWebIntentFilter] = useState('');
   const [webLanguageFilter, setWebLanguageFilter] = useState('');
@@ -2769,6 +2770,7 @@ export default function AppScreen() {
 
   useEffect(() => {
     if (!token) return;
+    setDeckLoaded(false);
     const params = new URLSearchParams();
     if (webIntentFilter) params.set('intent', webIntentFilter);
     if (webLanguageFilter) params.set('language', webLanguageFilter);
@@ -2779,7 +2781,7 @@ export default function AppScreen() {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           const mapped: Candidate[] = data.map((c: any) => {
             const photos: string[] = Array.isArray(c.photos) && c.photos.length > 0
               ? c.photos
@@ -2809,9 +2811,13 @@ export default function AppScreen() {
           setDeckProfiles(mapped);
           setProfileIndex(0);
           setCardPhotoIndex(0);
+          setDeckLoaded(true);
+        } else {
+          setDeckProfiles([]);
+          setDeckLoaded(true);
         }
       })
-      .catch(() => {});
+      .catch(() => setDeckLoaded(true));
 
     apiFetch('/api/swipes/status', {
       headers: { Authorization: `Bearer ${token}` },
@@ -5802,6 +5808,14 @@ export default function AppScreen() {
         </div>
       )}
 
+      {activeTab === 'discover' && deckLoaded && deckProfiles.length === 0 && (
+        <div className="fixed inset-0 z-[65] bg-[#080D12] flex flex-col items-center justify-center px-8 text-center">
+          <div className="h-16 w-16 rounded-full border border-[#FFC629]/40 bg-[#1D2732] flex items-center justify-center text-[#FFC629] text-2xl">⌕</div>
+          <h3 className="mt-5 font-serif text-2xl font-bold text-[#F7F5EF]">No matches found</h3>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your intentions, language or interest filters. New people join KINN regularly.</p>
+          <button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
+        </div>
+      )}
       {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType={webCallType} onClose={() => setWebCallOpen(false)} />}
 
       {/* CHAT HAMBURGER DRAWER (☰) */}
