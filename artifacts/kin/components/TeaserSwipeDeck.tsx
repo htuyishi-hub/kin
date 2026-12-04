@@ -403,7 +403,7 @@ export function TeaserSwipeDeck({
         {onRefresh && (
           <TouchableOpacity style={styles.refreshButton} onPress={onRefresh} activeOpacity={0.85}>
             <Feather name="rotate-cw" size={16} color={Colors.bone} />
-            <Text style={styles.refreshButtonText}>Refresh</Text>
+            <Text style={styles.refreshButtonText}>{t("discover.refresh")}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -519,7 +519,7 @@ export function TeaserSwipeDeck({
           {isGoldenBid && (
             <View style={styles.goldenBidRibbon}>
               <Feather name="zap" size={13} color="#FFF" />
-              <Text style={styles.goldenBidRibbonText}>GOLDEN PRIORITY BID</Text>
+              <Text style={styles.goldenBidRibbonText}>{t("discover.goldenPriorityBid")}</Text>
               {currentCandidate.incoming_reaction && (
                 <View style={styles.reactionTag}>
                   <Text style={styles.reactionTagText}>
@@ -532,15 +532,15 @@ export function TeaserSwipeDeck({
 
           {/* STAMP INDICATORS */}
           <Animated.View style={[styles.stampBadge, styles.likeBadge, likeBadgeStyle]}>
-            <Text style={styles.likeBadgeText}>LIKE</Text>
+            <Text style={styles.likeBadgeText}>{t("discover.likeStamp")}</Text>
           </Animated.View>
 
           <Animated.View style={[styles.stampBadge, styles.rejectBadge, rejectBadgeStyle]}>
-            <Text style={styles.rejectBadgeText}>PASS</Text>
+            <Text style={styles.rejectBadgeText}>{t("discover.passStamp")}</Text>
           </Animated.View>
 
           <Animated.View style={[styles.stampBadge, styles.softPassBadge, passBadgeStyle]}>
-            <Text style={styles.softPassBadgeText}>14-DAY SNOOZE</Text>
+            <Text style={styles.softPassBadgeText}>{t("discover.softPassStamp")}</Text>
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
@@ -850,7 +850,7 @@ export function TeaserSwipeDeck({
         <View style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Choose a Silent Vibe</Text>
+              <Text style={styles.modalTitle}>{t("discover.silentVibeTitle")}</Text>
               <Text style={styles.modalSubtitle}>
                 No text comments allowed. Send an authentic non-verbal vibe to{" "}
                 {pendingCandidate?.firstName}.
@@ -868,8 +868,8 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#1A2E26" }]}>
                   <Feather name="award" size={28} color={Colors.gold} />
                 </View>
-                <Text style={styles.vibeLabel}>Campus</Text>
-                <Text style={styles.vibeSub}>Study & Student Life</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeCampus")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeCampusSub")}</Text>
               </TouchableOpacity>
 
               {/* Vibe 2: Coffee */}
@@ -881,8 +881,8 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#2E2419" }]}>
                   <Feather name="coffee" size={28} color="#E0A96D" />
                 </View>
-                <Text style={styles.vibeLabel}>Coffee</Text>
-                <Text style={styles.vibeSub}>Casual Kigali Meetup</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeCoffee")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeCoffeeSub")}</Text>
               </TouchableOpacity>
 
               {/* Vibe 3: Serious */}
@@ -894,8 +894,8 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#162038" }]}>
                   <Feather name="shield" size={28} color={Colors.trust} />
                 </View>
-                <Text style={styles.vibeLabel}>Serious</Text>
-                <Text style={styles.vibeSub}>Intentional Partnership</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeSerious")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeSeriousSub")}</Text>
               </TouchableOpacity>
             </View>
 
