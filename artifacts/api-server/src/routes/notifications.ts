@@ -11,6 +11,9 @@ import {
   postLikesTable,
   postsTable,
   profilesTable,
+  datingGroupMessagesTable,
+  datingGroupMatchesTable,
+  datingGroupMembersTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
@@ -46,7 +49,7 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
   }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  const items: Array<{ id: string; type: string; title: string; body: string; createdAt: Date; destination: string; matchId?: string }> = [];
+  const items: Array<{ id: string; type: string; title: string; body: string; createdAt: Date; destination: string; matchId?: string; groupMatchId?: string }> = [];
 
   if (profile?.activityNotificationsEnabled !== false) {
     const [likes, postLikes, postComments, photoComments, searches] = await Promise.all([
@@ -102,6 +105,37 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     });
   }
 
+  if (profile?.messageNotificationsEnabled !== false) {
+    const groupMessageRows = await db.select({
+      id: datingGroupMessagesTable.id,
+      groupMatchId: datingGroupMessagesTable.groupMatchId,
+      senderId: datingGroupMessagesTable.senderId,
+      senderName: profilesTable.fullName,
+      createdAt: datingGroupMessagesTable.createdAt,
+    }).from(datingGroupMessagesTable)
+      .innerJoin(datingGroupMatchesTable, eq(datingGroupMessagesTable.groupMatchId, datingGroupMatchesTable.id))
+      .innerJoin(datingGroupMembersTable, and(
+        or(eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupA), eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupB)),
+        eq(datingGroupMembersTable.userId, userId),
+        eq(datingGroupMembersTable.status, "active"),
+      ))
+      .innerJoin(profilesTable, eq(datingGroupMessagesTable.senderId, profilesTable.id))
+      .where(and(
+        ne(datingGroupMessagesTable.senderId, userId),
+        eq(datingGroupMatchesTable.status, "active"),
+        afterCursor(datingGroupMessagesTable.createdAt, sql.raw("'group-chat:' || \"dating_group_messages\".\"id\"")),
+      ))
+      .orderBy(desc(datingGroupMessagesTable.createdAt)).limit(50);
+    for (const item of groupMessageRows) items.push({
+      id: "group-chat:" + item.id,
+      type: "group_message",
+      title: item.senderName?.trim().split(/\\s+/)[0] || "Group member",
+      body: "sent a message in your group chat",
+      createdAt: item.createdAt ?? new Date(0),
+      destination: "group_chat",
+      groupMatchId: item.groupMatchId,
+    });
+  }
   const filtered = items.sort((a, b) =>
     b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)
   );
