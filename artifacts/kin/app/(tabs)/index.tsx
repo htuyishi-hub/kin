@@ -199,10 +199,11 @@ export default function DiscoverScreen() {
     candidate: TeaserCandidate,
     reaction: ReactionType,
     isGoldenBid: boolean
-  ) {
+  ): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/interests`, {
@@ -221,11 +222,11 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
-
-      setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      if (!res.ok) return false;
       const data = await res.json();
+      setSwipesRemaining((prev) => Math.max(0, prev - 1));
       if (data.matchCreated && data.matchId) {
         Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
         setMatchNotification(t("discover.matchAlert", { name: candidate.firstName }));
@@ -234,16 +235,18 @@ export default function DiscoverScreen() {
           router.push(`/match/${data.matchId}`);
         }, 1800);
       }
+      return data.recorded === true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
   // Swipe Left = Hard Reject (Permanent)
-  async function handleSwipeLeft(candidate: TeaserCandidate) {
+  async function handleSwipeLeft(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/passes`, {
@@ -260,19 +263,22 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
+      if (!res.ok) return false;
       setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      return true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
   // Swipe Down = Soft Pass (14-day temporary hide)
-  async function handleSwipeDown(candidate: TeaserCandidate) {
+  async function handleSwipeDown(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/passes`, {
@@ -289,15 +295,18 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
+      if (!res.ok) return false;
       setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      return true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
-  async function handleRewind(candidate: TeaserCandidate) {
+  async function handleRewind(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     try {
       const res = await fetch(`${apiBaseUrl}/api/swipes/rewind`, {
         method: "POST",
@@ -307,11 +316,13 @@ export default function DiscoverScreen() {
         },
         body: JSON.stringify({ targetUserId: candidate.id }),
       });
-      if (res.ok) {
-        const d = await res.json();
-        if (typeof d.remaining === "number") setSwipesRemaining(d.remaining);
-      }
-    } catch {}
+      if (!res.ok) return false;
+      const d = await res.json();
+      if (typeof d.remaining === "number") setSwipesRemaining(d.remaining);
+      return d.rewound === true;
+    } catch {
+      return false;
+    }
   }
 
   async function handleClaimWhatsAppBonus() {
