@@ -31,6 +31,7 @@ export function Navbar() {
           <a href="/#safety" className="hover:text-bone transition-colors">{isRw ? "Umutekano" : "Safety"}</a>
           <a href="/#pricing" className="hover:text-bone transition-colors">{isRw ? "Ibiciro" : "Pricing"}</a>
           <a href="/#faq" className="hover:text-bone transition-colors">FAQ</a>
+          <Link href="/support" className="hover:text-bone transition-colors">Support</Link>
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
@@ -60,6 +61,7 @@ export function Navbar() {
             <a href="/#safety" onClick={() => setMobileOpen(false)} className="hover:text-bone">{isRw ? "Umutekano" : "Safety"}</a>
             <a href="/#pricing" onClick={() => setMobileOpen(false)} className="hover:text-bone">{isRw ? "Ibiciro" : "Pricing"}</a>
             <a href="/#faq" onClick={() => setMobileOpen(false)} className="hover:text-bone">FAQ</a>
+            <Link href="/support" onClick={() => setMobileOpen(false)} className="hover:text-bone">Support</Link>
             <Link href="/download" onClick={() => setMobileOpen(false)} className="text-gold font-semibold">{isRw ? "Kuramo Android APK" : "Download Android APK"}</Link>
             <Link href="/terms" onClick={() => setMobileOpen(false)} className="hover:text-bone">{isRw ? "Amategeko" : "Terms"}</Link>
           </div>
