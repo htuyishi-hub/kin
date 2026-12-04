@@ -16,11 +16,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
-type Preferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };\n\ntype Activity = {
+type Preferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };
+
+type Activity = {
   id: string;
   kind: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search";
   title: string;
-  detail: string;\n  body?: string;
+  detail: string;
+  body?: string;
   createdAt?: string;
   destination: "likes" | "social" | "profile" | "chat";
   matchId?: string;
@@ -37,8 +40,13 @@ export default function NotificationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [items, setItems] = useState<Activity[]>([]);\n  const [preferences, setPreferences] = useState<Preferences | null>(null);\n  const [showPreferences, setShowPreferences] = useState(false);\n  const [savingPreference, setSavingPreference] = useState(false);\n  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);\n  const [loadingMore, setLoadingMore] = useState(false);
+  const [items, setItems] = useState<Activity[]>([]);
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const [showPreferences, setShowPreferences] = useState(false);
+  const [savingPreference, setSavingPreference] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
@@ -108,7 +116,8 @@ export default function NotificationsScreen() {
 
 
   const formatTime = (value?: string) => {
-    if (!value) return "";\n    if (!value) return "";\n    const date = new Date(value);
+    if (!value) return "";
+    const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     const delta = Date.now() - date.getTime();
     if (delta < 60_000) return "Just now";
@@ -160,7 +169,10 @@ export default function NotificationsScreen() {
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(item) => item.id}\n          onEndReached={() => void loadMore()}\n          onEndReachedThreshold={0.4}\n          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
+          keyExtractor={(item) => item.id}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.primary} />}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 28, flexGrow: 1 }}
           ListEmptyComponent={
@@ -195,7 +207,9 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },\n  preferences: { margin: 14, padding: 14, borderRadius: 16, borderWidth: 1 },\n  preferenceRow: { minHeight: 52, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#555" },
+  container: { flex: 1 },
+  preferences: { margin: 14, padding: 14, borderRadius: 16, borderWidth: 1 },
+  preferenceRow: { minHeight: 52, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#555" },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingBottom: 14, borderBottomWidth: 1 },
   back: { width: 34, height: 40, justifyContent: "center" },
   heading: { fontSize: 23, fontFamily: "Fraunces_700Bold" },
