@@ -310,21 +310,25 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         (myProfile.campusName && myProfile.campusName === c.campusName)
       );
       const sharedTags = (myProfile.tags ?? []).filter((tag) => (c.tags ?? []).includes(tag)).length;
+      const myLanguages = (myProfile.languages ?? []).map((language) => language.trim().toLowerCase());
+      const candidateLanguages = (c.languages ?? []).map((language) => language.trim().toLowerCase());
+      const sharedLanguages = [...new Set(myLanguages)].filter((language) => candidateLanguages.includes(language)).length;
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
       const rank =
         (incoming?.isGoldenBid ? 1000 : 0) +
         (viewerIntent === candidateIntent ? 100 : 0) +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
+        sharedLanguages * 8 +
         (activeRecently ? 10 : 0);
 
-      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm };
+      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages };
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
 
   // 7. Format Swipe Deck payload with rich profile metadata
-  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm }) => {
+  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages }) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
@@ -366,6 +370,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       voiceBioUrl: (c as any).voiceBioUrl ?? null,
       heightCm: (c as any).heightCm ?? null,
       languages: (c as any).languages ?? ["Kinyarwanda", "English"],
+      sharedLanguages,
       zodiacSign: (c as any).zodiacSign ?? null,
       isFreeTonight: Boolean((c as any).isFreeTonight),
       freeTonightNote: (c as any).freeTonightNote ?? null,
