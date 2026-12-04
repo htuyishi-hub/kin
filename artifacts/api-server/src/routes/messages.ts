@@ -217,7 +217,6 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     .where(and(
       eq(messagesTable.matchId, String(matchId)),
       eq(messagesTable.promptKey, "opening_message"),
-      isNull(messagesTable.deletedAt),
     ));
 
   const isLegacyConversation = Boolean(match.firstMessageSent) && openingMessages.length === 0;
