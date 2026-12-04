@@ -18,7 +18,7 @@ export const callSessionsTable = pgTable("call_sessions", {
 }, (table) => [
   index("idx_call_sessions_match").on(table.matchId, table.startedAt),
   index("idx_call_sessions_active").on(table.matchId, table.status),
-  uniqueIndex("idx_call_sessions_one_active_match").on(table.matchId).where(sql`${table.status} = 'active'),
+  uniqueIndex("idx_call_sessions_one_active_match").on(table.matchId).where(sql`${table.status} = 'active'`),
 ]);
 
 export const callEntitlementsTable = pgTable("call_entitlements", {
