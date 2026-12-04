@@ -205,6 +205,7 @@ export default function AppScreen() {
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [webCallOpen, setWebCallOpen] = useState(false);
+  const [webCallType, setWebCallType] = useState<'audio' | 'video'>('video');
   const [admirers, setAdmirers] = useState<any[]>([]);
   const [admirersCount, setAdmirersCount] = useState(0);
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
@@ -3984,7 +3985,7 @@ export default function AppScreen() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setWebCallOpen(true)}
+                      onClick={() => { setWebCallType("video"); setWebCallOpen(true); }}
                       title="Start a video call"
                       aria-label="Start a video call"
                       className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
@@ -3993,7 +3994,7 @@ export default function AppScreen() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setWebCallOpen(true)}
+                      onClick={() => { setWebCallType("audio"); setWebCallOpen(true); }}
                       title="Start a voice call"
                       aria-label="Start a voice call"
                       className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
@@ -5801,7 +5802,7 @@ export default function AppScreen() {
         </div>
       )}
 
-      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType="video" onClose={() => setWebCallOpen(false)} />}
+      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType={webCallType} onClose={() => setWebCallOpen(false)} />}
 
       {/* CHAT HAMBURGER DRAWER (☰) */}
       {chatMenuOpen && selectedMatch && (
