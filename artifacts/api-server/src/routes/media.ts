@@ -644,8 +644,30 @@ router.delete("/media/voice", requireAuth, async (req, res) => {
 // POST /media/voice-upload — Pre-signed upload URL for 60s chat voice notes
 router.post("/media/voice-upload", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
-  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId : userId;
-  const ext = typeof req.body?.ext === "string" ? req.body.ext.replace(/[^a-z0-9]/gi, "") : "m4a";
+  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId.trim() : "";
+  const requestedExt = typeof req.body?.ext === "string" ? req.body.ext.toLowerCase() : "m4a";
+  const ext = requestedExt === "webm" ? "webm" : requestedExt === "m4a" ? "m4a" : null;
+
+  if (!matchId || !ext) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_UPLOAD", message: "A valid match and audio format are required" });
+    return;
+  }
+
+  const [match] = await db
+    .select({ id: matchesTable.id })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      eq(matchesTable.status, "active"),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    ))
+    .limit(1);
+
+  if (!match) {
+    res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
+    return;
+  }
+
   const path = `${matchId}/${userId}-${randomUUID()}.${ext}`;
   const admin = getStorageAdmin();
   if (!admin) {
@@ -674,9 +696,25 @@ router.post("/media/voice-upload", requireAuth, async (req, res) => {
 
 // GET /media/chat-voice/url — Signed download URL for a chat voice note
 router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
   const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
-  if (!path) {
-    res.status(400).json({ error: "bad_request", message: "path is required" });
+  const [matchId, fileName, ...extraSegments] = path.split("/");
+  if (!matchId || !fileName || extraSegments.length > 0 || !/^[a-zA-Z0-9-]+\.(m4a|webm)$/.test(fileName)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_PATH", message: "A valid voice-note path is required" });
+    return;
+  }
+
+  const [match] = await db
+    .select({ id: matchesTable.id, userA: matchesTable.userA, userB: matchesTable.userB })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    ))
+    .limit(1);
+
+  if (!match || (!fileName.startsWith(`${match.userA}-`) && !fileName.startsWith(`${match.userB}-`))) {
+    res.status(404).json({ error: "not_found", code: "VOICE_NOTE_NOT_FOUND" });
     return;
   }
 
@@ -691,7 +729,7 @@ router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
     .createSignedUrl(path, 300);
 
   if (error || !data) {
-    res.status(500).json({ error: "storage_error", message: error?.message });
+    res.status(404).json({ error: "not_found", code: "VOICE_NOTE_NOT_FOUND" });
     return;
   }
 
