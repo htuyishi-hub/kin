@@ -239,7 +239,7 @@ router.get("/payments/:paymentId/status", requireAuth, async (req, res) => {
 });
 
 // POST /payments/momo/callback — callback is not trusted until MTN status is checked server-to-server.
-const const handleMoMoCallback = async (req: Request, res: Response) => {
+const handleMoMoCallback = async (req: Request, res: Response) => {
   const referenceId = typeof req.query.referenceId === "string" ? req.query.referenceId :
     typeof req.body?.referenceId === "string" ? req.body.referenceId :
     typeof req.body?.reference_id === "string" ? req.body.reference_id :
