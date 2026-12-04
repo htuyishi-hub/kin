@@ -63,7 +63,9 @@ export default function MatchesScreen() {
         }
         renderItem={({ item }) => {
           const phase = item.conversationPhase ?? 1;
-          const hoursLeft = Math.max(0, Math.round((new Date(item.expiresAt).getTime() - Date.now()) / 3600000));
+          const hoursLeft = item.expiresAt
+            ? Math.max(0, Math.round((new Date(item.expiresAt).getTime() - Date.now()) / 3600000))
+            : null;
 
           return (
             <TouchableOpacity
@@ -85,7 +87,7 @@ export default function MatchesScreen() {
                     {item.otherUserAge ? `, ${item.otherUserAge}` : ""}
                   </Text>
                   <Text style={[styles.matchTime, { color: colors.mutedForeground }]}>
-                    {t("matches.hoursLeft", { count: hoursLeft })}
+                    {hoursLeft === null ? t("matches.conversationOpen") : t("matches.hoursLeft", { count: hoursLeft })}
                   </Text>
                 </View>
                 <View style={styles.matchBottom}>
