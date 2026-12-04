@@ -18,9 +18,9 @@ import { useColors } from "@/hooks/useColors";
 
 type Preferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };\n\ntype Activity = {
   id: string;
-  kind: "like" | "comment" | "compliment";
+  kind: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search";
   title: string;
-  detail: string;
+  detail: string;\n  body?: string;
   createdAt?: string;
   destination: "likes" | "social" | "profile" | "chat";
   matchId?: string;
