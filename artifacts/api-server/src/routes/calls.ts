@@ -1,0 +1,204 @@
+import { Router } from "express";
+import { and, eq, or, sql } from "drizzle-orm";
+import { sign } from "jsonwebtoken";
+import { db, matchesTable, callSessionsTable, callEntitlementsTable } from "@workspace/db";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+
+const router = Router();
+const FREE_VIDEO_SECONDS = 120;
+
+function liveKitConfig() {
+  const url = process.env.LIVEKIT_URL?.trim();
+  const apiKey = process.env.LIVEKIT_API_KEY?.trim();
+  const apiSecret = process.env.LIVEKIT_API_SECRET?.trim();
+  if (!url || !apiKey || !apiSecret) return null;
+  return { url: url.replace(/\/$/, ""), apiKey, apiSecret };
+}
+
+function createParticipantToken(config: NonNullable<ReturnType<typeof liveKitConfig>>, room: string, userId: string, seconds: number) {
+  const now = Math.floor(Date.now() / 1000);
+  return sign({
+    iss: config.apiKey,
+    sub: userId,
+    name: userId,
+    nbf: now - 5,
+    video: { roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true },
+  }, config.apiSecret, { algorithm: "HS256", expiresIn: Math.max(30, seconds) });
+}
+
+async function removeMatchParticipants(room: string, userA: string, userB: string) {
+  const config = liveKitConfig();
+  if (!config) return;
+  const now = Math.floor(Date.now() / 1000);
+  const adminToken = sign({
+    iss: config.apiKey,
+    sub: "kinn-call-controller",
+    nbf: now - 5,
+    video: { roomAdmin: true, room },
+  }, config.apiSecret, { algorithm: "HS256", expiresIn: 60 });
+  for (const identity of [userA, userB]) {
+    try {
+      await fetch(`${config.url}/twirp/livekit.RoomService/RemoveParticipant`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ room, identity }),
+      });
+    } catch (error) {
+      console.error("[calls] Failed to remove participant", error);
+    }
+  }
+}
+
+async function getAuthorizedMatch(matchId: string, userId: string) {
+  const [match] = await db.select().from(matchesTable).where(and(
+    eq(matchesTable.id, matchId),
+    or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+  )).limit(1);
+  return match;
+}
+
+// POST /calls/start — Create a room token for a match participant.
+router.post("/calls/start", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId : "";
+  const callType = req.body?.callType === "audio" ? "audio" : "video";
+  if (!matchId) {
+    res.status(400).json({ error: "bad_request", message: "matchId is required" });
+    return;
+  }
+  const config = liveKitConfig();
+  if (!config) {
+    res.status(503).json({ error: "calls_not_configured", code: "LIVEKIT_KEYS_REQUIRED" });
+    return;
+  }
+  const match = await getAuthorizedMatch(matchId, userId);
+  if (!match || match.status !== "active") {
+    res.status(404).json({ error: "match_unavailable" });
+    return;
+  }
+  const [active] = await db.select().from(callSessionsTable).where(and(
+    eq(callSessionsTable.matchId, matchId),
+    eq(callSessionsTable.status, "active"),
+  )).limit(1);
+  if (active) {
+    res.status(409).json({ error: "call_already_active", callId: active.id });
+    return;
+  }
+
+  const [usage] = await db.select({
+    seconds: sql<number>`coalesce(sum(least(${callSessionsTable.durationSeconds}, ${callSessionsTable.freeSecondsGranted})), 0)`,
+  }).from(callSessionsTable).where(eq(callSessionsTable.matchId, matchId));
+  const freeRemaining = Math.max(0, FREE_VIDEO_SECONDS - Number(usage?.seconds ?? 0));
+  const [entitlement] = await db.select().from(callEntitlementsTable).where(and(
+    eq(callEntitlementsTable.matchId, matchId),
+    eq(callEntitlementsTable.userId, userId),
+  )).limit(1);
+  const paidAvailable = callType === "video" ? Number(entitlement?.secondsRemaining ?? 0) : Number(entitlement?.secondsRemaining ?? 0);
+  const freeGrant = callType === "video" ? Math.min(freeRemaining, 120) : 0;
+  const paidGrant = freeGrant > 0 ? 0 : paidAvailable;
+  const grantSeconds = freeGrant + paidGrant;
+  if (grantSeconds <= 0) {
+    res.status(402).json({ error: "payment_required", code: "CALL_TIME_REQUIRED", freeSecondsRemaining: freeRemaining, extensionAvailable: Boolean(process.env.CALL_EXTENSION_PRICE_RWF) });
+    return;
+  }
+
+  const roomName = `kinn-match-${matchId}`;
+  const created = await db.transaction(async (tx) => {
+    if (paidGrant > 0 && entitlement) {
+      const [reserved] = await tx.update(callEntitlementsTable)
+        .set({ secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} - ${paidGrant}`, updatedAt: new Date() })
+        .where(and(eq(callEntitlementsTable.id, entitlement.id), sql`${callEntitlementsTable.secondsRemaining} >= ${paidGrant}`))
+        .returning();
+      if (!reserved) return null;
+    }
+    const [session] = await tx.insert(callSessionsTable).values({
+      matchId,
+      initiatedBy: userId,
+      roomName,
+      status: "active",
+      startedAt: new Date(),
+      freeSecondsGranted: freeGrant,
+      paidSecondsGranted: paidGrant,
+    }).returning();
+    return session ?? null;
+  });
+  if (!created) {
+    res.status(409).json({ error: "call_credit_changed", code: "CALL_CREDIT_UNAVAILABLE" });
+    return;
+  }
+
+  const token = createParticipantToken(config, roomName, userId, grantSeconds);
+  res.status(201).json({
+    callId: created.id,
+    roomName,
+    serverUrl: config.url,
+    token,
+    callType,
+    freeSecondsGranted: freeGrant,
+    paidSecondsGranted: paidGrant,
+    durationLimitSeconds: grantSeconds,
+  });
+});
+
+// GET /calls/:callId/status — Polling also enforces the server-side time limit.
+router.get("/calls/:callId/status", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const callId = String(req.params.callId);
+  const [session] = await db.select().from(callSessionsTable).where(eq(callSessionsTable.id, callId)).limit(1);
+  if (!session) {
+    res.status(404).json({ error: "call_not_found" });
+    return;
+  }
+  const match = await getAuthorizedMatch(session.matchId, userId);
+  if (!match) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const allowed = session.freeSecondsGranted + session.paidSecondsGranted;
+  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
+  if (session.status === "active" && elapsed >= allowed) {
+    await removeMatchParticipants(session.roomName, match.userA, match.userB);
+    await db.update(callSessionsTable).set({
+      status: "ended",
+      endedAt: new Date(),
+      durationSeconds: allowed,
+    }).where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+  }
+  res.json({ callId, status: elapsed >= allowed ? "ended" : session.status, elapsedSeconds: Math.min(elapsed, allowed), durationLimitSeconds: allowed, remainingSeconds: Math.max(0, allowed - elapsed) });
+});
+
+// POST /calls/:callId/end — Close the room and return any unused purchased seconds.
+router.post("/calls/:callId/end", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const callId = String(req.params.callId);
+  const [session] = await db.select().from(callSessionsTable).where(eq(callSessionsTable.id, callId)).limit(1);
+  if (!session) {
+    res.status(404).json({ error: "call_not_found" });
+    return;
+  }
+  const match = await getAuthorizedMatch(session.matchId, userId);
+  if (!match) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
+  const allowed = session.freeSecondsGranted + session.paidSecondsGranted;
+  const used = Math.min(elapsed, allowed);
+  const paidUsed = Math.max(0, used - session.freeSecondsGranted);
+  const refund = Math.max(0, session.paidSecondsGranted - paidUsed);
+  await db.transaction(async (tx) => {
+    await tx.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: used })
+      .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+    if (refund > 0) {
+      await tx.insert(callEntitlementsTable).values({ matchId: session.matchId, userId: session.initiatedBy, secondsRemaining: refund, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [callEntitlementsTable.matchId, callEntitlementsTable.userId],
+          set: { secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} + ${refund}`, updatedAt: new Date() },
+        });
+    }
+  });
+  await removeMatchParticipants(session.roomName, match.userA, match.userB);
+  res.json({ success: true, durationSeconds: used });
+});
+
+export default router;
