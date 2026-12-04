@@ -251,6 +251,18 @@ export default function Home() {
                 : "See people who liked your profile or searched your name."}
             />
             <FeatureCard
+              icon={<Users className="w-5 h-5 text-emerald-400" />}
+              badge="Group dating"
+              title={isRw ? "Guhurira mu matsinda" : "Bring your friends. Meet their friends."}
+              desc={isRw ? "Tegura itsinda ry'inshuti muhure n'andi matsinda." : "Create a crew, meet other groups, chat together and plan a group date."}
+            />
+            <FeatureCard
+              icon={<Video className="w-5 h-5 text-sky-400" />}
+              badge="Voice & Video"
+              title={isRw ? "Hamagara mu buryo bw'amajwi cyangwa amashusho" : "Voice & Video Calls"}
+              desc={isRw ? "Ganira n'uwo mwahuye mu buryo bwihariye." : "Meet face-to-face in private in-app voice and video rooms."}
+            />
+            <FeatureCard
               icon={<MapPin className="w-5 h-5 text-emerald-400" />}
               badge="Intent Badges"
               title={isRw ? "Abanyeshuri & Abakozi 18+" : "Open to All Verified Adults"}
@@ -454,8 +466,13 @@ function FeatureCard({
   title: string;
   desc: string;
 }) {
+  const destinations: Record<string, string> = {
+    Discovery: "discover", "Live Event": "rush", Leaderboard: "discover",
+    "Chat Playground": "chat", Admirers: "secret-crush", "Intent Badges": "profiles",
+    "Group dating": "group-dating", "Voice & Video": "voice-video-calls",
+  };
   return (
-    <div className="p-7 rounded-3xl bg-ink border border-divider hover:border-gold/40 transition-colors flex flex-col gap-3">
+    <Link href={"/features/" + (destinations[badge] ?? "discover")} className="block p-7 rounded-3xl bg-ink border border-divider hover:border-gold/50 hover:-translate-y-1 transition-all duration-300 flex flex-col gap-3 group">
       <div className="flex items-center justify-between">
         <div className="w-10 h-10 rounded-2xl bg-night border border-divider flex items-center justify-center">
           {icon}
@@ -466,7 +483,8 @@ function FeatureCard({
       </div>
       <h3 className="font-serif text-xl font-bold text-bone mt-1">{title}</h3>
       <p className="text-sm text-bone-dim leading-relaxed">{desc}</p>
-    </div>
+      <span className="inline-flex items-center gap-2 text-xs font-bold text-gold mt-2">Explore feature <ArrowUpRight className="w-3.5 h-3.5"/></span>
+    </Link>
   );
 }
 
