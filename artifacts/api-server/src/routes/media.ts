@@ -648,7 +648,7 @@ router.post("/media/voice-upload", requireAuth, async (req, res) => {
   const requestedExt = typeof req.body?.ext === "string" ? req.body.ext.toLowerCase() : "m4a";
   const ext = requestedExt === "webm" ? "webm" : requestedExt === "m4a" ? "m4a" : null;
 
-  if (!matchId || !ext) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) || !ext) {
     res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_UPLOAD", message: "A valid match and audio format are required" });
     return;
   }
@@ -699,7 +699,7 @@ router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
   const [matchId, fileName, ...extraSegments] = path.split("/");
-  if (!matchId || !fileName || extraSegments.length > 0 || !/^[a-zA-Z0-9-]+\.(m4a|webm)$/.test(fileName)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) || !fileName || extraSegments.length > 0 || !/^[a-zA-Z0-9-]+\.(m4a|webm)$/.test(fileName)) {
     res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_PATH", message: "A valid voice-note path is required" });
     return;
   }
