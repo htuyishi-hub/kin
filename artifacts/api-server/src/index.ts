@@ -294,6 +294,7 @@ async function ensureDatabaseSchema() {
         match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
         initiated_by UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
         room_name TEXT NOT NULL,
+        call_type TEXT NOT NULL DEFAULT 'video',
         status TEXT NOT NULL DEFAULT 'active',
         started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         ended_at TIMESTAMPTZ,
@@ -306,6 +307,7 @@ async function ensureDatabaseSchema() {
     await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_match ON call_sessions(match_id, started_at);");
     await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_active ON call_sessions(match_id, status);");
     await pool.query("ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS paid_seconds_owner_id UUID REFERENCES profiles(id) ON DELETE SET NULL;");
+    await pool.query("ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS call_type TEXT NOT NULL DEFAULT 'video';");
     await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_call_sessions_one_active_match ON call_sessions(match_id) WHERE status = 'active';");
     await pool.query(`
       CREATE TABLE IF NOT EXISTS call_entitlements (
