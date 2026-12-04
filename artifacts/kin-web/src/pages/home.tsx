@@ -253,6 +253,12 @@ export default function Home() {
                 : "See people who liked your profile or searched your name."}
             />
             <FeatureCard
+              icon={<Sparkles className="w-5 h-5 text-gold" />}
+              badge="Golden Bid"
+              title={isRw ? "Golden Bid" : "Make your interest stand out"}
+              desc={isRw ? "Ohereza ikimenyetso cyihariye cy'uko ushaka kumenyana." : "Send a standout signal to someone you are especially interested in."}
+            />
+            <FeatureCard
               icon={<Users className="w-5 h-5 text-emerald-400" />}
               badge="Group dating"
               title={isRw ? "Guhurira mu matsinda" : "Bring your friends. Meet their friends."}
@@ -471,7 +477,7 @@ function FeatureCard({
   const destinations: Record<string, string> = {
     Discovery: "discover", "Live Event": "rush", Leaderboard: "discover",
     "Chat Playground": "chat", Admirers: "secret-crush", "Intent Badges": "profiles",
-    "Group dating": "group-dating", "Voice & Video": "voice-video-calls",
+    "Group dating": "group-dating", "Voice & Video": "voice-video-calls", "Golden Bid": "golden-bid",
   };
   return (
     <Link href={"/features/" + (destinations[badge] ?? "discover")} className="block p-7 rounded-3xl bg-ink border border-divider hover:border-gold/50 hover:-translate-y-1 transition-all duration-300 flex flex-col gap-3 group">
