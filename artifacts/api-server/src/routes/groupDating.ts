@@ -153,30 +153,33 @@ router.post("/group-dating/groups", requireAuth, async (req, res) => {
   }
 
   const name = (body.name?.trim() || (groupType === "pair" ? "Double Date" : "Group Hangout")).slice(0, 80);
-  const [group] = await db.insert(datingGroupsTable).values({
-    name,
-    groupType,
-    activity: groupType === "hangout" ? body.activity!.trim().slice(0, 100) : null,
-    activityAt: groupType === "hangout" ? activityAt : null,
-    activityLocation: body.activityLocation?.trim().slice(0, 120) || null,
-    description: body.description?.trim().slice(0, 500) ?? "",
-    city,
-    vibe: body.vibe?.trim().slice(0, 40) || "friends-first",
-    createdBy: userId,
-  }).returning();
+  const { group, invite } = await db.transaction(async (tx) => {
+    const [createdGroup] = await tx.insert(datingGroupsTable).values({
+      name,
+      groupType,
+      activity: groupType === "hangout" ? body.activity!.trim().slice(0, 100) : null,
+      activityAt: groupType === "hangout" ? activityAt : null,
+      activityLocation: body.activityLocation?.trim().slice(0, 120) || null,
+      description: body.description?.trim().slice(0, 500) ?? "",
+      city,
+      vibe: body.vibe?.trim().slice(0, 40) || "friends-first",
+      createdBy: userId,
+    }).returning();
 
-  await db.insert(datingGroupMembersTable).values({
-    groupId: group.id,
-    userId,
-    role: "owner",
-    status: "active",
+    await tx.insert(datingGroupMembersTable).values({
+      groupId: createdGroup.id,
+      userId,
+      role: "owner",
+      status: "active",
+    });
+
+    const [createdInvite] = await tx.insert(datingGroupInvitesTable).values({
+      groupId: createdGroup.id,
+      invitedBy: userId,
+      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+    }).returning();
+    return { group: createdGroup, invite: createdInvite };
   });
-
-  const [invite] = await db.insert(datingGroupInvitesTable).values({
-    groupId: group.id,
-    invitedBy: userId,
-    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-  }).returning();
 
   res.status(201).json({
     id: group.id,
@@ -273,6 +276,8 @@ router.post("/group-dating/invites/:inviteCode/accept", requireAuth, async (req,
     }
     await tx.update(datingGroupInvitesTable).set({ acceptedAt: new Date() })
       .where(eq(datingGroupInvitesTable.id, invite.id));
+    await tx.update(datingGroupsTable).set({ updatedAt: new Date() })
+      .where(eq(datingGroupsTable.id, group.id));
     return { group };
   });
 
