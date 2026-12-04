@@ -32,6 +32,7 @@ export default function MatchCallScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [paymentPending, setPaymentPending] = useState(false);
+  const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
 
@@ -134,6 +135,7 @@ export default function MatchCallScreen() {
         return;
       }
       setPaymentPending(true);
+      setPendingPaymentId(typeof data.paymentId === "string" ? data.paymentId : null);
       if (data.ussdDialerUrl) await Linking.openURL(data.ussdDialerUrl);
     } catch {
       setError("Could not open the payment request.");
@@ -147,14 +149,10 @@ export default function MatchCallScreen() {
     setBusy(true);
     setError("");
     try {
-      const paymentsResponse = await fetch(`${apiBaseUrl}/api/payments`, { headers: { Authorization: `Bearer ${token}` } });
-      const payments = paymentsResponse.ok ? await paymentsResponse.json() : [];
-      const paid = Array.isArray(payments) && payments.some((payment: any) =>
-        payment.productType === "call_extension" &&
-        payment.status === "completed" &&
-        payment.metadata?.matchId === matchId
-      );
-      if (!paid) {
+      if (!pendingPaymentId) throw new Error("No pending call payment was found.");
+      const paymentResponse = await fetch(`${apiBaseUrl}/api/payments/${pendingPaymentId}/status`, { headers: { Authorization: `Bearer ${token}` } });
+      const payment = paymentResponse.ok ? await paymentResponse.json() : null;
+      if (payment?.status !== "completed" || !payment.fulfilled) {
         setError("Payment is not confirmed yet. Please wait a moment and check again.");
         return;
       }
@@ -168,6 +166,7 @@ export default function MatchCallScreen() {
         await startCall();
       }
       setPaymentPending(false);
+      setPendingPaymentId(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not activate call time.");
     } finally {
