@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { and, eq, or, sql } from "drizzle-orm";
 import {
   db,
@@ -239,11 +239,16 @@ router.get("/payments/:paymentId/status", requireAuth, async (req, res) => {
 });
 
 // POST /payments/momo/callback — callback is not trusted until MTN status is checked server-to-server.
-router.post("/payments/momo/callback", async (req, res) => {
-  const referenceId = typeof req.body?.referenceId === "string" ? req.body.referenceId :
-    typeof req.body?.reference_id === "string" ? req.body.reference_id : "";
+const handleMoMoCallback = async (req: Request, res: Response) => {
+  const referenceId = typeof req.query.referenceId === "string" ? req.query.referenceId :
+    typeof req.body?.referenceId === "string" ? req.body.referenceId :
+    typeof req.body?.reference_id === "string" ? req.body.reference_id :
+    typeof req.headers["x-reference-id"] === "string" ? req.headers["x-reference-id"] : "";
   if (!referenceId) {
-    res.status(400).json({ error: "missing_reference" });
+    res.status(400).json({ error: "missing_reference" };
+
+router.post("/payments/momo/callback", handleMoMoCallback);
+router.put("/payments/momo/callback", handleMoMoCallback);
     return;
   }
   const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.momoReference, referenceId)).limit(1);
