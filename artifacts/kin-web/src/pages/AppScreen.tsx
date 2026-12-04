@@ -245,6 +245,7 @@ export default function AppScreen() {
     senderId: string;
     content: string;
     createdAt: string;
+    promptKey?: string | null;
     status?: 'sending' | 'sent' | 'failed';
     localPlaintext?: string;
     mediaType?: 'text' | 'voice' | 'gift' | 'game_prompt' | 'date_invite';
@@ -272,6 +273,9 @@ export default function AppScreen() {
   const [photoOrderBusy, setPhotoOrderBusy] = useState(false);
   const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [chatMessages, setChatMessages] = useState<WebChatMessage[]>([]);
+  const openingMessages = chatMessages.filter((message) => message.promptKey === 'opening_message');
+  const isOpeningStage = Boolean(selectedMatch && openingMessages.length < 2 && (!selectedMatch.firstMessageSent || openingMessages.length > 0));
+  const myOpeningMessageSent = openingMessages.some((message) => message.senderId === user?.id);
   const [inputMessage, setInputMessage] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isCompletingPhase, setIsCompletingPhase] = useState(false);
@@ -1196,6 +1200,7 @@ export default function AppScreen() {
       id: localId,
       senderId: user?.id || 'me',
       content: text,
+      promptKey: isOpeningStage ? 'opening_message' : null,
       localPlaintext: text,
       replyToId: currentReply?.id ?? null,
       replyTo: currentReply
@@ -1239,6 +1244,7 @@ export default function AppScreen() {
         body: JSON.stringify({
           content: encrypted,
           replyToId: currentReply?.id ?? null,
+          ...(isOpeningStage ? { promptKey: 'opening_message' } : {}),
         }),
       });
 
@@ -1248,7 +1254,7 @@ export default function AppScreen() {
       setChatMessages((prev) =>
         prev.map((m) =>
           m.id === localId
-            ? { ...m, id: savedMessage.id, status: 'sent', replyTo: tempMsg.replyTo }
+            ? { ...m, id: savedMessage.id, promptKey: savedMessage.promptKey ?? tempMsg.promptKey, status: 'sent', replyTo: tempMsg.replyTo }
             : m
         )
       );
@@ -4397,6 +4403,10 @@ export default function AppScreen() {
                       {t('playground.reviveMatch')}
                     </button>
                   </div>
+                ) : isOpeningStage && myOpeningMessageSent ? (
+                  <div className="pt-3 border-t border-[#353535] text-center text-xs text-[#8B949E]">
+                    {t('matches.waitingOpeningReply', { name: selectedMatch.otherUserName?.split(' ')[0] || 'your match' })}
+                  </div>
                 ) : (
                   <div className="flex items-end gap-2 pt-2 border-t border-[#353535]">
                     <button
@@ -4445,7 +4455,7 @@ export default function AppScreen() {
                     <textarea
                       ref={textareaRef}
                       rows={1}
-                      placeholder={t('matches.typeMessage')}
+                      placeholder={isOpeningStage ? t('matches.openingMessagePlaceholder') : t('matches.typeMessage')}
                       value={inputMessage}
                       maxLength={1000}
                       onChange={(e) => {
