@@ -211,10 +211,6 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden" });
     return;
   }
-  if (session.status !== "active") {
-    res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
-    return;
-  }
   const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
   const currentLimit = session.freeSecondsGranted + session.paidSecondsGranted;
   if (elapsed >= currentLimit) {
@@ -260,6 +256,10 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
   const match = await getAuthorizedMatch(session.matchId, userId);
   if (!match) {
     res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  if (session.status !== "active") {
+    res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
     return;
   }
   const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
