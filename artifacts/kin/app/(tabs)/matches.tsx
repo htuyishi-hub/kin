@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import { useGetMatches } from "@workspace/api-client-react";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
+import { Alert } from "react-native";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   ActivityIndicator,
   FlatList,
@@ -23,7 +25,25 @@ export default function MatchesScreen() {
   const isWeb = Platform.OS === "web";
   const { t } = useTranslation();
 
-  const { data: matches = [], isLoading } = useGetMatches({ query: { refetchInterval: 15000 } as any });
+  const { data: matches = [], isLoading, refetch } = useGetMatches({ query: { refetchInterval: 15000 } as any });
+  const { token } = useAuth();
+  const [controlBusyId, setControlBusyId] = useState<string | null>(null);
+  const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
+
+  const handleMatchControl = async (matchId: string, action: "extend" | "revive") => {
+    if (!token || controlBusyId) return;
+    setControlBusyId(matchId);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/matches/${matchId}/${action}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || (action === "extend" ? "Could not extend this match." : "Could not revive this match."));
+      await refetch();
+    } catch (error) {
+      Alert.alert("KINN", error instanceof Error ? error.message : "Something went wrong.");
+    } finally {
+      setControlBusyId(null);
+    }
+  };
 
   const tabBarHeight = Platform.OS === "web" ? 84 : (Platform.OS === "ios" ? 90 : 70);
   const paddingTop = isWeb ? 12 : insets.top + 8;
@@ -102,6 +122,16 @@ export default function MatchesScreen() {
                         {item.unreadCount}
                       </Text>
                     </View>
+                  )}
+                  {(item.status === "expired" || (hoursLeft === 0 && item.status !== "active")) && !(item as any).isRevived && (
+                    <TouchableOpacity onPress={() => void handleMatchControl(item.id, "revive")} disabled={controlBusyId === item.id} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: colors.primary }}>
+                      <Text style={{ color: colors.primaryForeground, fontSize: 10, fontFamily: "Inter_700Bold" }}>{controlBusyId === item.id ? "…" : "Revive 72h"}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {item.status === "active" && hoursLeft !== null && hoursLeft <= 24 && !(item as any).isExtended && (
+                    <TouchableOpacity onPress={() => void handleMatchControl(item.id, "extend")} disabled={controlBusyId === item.id} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: colors.secondary }}>
+                      <Text style={{ color: colors.foreground, fontSize: 10, fontFamily: "Inter_700Bold" }}>{controlBusyId === item.id ? "…" : "Extend 24h"}</Text>
+                    </TouchableOpacity>
                   )}
                 </View>
               </View>
