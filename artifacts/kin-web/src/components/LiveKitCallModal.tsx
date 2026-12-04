@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PhoneOff, Video, X, Mic, MicOff, Camera, CameraOff } from 'lucide-react';
+import { PhoneOff, Video, Phone, X, Mic, MicOff, Camera, CameraOff } from 'lucide-react';
 import { Room, RoomEvent, Track, type RemoteTrack, type LocalTrack } from 'livekit-client';
 import { apiFetch } from '@/lib/api';
 
@@ -61,7 +61,7 @@ function WebLiveKitStage({ session }: { session: CallSession }) {
   );
 }
 
-export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClose: () => void }) {
+export function LiveKitCallModal({ matchId, onClose, callType = 'video' }: { matchId: string; onClose: () => void; callType?: 'audio' | 'video' }) {
   const [session, setSession] = useState<CallSession | null>(null);
   const [remaining, setRemaining] = useState(120);
   const [loading, setLoading] = useState(true);
@@ -74,7 +74,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
   const start = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const response = await apiFetch('/api/calls/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matchId, callType: 'video' }) });
+      const response = await apiFetch('/api/calls/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matchId, callType }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (data.code === 'LIVEKIT_KEYS_REQUIRED') setError('LiveKit credentials are not configured yet.');
@@ -85,7 +85,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
       setSession(data); setRemaining(Number(data.remainingSeconds ?? data.durationLimitSeconds) || 0); setEnded(false);
     } catch { setError('Could not connect to KINN calls.'); }
     finally { setLoading(false); }
-  }, [matchId]);
+  }, [matchId, callType]);
 
   useEffect(() => { void start(); }, [start]);
 
@@ -149,12 +149,12 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#080D12] text-[#F7F5EF] flex flex-col p-4 sm:p-6">
-      <header className="flex items-center justify-between pb-3"><div><h2 className="font-serif text-xl font-bold">Video date</h2><p className="text-[11px] text-[#8B949E]">Private call with your KINN match</p></div><button type="button" onClick={onClose} aria-label="Close call"><X className="h-5 w-5"/></button></header>
+      <header className="flex items-center justify-between pb-3"><div><h2 className="font-serif text-xl font-bold">{callType === 'video' ? 'Video date' : 'Voice date'}</h2><p className="text-[11px] text-[#8B949E]">Private call with your KINN match</p></div><button type="button" onClick={onClose} aria-label="Close call"><X className="h-5 w-5"/></button></header>
       {session ? <>
         <WebLiveKitStage session={session}/>
-        <div className="py-3 text-center"><p className="text-[10px] font-bold tracking-widest text-[#8B949E]">{session.paidSecondsGranted > 0 ? 'PAID CALL TIME' : 'FREE VIDEO TIME'}</p><p className={`font-serif text-4xl font-bold ${remaining <= 15 ? 'text-rose-400' : 'text-[#FFC629]'}`}>{Math.floor(remaining / 60).toString().padStart(2, '0')}:{(remaining % 60).toString().padStart(2, '0')}</p><p className="text-[11px] text-[#8B949E]">Two minutes free per match. Add call time to keep talking.</p></div>
+        <div className="py-3 text-center"><p className="text-[10px] font-bold tracking-widest text-[#8B949E]">{session.paidSecondsGranted > 0 || callType === 'audio' ? 'PAID CALL TIME' : 'FREE VIDEO TIME'}</p><p className={`font-serif text-4xl font-bold ${remaining <= 15 ? 'text-rose-400' : 'text-[#FFC629]'}`}>{Math.floor(remaining / 60).toString().padStart(2, '0')}:{(remaining % 60).toString().padStart(2, '0')}</p><p className="text-[11px] text-[#8B949E]">{callType === 'video' ? 'Two minutes free per match. Add call time to keep talking.' : 'Voice calls use paid call time.'}</p></div>
         <div className="flex justify-center gap-3 pb-2"><button type="button" onClick={buyTime} disabled={busy} className="rounded-full border border-[#FFC629] px-5 py-3 text-xs font-bold text-[#FFC629]">Add call time</button><button type="button" onClick={() => void end()} className="rounded-full bg-rose-600 px-5 py-3 text-xs font-bold text-white flex items-center gap-2"><PhoneOff className="h-4 w-4"/> End call</button></div>
-      </> : <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6"><div className="h-20 w-20 rounded-full border border-[#FFC629]/50 bg-[#1D2732] flex items-center justify-center"><Video className="h-8 w-8 text-[#FFC629]"/></div>{loading ? <p className="text-sm text-[#B7B4AC]">Preparing your call…</p> : <><h3 className="font-serif text-xl font-bold">{ended ? 'Your free call time has ended' : 'Ready to connect?'}</h3><p className="max-w-sm text-xs leading-5 text-[#8B949E]">Start with two free minutes of video. If you both want to keep talking, add paid call time securely through KINN.</p><button type="button" onClick={() => void start()} disabled={busy} className="rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Start call</button><button type="button" onClick={buyTime} disabled={busy} className="rounded-full border border-[#FFC629] px-6 py-3 text-xs font-bold text-[#FFC629]">Buy more call time</button>{paymentPending && <button type="button" onClick={confirmPayment} disabled={busy} className="text-xs font-bold text-[#FFC629]">I’ve paid — check payment</button>}</>}</div>}
+      </> : <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6"><div className="h-20 w-20 rounded-full border border-[#FFC629]/50 bg-[#1D2732] flex items-center justify-center">{callType === 'video' ? <Video className="h-8 w-8 text-[#FFC629]"/> : <Phone className="h-8 w-8 text-[#FFC629]"/>}</div>{loading ? <p className="text-sm text-[#B7B4AC]">Preparing your call…</p> : <><h3 className="font-serif text-xl font-bold">{ended ? 'Your free call time has ended' : 'Ready to connect?'}</h3><p className="max-w-sm text-xs leading-5 text-[#8B949E]">Start with two free minutes of video. If you both want to keep talking, add paid call time securely through KINN.</p><button type="button" onClick={() => void start()} disabled={busy} className="rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Start call</button><button type="button" onClick={buyTime} disabled={busy} className="rounded-full border border-[#FFC629] px-6 py-3 text-xs font-bold text-[#FFC629]">Buy more call time</button>{paymentPending && <button type="button" onClick={confirmPayment} disabled={busy} className="text-xs font-bold text-[#FFC629]">I’ve paid — check payment</button>}</>}</div>}
       {error && <p role="alert" className="py-2 text-center text-xs text-rose-400">{error}</p>}
       <p className="pt-2 text-center text-[10px] text-[#66717C]">Calls are private between matched members.</p>
     </div>
