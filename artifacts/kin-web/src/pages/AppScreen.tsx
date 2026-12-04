@@ -1387,47 +1387,42 @@ export default function AppScreen() {
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
-        const blob = new Blob(chatAudioChunksRef.current, { type: 'audio/webm' });
-        let mediaUrl = '';
         try {
+          const blob = new Blob(chatAudioChunksRef.current, { type: 'audio/webm' });
+          if (blob.size === 0) throw new Error('VOICE_RECORDING_EMPTY');
+
           const uploadRes = await apiFetch('/api/media/voice-upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ matchId: selectedMatch.id, ext: 'webm' }),
           });
-          if (uploadRes.ok) {
-            const { uploadUrl, path } = await uploadRes.json();
-            const putRes = await fetch(uploadUrl, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'audio/webm' },
-              body: blob,
-            });
-            if (putRes.ok) mediaUrl = path;
+          if (!uploadRes.ok) throw new Error('VOICE_UPLOAD_URL_FAILED');
+          const { uploadUrl, path } = await uploadRes.json();
+          if (typeof uploadUrl !== 'string' || typeof path !== 'string') {
+            throw new Error('VOICE_UPLOAD_URL_INVALID');
           }
-        } catch {}
 
-        if (!mediaUrl) {
-          mediaUrl = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(String(reader.result || ''));
-            reader.readAsDataURL(blob);
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'audio/webm' },
+            body: blob,
           });
-        }
+          if (!putRes.ok) throw new Error('VOICE_UPLOAD_FAILED');
 
-        if (mediaUrl) {
           const msgRes = await apiFetch(`/api/matches/${selectedMatch.id}/messages`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({
               content: t('playground.recordVoice'),
               mediaType: 'voice',
-              mediaUrl,
+              mediaUrl: path,
             }),
           });
-          if (msgRes.ok) {
-            const saved = await msgRes.json();
-            setChatMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, { ...saved, status: 'sent' }]));
-          }
+          if (!msgRes.ok) throw new Error('VOICE_MESSAGE_SEND_FAILED');
+          const saved = await msgRes.json();
+          setChatMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, { ...saved, status: 'sent' }]));
+        } catch {
+          window.alert(t('errors.generic'));
         }
       };
       chatMediaRecorderRef.current = mr;
