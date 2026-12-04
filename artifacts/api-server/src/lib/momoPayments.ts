@@ -64,7 +64,7 @@ function requestHeaders(config: MoMoConfig, accessToken: string, referenceId?: s
     "X-Target-Environment": config.targetEnvironment,
     "Content-Type": "application/json",
     ...(referenceId ? { "X-Reference-Id": referenceId } : {}),
-    ...(includeCallback && config.callbackUrl ? { "X-Callback-Url": config.callbackUrl } : {}),
+    ...(includeCallback && config.callbackUrl ? { "X-Callback-Url": `${config.callbackUrl}${config.callbackUrl.includes("?") ? "&" : "?"}referenceId=${encodeURIComponent(referenceId ?? "")}` } : {}),
   };
 }
 
