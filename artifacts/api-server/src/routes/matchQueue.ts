@@ -37,6 +37,9 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 router.get("/match-queue", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const limit = Math.min(Number(req.query["limit"] ?? 20), 50);
+  const intentFilter = typeof req.query["intent"] === "string" ? req.query["intent"].trim().toLowerCase() : "";
+  const languageFilter = typeof req.query["language"] === "string" ? req.query["language"].trim().toLowerCase() : "";
+  const interestFilter = typeof req.query["interest"] === "string" ? req.query["interest"].trim().toLowerCase() : "";
   const marriageOnly = req.query["room"] === "marriage";
 
   const me = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
@@ -190,6 +193,9 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const candidateIntent = c.intentClass ?? c.primaryIntent;
     const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
     if (marriageOnly && !isMarriageIntent(candidateIntent)) return false;
+    if (intentFilter && !String(candidateIntent ?? "").toLowerCase().includes(intentFilter)) return false;
+    if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
+    if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
     if (
       myProfile.preferredGender !== "any" &&
