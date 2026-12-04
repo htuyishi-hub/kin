@@ -800,6 +800,27 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity
+          onPress={() => router.push("/profile-preview" as any)}
+          style={{
+            minHeight: 46,
+            marginBottom: 8,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            borderRadius: 14,
+            backgroundColor: Colors.ink,
+            borderWidth: 1,
+            borderColor: Colors.trustDim,
+          }}
+          activeOpacity={0.8}
+        >
+          <Feather name="eye" size={16} color={Colors.trust} />
+          <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+            {t("profile.previewProfile")}
+          </Text>
+        </TouchableOpacity>
 
         {/* Avatar + identity */}
         <View style={styles.identityCard}>
