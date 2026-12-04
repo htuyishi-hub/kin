@@ -81,6 +81,7 @@ export function LiveKitCallModal({ matchId, onClose, callType = 'video' }: { mat
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (data.code === 'LIVEKIT_KEYS_REQUIRED') setError('LiveKit credentials are not configured yet.');
+        else if (data.code === 'OPENING_EXCHANGE_REQUIRED') setError('Both people need to send an opening message before calls are available.');
         else if (data.code === 'CALL_TIME_REQUIRED' || data.code === 'CALL_TIME_EXPIRED') setEnded(true);
         else setError(data.message || 'Could not start the call.');
         return;
