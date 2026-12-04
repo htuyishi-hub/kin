@@ -4,6 +4,10 @@ import { profilesTable } from "./profiles";
 export const datingGroupsTable = pgTable("dating_groups", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  groupType: text("group_type").notNull().default("pair"),
+  activity: text("activity"),
+  activityAt: timestamp("activity_at", { withTimezone: true }),
+  activityLocation: text("activity_location"),
   description: text("description").notNull().default(""),
   city: text("city").notNull(),
   vibe: text("vibe").notNull().default("friends-first"),
