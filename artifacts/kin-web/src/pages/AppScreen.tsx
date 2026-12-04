@@ -128,6 +128,7 @@ interface Candidate {
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
   prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
+  badges?: Array<{ key: string; label: string }>;
 }
 
 const ALL_TAGS = [
@@ -2800,6 +2801,7 @@ export default function AppScreen() {
               voiceIntroPath: c.voiceIntroPath ?? null,
               voiceIntroDurationMs: c.voiceIntroDurationMs ?? null,
               prompts: Array.isArray(c.prompts) ? c.prompts : [],
+              badges: Array.isArray(c.badges) ? c.badges : [],
             };
           });
           setDeckProfiles(mapped);
@@ -3737,6 +3739,11 @@ export default function AppScreen() {
                           )}
 
                           {/* Bio Snippet */}
+                          {!!currentProfile.badges?.length && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {currentProfile.badges.map((badge) => <span key={badge.key} className={`rounded-full px-2 py-1 text-[9px] font-bold ${badge.key === 'marriage' ? 'bg-[#FFC629]/15 text-[#FFC629]' : 'bg-[#38BDF8]/15 text-[#7DD3FC]'}`}>{badge.label}</span>)}
+                            </div>
+                          )}
                           {currentProfile.bio && (
                             <p className="text-xs text-[#CBD5E1] line-clamp-2 mt-0.5">
                               {currentProfile.bio}
