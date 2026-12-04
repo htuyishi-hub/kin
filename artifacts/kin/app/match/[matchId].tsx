@@ -1842,6 +1842,32 @@ export default function MatchScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+            {/* Copy message. Native Android exposes Copy in the system share sheet. */}
+            {!actionTargetMessage?.deletedAt && (
+              <TouchableOpacity
+                style={[styles.actionSheetBtn, { borderBottomColor: colors.border }]}
+                onPress={async () => {
+                  const target = actionTargetMessage;
+                  setActionTargetMessage(null);
+                  if (!target) return;
+                  const messageText = decryptedMap[target.id] || target.content;
+                  try {
+                    if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(messageText);
+                      Alert.alert(t("chat.copied") || "Copied", t("chat.messageCopied") || "Message copied to clipboard.");
+                    } else {
+                      await Share.share({ message: messageText });
+                    }
+                  } catch {
+                    Alert.alert(t("errors.generic"));
+                  }
+                }}
+              >
+                <Feather name="copy" size={18} color={colors.primary} />
+                <Text style={[styles.actionSheetText, { color: colors.foreground }]}>{t("chat.copy") || "Copy"}</Text>
+              </TouchableOpacity>
+            )}
+
             {/* Reply */}
             <TouchableOpacity
               style={[styles.actionSheetBtn, { borderBottomColor: colors.border }]}
