@@ -366,6 +366,12 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       c.invitedByProfile ||
       (c.vouchCount ?? 0) >= 1
     );
+    const profileBadges = [
+      ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
+      ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
+      ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
+      ...(approvedByMap.has(c.id) ? [{ key: "community", label: "Community vouched" }] : []),
+    ];
     const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
 
@@ -382,6 +388,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       occupation: c.faculty ?? null,
       isUrStudent,
       isVerified,
+      badges: profileBadges,
       photos: candidatePhotos,
       primaryPhotoPath: candidatePhotos[0] ?? null,
       is_golden_bid: isGoldenBid,
