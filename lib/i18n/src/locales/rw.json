@@ -173,6 +173,8 @@
   },
   "discover": {
     "tabTitle": "Vumbura",
+    "subtitle": "Menya abantu ukwiye kumenya.",
+    "loading": "Turimo gushaka abantu mufite intego zihuye...",
     "goldenBids": "Golden Bids",
     "goldenBidAlert": "Golden Bid yoherejwe kuri {{name}}!",
     "matchAlert": "Wakunze {{name}}! (Mwahujwe)",
