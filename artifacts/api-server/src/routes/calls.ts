@@ -167,6 +167,53 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
   res.json({ callId, status: elapsed >= allowed ? "ended" : session.status, elapsedSeconds: Math.min(elapsed, allowed), durationLimitSeconds: allowed, remainingSeconds: Math.max(0, allowed - elapsed) });
 });
 
+// POST /calls/:callId/extend — Apply newly purchased call seconds to the active room.
+router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const callId = String(req.params.callId);
+  const [session] = await db.select().from(callSessionsTable).where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active"))).limit(1);
+  if (!session) {
+    res.status(404).json({ error: "call_not_active" });
+    return;
+  }
+  const match = await getAuthorizedMatch(session.matchId, userId);
+  if (!match) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
+  const currentLimit = session.freeSecondsGranted + session.paidSecondsGranted;
+  if (elapsed >= currentLimit) {
+    await removeMatchParticipants(session.roomName, match.userA, match.userB);
+    await db.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: currentLimit })
+      .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+    res.status(409).json({ error: "call_time_expired", code: "CALL_TIME_EXPIRED" });
+    return;
+  }
+  const extended = await db.transaction(async (tx) => {
+    const [entitlement] = await tx.select().from(callEntitlementsTable).where(and(
+      eq(callEntitlementsTable.matchId, session.matchId),
+      eq(callEntitlementsTable.userId, userId),
+    )).limit(1);
+    const seconds = Number(entitlement?.secondsRemaining ?? 0);
+    if (seconds <= 0) return 0;
+    const [reserved] = await tx.update(callEntitlementsTable)
+      .set({ secondsRemaining: 0, updatedAt: new Date() })
+      .where(and(eq(callEntitlementsTable.id, entitlement!.id), sql`${callEntitlementsTable.secondsRemaining} = ${seconds}`))
+      .returning();
+    if (!reserved) return 0;
+    await tx.update(callSessionsTable)
+      .set({ paidSecondsGranted: sql`${callSessionsTable.paidSecondsGranted} + ${seconds}` })
+      .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+    return seconds;
+  });
+  if (!extended) {
+    res.status(402).json({ error: "payment_required", code: "CALL_TIME_REQUIRED" });
+    return;
+  }
+  res.json({ success: true, addedSeconds: extended, durationLimitSeconds: currentLimit + extended });
+});
+
 // POST /calls/:callId/end — Close the room and return any unused purchased seconds.
 router.post("/calls/:callId/end", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
