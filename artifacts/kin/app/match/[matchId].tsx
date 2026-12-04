@@ -773,7 +773,7 @@ export default function MatchScreen() {
 
   const phase = match?.conversationPhase ?? 1;
   const openingMessages = (messages as any[]).filter((message) => message.promptKey === "opening_message");
-  const isOpeningStage = !match?.firstMessageSent || (openingMessages.length > 0 && openingMessages.length < 2);
+  const isOpeningStage = openingMessages.length < 2 && (!match?.firstMessageSent || openingMessages.length > 0);
   const myOpeningMessageSent = openingMessages.some((message) => message.senderId === userId);
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
