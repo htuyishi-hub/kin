@@ -537,7 +537,16 @@
     "voiceDuration": "{{seconds}}s",
     "voiceLimit": "Max 30s",
     "movePhotoUp": "Move photo up",
-    "movePhotoDown": "Move photo down"
+    "movePhotoDown": "Move photo down",
+    "previewProfile": "Preview public profile",
+    "previewSubtitle": "See how your profile appears to other members",
+    "previewTitle": "Your public profile",
+    "aboutMe": "ABOUT ME",
+    "interests": "INTERESTS",
+    "morePhotos": "More photos",
+    "lockedPhotos": "More photos unlock after a mutual connection",
+    "noBio": "Add a short bio so people can get to know you.",
+    "noInterests": "Choose a few interests to show what makes you you."
   },
   "tags": {
     "faith": "Faith",
