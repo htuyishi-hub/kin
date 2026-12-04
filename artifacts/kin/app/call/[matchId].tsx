@@ -51,6 +51,7 @@ export default function MatchCallScreen() {
         if (response.status === 402) setEnded(true);
         if (data.code === "LIVEKIT_KEYS_REQUIRED") setError("LiveKit is not configured yet. Add the server URL, API key and API secret to enable calls.");
         else if (data.code === "CALL_TIME_REQUIRED") setError("Your free video time has been used. Purchase more call time to continue.");
+        else if (data.code === "OPENING_EXCHANGE_REQUIRED") setError("Both people need to send an opening message before calls are available.");
         else if (data.code === "CALL_TIME_EXPIRED") setEnded(true);
         else if (!data.code) setError(data.message || "Could not start this call.");
         return;
