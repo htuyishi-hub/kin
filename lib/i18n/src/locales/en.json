@@ -187,6 +187,8 @@
     "vibeCoffeeSub": "Casual Kigali Meetup",
     "vibeSerious": "Serious",
     "vibeSeriousSub": "Intentional Partnership",
+    "goldenBidToggle": "Boost as Golden Bid",
+    "goldenBidDescription": "Move your profile to the top of their stack ({{count}} left)",
     "goldenBids": "Golden Bids",
     "goldenBidAlert": "Golden Bid sent to {{name}}!",
     "matchAlert": "You liked {{name}}! (It's a Match)",
