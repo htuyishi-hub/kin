@@ -299,11 +299,14 @@ async function ensureDatabaseSchema() {
         ended_at TIMESTAMPTZ,
         duration_seconds INTEGER NOT NULL DEFAULT 0,
         free_seconds_granted INTEGER NOT NULL DEFAULT 0,
-        paid_seconds_granted INTEGER NOT NULL DEFAULT 0
+        paid_seconds_granted INTEGER NOT NULL DEFAULT 0,
+        paid_seconds_owner_id UUID REFERENCES profiles(id) ON DELETE SET NULL
       );
     `);
     await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_match ON call_sessions(match_id, started_at);");
     await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_active ON call_sessions(match_id, status);");
+    await pool.query("ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS paid_seconds_owner_id UUID REFERENCES profiles(id) ON DELETE SET NULL;");
+    await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_call_sessions_one_active_match ON call_sessions(match_id) WHERE status = 'active';");
     await pool.query(`
       CREATE TABLE IF NOT EXISTS call_entitlements (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
