@@ -118,6 +118,17 @@ function FeatureDetail({ feature }: { feature: Feature }) {
           <div className="grid md:grid-cols-3 gap-5">{feature.steps.map((step, index) => <div key={step} className="rounded-3xl border border-divider bg-night p-7"><span className="text-4xl font-serif text-gold/70">0{index+1}</span><p className="text-lg font-semibold mt-8 leading-7">{step}</p></div>)}</div>
         </div>
       </section>
+      <section className="bg-ink border-y border-divider py-20">
+        <div className="container mx-auto px-4 lg:px-8 max-w-3xl">
+          <p className="text-xs tracking-[.2em] uppercase text-gold font-bold mb-4 text-center">Need to know</p>
+          <h2 className="text-3xl md:text-5xl font-bold text-center mb-10">Frequently asked questions</h2>
+          <div className="space-y-3">
+            <details className="rounded-2xl border border-divider bg-night p-5"><summary className="cursor-pointer font-semibold">How do I access this feature?</summary><p className="text-sm leading-7 text-bone-dim mt-4">Open KINN and navigate to the section shown in this guide. If the feature is not available to your account, check eligibility or contact support.</p></details>
+            <details className="rounded-2xl border border-divider bg-night p-5"><summary className="cursor-pointer font-semibold">Does this feature guarantee a match?</summary><p className="text-sm leading-7 text-bone-dim mt-4">No. KINN features help people express interest and connect, but a match or conversation always depends on mutual interest and the relevant account controls.</p></details>
+            <details className="rounded-2xl border border-divider bg-night p-5"><summary className="cursor-pointer font-semibold">Where can I get help?</summary><p className="text-sm leading-7 text-bone-dim mt-4">Visit the dedicated KINN Support page for account, feature, payment, privacy and safety assistance.</p><Link href="/support" className="inline-flex mt-3 text-gold font-semibold">Visit KINN Support <ArrowUpRight className="w-4 h-4 ml-1"/></Link></details>
+          </div>
+        </div>
+      </section>
       <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-20">
         <div className="rounded-[2rem] border border-gold/25 bg-gradient-to-br from-gold/10 to-transparent p-8 md:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
           <div><p className="text-xs uppercase tracking-[.2em] text-gold font-bold mb-3">The KINN difference</p><h2 className="text-3xl md:text-4xl font-bold max-w-2xl">{feature.promise}</h2></div>
