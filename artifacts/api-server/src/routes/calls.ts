@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { and, eq, or, sql } from "drizzle-orm";
 import { sign } from "jsonwebtoken";
-import { db, matchesTable, callSessionsTable, callEntitlementsTable } from "@workspace/db";
+import { db, matchesTable, profilesTable, callSessionsTable, callEntitlementsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { sendPushNotification } from "../lib/notifications.js";
 
 const router = Router();
 const FREE_VIDEO_SECONDS = 120;
@@ -38,7 +39,7 @@ async function removeMatchParticipants(room: string, userA: string, userB: strin
   }, config.apiSecret, { algorithm: "HS256", expiresIn: 60 });
   for (const identity of [userA, userB]) {
     try {
-      await fetch(`${config.url}/twirp/livekit.RoomService/RemoveParticipant`, {
+      await fetch(`${config.url.replace(/^wss:/, "https:").replace(/^ws:/, "http:")}/twirp/livekit.RoomService/RemoveParticipant`, {
         method: "POST",
         headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ room, identity }),
@@ -149,6 +150,14 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   }
 
   const token = createParticipantToken(config, roomName, userId, grantSeconds);
+  const recipientId = match.userA === userId ? match.userB : match.userA;
+  const [recipient] = await db.select({ pushNotificationToken: profilesTable.pushNotificationToken }).from(profilesTable).where(eq(profilesTable.id, recipientId)).limit(1);
+  void sendPushNotification({
+    to: recipient?.pushNotificationToken,
+    title: callType === "video" ? "Incoming video call" : "Incoming voice call",
+    body: "Your KINN match is inviting you to talk.",
+    data: { type: "incoming_call", matchId, callType },
+  });
   res.status(201).json({
     callId: created.id,
     roomName,
@@ -200,6 +209,10 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
   const match = await getAuthorizedMatch(session.matchId, userId);
   if (!match) {
     res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  if (session.status !== "active") {
+    res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
     return;
   }
   const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
