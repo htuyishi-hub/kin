@@ -22,7 +22,7 @@ type Activity = {
   id: string;
   type: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search";
   title: string;
-  detail: string;
+  detail?: string;
   body?: string;
   createdAt?: string;
   destination: "likes" | "social" | "profile" | "chat";
