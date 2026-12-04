@@ -604,33 +604,54 @@ export default function ProfileScreen() {
   };
 
   const [primaryPhotoUrl, setPrimaryPhotoUrl] = useState<string | null>(null);
-  const [photoSlots, setPhotoSlots] = useState<PhotoSlot[]>([
-    { id: null, publicUrl: null, storagePath: null, isPrimary: true,  sortOrder: 0 },
-    { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: 1 },
-    { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: 2 },
-  ]);
+  const [photoSlots, setPhotoSlots] = useState<PhotoSlot[]>(
+    Array.from({ length: 6 }, (_, sortOrder) => ({
+      id: null, publicUrl: null, storagePath: null, isPrimary: sortOrder === 0, sortOrder,
+    }))
+  );
 
-  const tabBarH  = Platform.OS === "ios" ? 80 : 64;
+  const tabBarH = Platform.OS === "ios" ? 80 : 64;
   const paddingT = insets.top + 16;
   const paddingB = tabBarH + insets.bottom + 24;
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetch(`${apiBaseUrl}/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("PHOTO_LIST_FAILED");
+        return response.json();
+      })
+      .then((data) => {
+        if (!active || !Array.isArray(data.photos)) return;
+        const loaded = data.photos.map((photo: any) => ({
+          id: String(photo.id),
+          publicUrl: photo.url ?? null,
+          storagePath: photo.storagePath ?? null,
+          isPrimary: Boolean(photo.isPrimary),
+          sortOrder: Number(photo.sortOrder ?? 0),
+        }));
+        const normalized = Array.from({ length: 6 }, (_, sortOrder) =>
+          loaded.find((photo: PhotoSlot) => photo.sortOrder === sortOrder) ?? {
+            id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder,
+          }
+        );
+        setPhotoSlots(normalized);
+        setPrimaryPhotoUrl(normalized.find((photo) => photo.isPrimary)?.publicUrl ?? null);
+      })
+      .catch(() => {})
+    return () => { active = false; };
+  }, [token, apiBaseUrl]);
 
   const handleAvatarUpload = (publicUrl: string, storagePath: string) => {
     setPrimaryPhotoUrl(publicUrl);
     addPhoto({ data: { publicUrl, storagePath, isPrimary: true } as any });
-    setPhotoSlots(prev =>
-      prev.map(s => s.sortOrder === 0
-        ? { ...s, publicUrl, storagePath }
-        : s
-      )
-    );
+    setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, publicUrl, storagePath } : s));
   };
 
   const handlePhotoGridChange = (updated: PhotoSlot[]) => {
     setPhotoSlots(updated);
-    const primary = updated.find(s => s.isPrimary && s.publicUrl);
-    if (primary) {
-      addPhoto({ data: { publicUrl: primary.publicUrl!, storagePath: primary.storagePath!, isPrimary: true } as any });
-    }
+    setPrimaryPhotoUrl(updated.find(s => s.isPrimary)?.publicUrl ?? null);
   };
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
