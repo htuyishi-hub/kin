@@ -187,6 +187,8 @@
     "vibeCoffeeSub": "Guhurira i Kigali bisanzwe",
     "vibeSerious": "Umubano ukomeye",
     "vibeSeriousSub": "Umubano ugamije kubaka ejo hazaza",
+    "goldenBidToggle": "Ohereza Golden Bid",
+    "goldenBidDescription": "Shyira umwirondoro wawe imbere mu bo azabona (hasigaye {{count}})",
     "goldenBids": "Golden Bids",
     "goldenBidAlert": "Golden Bid yoherejwe kuri {{name}}!",
     "matchAlert": "Wakunze {{name}}! (Mwahujwe)",
