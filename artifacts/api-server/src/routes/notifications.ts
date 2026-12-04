@@ -55,10 +55,10 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
         .from(nameSearchesTable).where(and(eq(nameSearchesTable.targetProfileId, userId), eq(nameSearchesTable.isAnonymous, false), before ? lt(nameSearchesTable.createdAt, before) : undefined))
         .orderBy(desc(nameSearchesTable.createdAt)).limit(50),
     ]);
-    for (const item of likes) items.push({ id: `like:${item.id}`, type: item.isGoldenBid ? "golden_bid" : "like", title: item.actorName?.trim().split(/\\s+/)[0] || "Someone", body: item.isGoldenBid ? "sent you a Golden Bid" : "liked your profile", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
-    for (const item of postLikes) items.push({ id: `post-like:${item.id}:${item.actorId}`, type: "post_like", title: item.actorName?.trim().split(/\\s+/)[0] || "A KINN member", body: "liked your post", createdAt: item.createdAt ?? new Date(0), destination: "social" });
-    for (const item of postComments) items.push({ id: `post-comment:${item.id}`, type: "comment", title: item.actorName?.trim().split(/\\s+/)[0] || "A KINN member", body: `commented: ${item.text.slice(0, 100)}`, createdAt: item.createdAt, destination: "social" });
-    for (const item of photoComments) items.push({ id: `photo-comment:${item.id}`, type: "compliment", title: item.actorName?.trim().split(/\\s+/)[0] || "Someone", body: item.text || "commented on your photo", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
+    for (const item of likes) items.push({ id: `like:${item.id}`, type: item.isGoldenBid ? "golden_bid" : "like", title: item.actorName?.trim().split(/\s+/)[0] || "Someone", body: item.isGoldenBid ? "sent you a Golden Bid" : "liked your profile", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
+    for (const item of postLikes) items.push({ id: `post-like:${item.id}:${item.actorId}`, type: "post_like", title: item.actorName?.trim().split(/\s+/)[0] || "A KINN member", body: "liked your post", createdAt: item.createdAt ?? new Date(0), destination: "social" });
+    for (const item of postComments) items.push({ id: `post-comment:${item.id}`, type: "comment", title: item.actorName?.trim().split(/\s+/)[0] || "A KINN member", body: `commented: ${item.text.slice(0, 100)}`, createdAt: item.createdAt, destination: "social" });
+    for (const item of photoComments) items.push({ id: `photo-comment:${item.id}`, type: "compliment", title: item.actorName?.trim().split(/\s+/)[0] || "Someone", body: item.text || "commented on your photo", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
     for (const item of searches) items.push({ id: `profile-search:${item.id}`, type: "profile_search", title: "Someone", body: "searched for your profile", createdAt: item.createdAt ?? new Date(0), destination: "profile" });
   }
 
@@ -82,7 +82,7 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     for (const item of messageRows) items.push({
       id: `message:${item.id}`,
       type: "message",
-      title: item.senderName?.trim().split(/\\s+/)[0] || "Your match",
+      title: item.senderName?.trim().split(/\s+/)[0] || "Your match",
       body: "sent you a message",
       createdAt: item.createdAt ?? new Date(0),
       destination: "chat",
