@@ -1,9 +1,11 @@
 import { Router } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import {
   db,
   paymentsTable,
   profilesTable,
+  matchesTable,
+  callEntitlementsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { createMoMoPaymentRequest } from "../lib/momoPayments.js";
@@ -13,6 +15,16 @@ const router = Router();
 const PRODUCT_PRICES: Record<string, number> = {
   marriage_room_access: 4000,
 };
+
+function callExtensionPrice(): number {
+  const value = Number(process.env.CALL_EXTENSION_PRICE_RWF);
+  return Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+function callExtensionSeconds(): number {
+  const value = Number(process.env.CALL_EXTENSION_SECONDS ?? 300);
+  return Number.isInteger(value) && value >= 60 && value <= 3600 ? value : 300;
+}
 
 const adminIds = new Set(
   (process.env.ADMIN_USER_IDS ?? "")
@@ -52,12 +64,33 @@ router.post("/payments/initiate", requireAuth, async (req, res) => {
     return;
   }
 
-  if (productType !== "marriage_room_access") {
-    res.status(410).json({ error: "payment_disabled", code: "NON_MARRIAGE_PAYMENTS_DISABLED" });
+  if (productType !== "marriage_room_access" && productType !== "call_extension") {
+    res.status(410).json({ error: "payment_disabled", code: "PRODUCT_PAYMENT_DISABLED" });
     return;
   }
 
-  if (!PRODUCT_PRICES[productType]) {
+  const amountRwf = productType === "call_extension" ? callExtensionPrice() : PRODUCT_PRICES[productType] ?? 0;
+  if (productType === "call_extension") {
+    const matchId = typeof req.body?.matchId === "string" ? req.body.matchId : "";
+    if (!matchId) {
+      res.status(400).json({ error: "bad_request", message: "matchId is required" });
+      return;
+    }
+    const [match] = await db.select().from(matchesTable).where(and(
+      eq(matchesTable.id, matchId),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    )).limit(1);
+    if (!match || match.status !== "active") {
+      res.status(404).json({ error: "match_unavailable" });
+      return;
+    }
+    if (!amountRwf) {
+      res.status(503).json({ error: "payment_not_configured", code: "CALL_EXTENSION_PRICE_REQUIRED" });
+      return;
+    }
+  }
+
+  if (!amountRwf) {
     res.status(400).json({ error: "bad_request", message: "Invalid productType" });
     return;
   }
@@ -67,7 +100,7 @@ router.post("/payments/initiate", requireAuth, async (req, res) => {
     .from(paymentsTable)
     .where(and(
       eq(paymentsTable.userId, userId),
-      eq(paymentsTable.productType, "marriage_room_access"),
+      eq(paymentsTable.productType, productType),
       eq(paymentsTable.status, "pending"),
     ))
     .limit(1);
@@ -76,8 +109,8 @@ router.post("/payments/initiate", requireAuth, async (req, res) => {
     return;
   }
 
-  const amountRwf = PRODUCT_PRICES[productType]!;
-  const request = await createMoMoPaymentRequest(userId, productType, amountRwf);
+  const metadata = productType === "call_extension" ? { matchId: String(req.body.matchId), seconds: callExtensionSeconds() } : {};
+  const request = await createMoMoPaymentRequest(userId, productType, amountRwf, metadata);
   res.status(202).json(request);
 });
 
@@ -130,8 +163,8 @@ router.post("/admin/payments/:paymentId/approve", requireAuth, async (req, res) 
     res.status(404).json({ error: "not_found", code: "PAYMENT_NOT_FOUND" });
     return;
   }
-  if (requestedPayment.productType !== "marriage_room_access") {
-    res.status(410).json({ error: "payment_disabled", code: "NON_MARRIAGE_PAYMENTS_DISABLED" });
+  if (requestedPayment.productType !== "marriage_room_access" && requestedPayment.productType !== "call_extension") {
+    res.status(410).json({ error: "payment_disabled", code: "PRODUCT_PAYMENT_DISABLED" });
     return;
   }
 
@@ -156,22 +189,27 @@ router.post("/admin/payments/:paymentId/approve", requireAuth, async (req, res) 
       .returning();
 
     if (!payment) return null;
-    if (payment.amountRwf !== PRODUCT_PRICES.marriage_room_access) {
-      throw new Error("Invalid marriage room payment");
+    if (payment.productType === "marriage_room_access") {
+      if (payment.amountRwf !== PRODUCT_PRICES.marriage_room_access) throw new Error("Invalid marriage room payment");
+      const [profile] = await tx.select({ marriageRoomUntil: profilesTable.marriageRoomUntil }).from(profilesTable).where(eq(profilesTable.id, payment.userId)).limit(1);
+      if (!profile) throw new Error("Marriage room profile is unavailable");
+      const accessStart = Math.max(Date.now(), profile.marriageRoomUntil?.getTime() ?? 0);
+      const accessUntil = new Date(accessStart);
+      accessUntil.setUTCMonth(accessUntil.getUTCMonth() + 2);
+      await tx.update(profilesTable).set({ marriageRoomUntil: accessUntil }).where(eq(profilesTable.id, payment.userId));
+    } else if (payment.productType === "call_extension") {
+      if (payment.amountRwf !== callExtensionPrice()) throw new Error("Invalid call extension payment");
+      const matchId = typeof payment.metadata?.matchId === "string" ? payment.metadata.matchId : "";
+      const seconds = Number(payment.metadata?.seconds ?? callExtensionSeconds());
+      if (!matchId || !Number.isInteger(seconds) || seconds < 60 || seconds > 3600) throw new Error("Invalid call extension metadata");
+      const [match] = await tx.select().from(matchesTable).where(and(eq(matchesTable.id, matchId), or(eq(matchesTable.userA, payment.userId), eq(matchesTable.userB, payment.userId)))).limit(1);
+      if (!match || match.status !== "active") throw new Error("Call extension match is unavailable");
+      await tx.insert(callEntitlementsTable).values({ matchId, userId: payment.userId, secondsRemaining: seconds, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [callEntitlementsTable.matchId, callEntitlementsTable.userId],
+          set: { secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} + ${seconds}`, updatedAt: new Date() },
+        });
     }
-    const [profile] = await tx
-      .select({ marriageRoomUntil: profilesTable.marriageRoomUntil })
-      .from(profilesTable)
-      .where(eq(profilesTable.id, payment.userId))
-      .limit(1);
-    if (!profile) throw new Error("Marriage room profile is unavailable");
-    const accessStart = Math.max(Date.now(), profile.marriageRoomUntil?.getTime() ?? 0);
-    const accessUntil = new Date(accessStart);
-    accessUntil.setUTCMonth(accessUntil.getUTCMonth() + 2);
-    await tx
-      .update(profilesTable)
-      .set({ marriageRoomUntil: accessUntil })
-      .where(eq(profilesTable.id, payment.userId));
 
     return payment;
   });
