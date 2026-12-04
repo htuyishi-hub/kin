@@ -14,6 +14,8 @@ import {
   ArrowUpRight,
   Lock,
   Smartphone,
+  Users,
+  Video,
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/pwa-install-button";
 import { RwandaMapAnimation } from "@/components/rwanda-map";
