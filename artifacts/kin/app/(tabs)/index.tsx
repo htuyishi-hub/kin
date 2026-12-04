@@ -34,6 +34,10 @@ export default function DiscoverScreen() {
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState(getCurrentLanguage());
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
+  const [filtersVisible, setFiltersVisible] = useState(false);
+  const [intentFilter, setIntentFilter] = useState("");
+  const [languageFilter, setLanguageFilter] = useState("");
+  const [interestFilter, setInterestFilter] = useState("");
 
   const apiBaseUrl =
     process.env.EXPO_PUBLIC_API_URL ??
@@ -70,7 +74,11 @@ export default function DiscoverScreen() {
     isLoading,
     refetch,
   } = useGetMatchQueue(
-    {},
+    {
+      intent: intentFilter || undefined,
+      language: languageFilter || undefined,
+      interest: interestFilter || undefined,
+    },
     {
       query: {
         staleTime: 30_000,
@@ -360,6 +368,15 @@ export default function DiscoverScreen() {
         <View style={styles.headerRight}>
           <TouchableOpacity
             style={styles.refreshBtn}
+            onPress={() => setFiltersVisible(true)}
+            activeOpacity={0.8}
+            accessibilityLabel="Discovery filters"
+            accessibilityRole="button"
+          >
+            <Feather name="sliders" size={18} color={intentFilter || languageFilter || interestFilter ? Colors.gold : Colors.bone} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.refreshBtn}
             onPress={() => router.push("/(tabs)/admirers")}
             activeOpacity={0.8}
             accessibilityLabel={t("activity.title")}
@@ -496,6 +513,55 @@ export default function DiscoverScreen() {
           />
         </View>
       )}
+
+      <Modal visible={filtersVisible} transparent animationType="slide" onRequestClose={() => setFiltersVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: Colors.ink, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 18, maxHeight: "82%" }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22 }}>Discovery filters</Text>
+              <TouchableOpacity onPress={() => setFiltersVisible(false)}><Feather name="x" size={22} color={Colors.bone} /></TouchableOpacity>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>RELATIONSHIP INTENTION</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {[["","Any"],["marriage","Marriage"],["serious","Serious"],["casual","Casual"]].map(([value,label]) => (
+                  <TouchableOpacity key={value || "any-intent"} onPress={() => setIntentFilter(value)} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 99, backgroundColor: intentFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: intentFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>SPOKEN LANGUAGE</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {[["","Any"],["Kinyarwanda","Kinyarwanda"],["English","English"],["French","French"],["Swahili","Swahili"]].map(([value,label]) => (
+                  <TouchableOpacity key={value || "any-language"} onPress={() => setLanguageFilter(value)} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 99, backgroundColor: languageFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: languageFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>SHARED INTEREST</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {["faith","family","career","education","business","travel","music","football","humor","kindness","honesty","nature","cooking","reading","art","fitness","technology","culture"].map((value) => (
+                  <TouchableOpacity key={value} onPress={() => setInterestFilter(interestFilter === value ? "" : value)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, backgroundColor: interestFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: interestFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 11 }}>{value[0]?.toUpperCase()}{value.slice(1)}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <TouchableOpacity onPress={() => { setIntentFilter(""); setLanguageFilter(""); setInterestFilter(""); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.inkRaised, alignItems: "center" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setFiltersVisible(false); void refetch(); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.trust, alignItems: "center" }}>
+                <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold" }}>Show matches</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* OUT OF SWIPES MODAL */}
       <Modal
