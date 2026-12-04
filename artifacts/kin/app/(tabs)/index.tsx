@@ -64,7 +64,7 @@ export default function DiscoverScreen() {
     };
   }, [apiBaseUrl, token]);
 
-  const { data: myProfile } = useGetMe();
+  const { data: myProfile, refetch: refetchMyProfile } = useGetMe();
   const {
     data: queue = [],
     isLoading,
@@ -227,6 +227,7 @@ export default function DiscoverScreen() {
       if (!res.ok) return false;
       const data = await res.json();
       setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      if (isGoldenBid) void refetchMyProfile();
       if (data.matchCreated && data.matchId) {
         Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
         setMatchNotification(t("discover.matchAlert", { name: candidate.firstName }));
