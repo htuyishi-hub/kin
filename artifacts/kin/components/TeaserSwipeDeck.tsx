@@ -261,7 +261,7 @@ export function TeaserSwipeDeck({
     setInfoModalVisible(false);
     translationX.value = 0;
     translationY.value = 0;
-  }, [candidateIdsKey]);
+  }, [candidateIdsKey, translationX, translationY]);
 
   const currentCandidate = candidates[currentIndex];
   const nextCandidate = candidates[currentIndex + 1];
