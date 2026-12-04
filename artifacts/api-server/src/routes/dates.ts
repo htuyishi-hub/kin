@@ -47,6 +47,23 @@ router.post("/matches/:matchId/date-invite", requireAuth, async (req, res) => {
     return;
   }
 
+  // Keep date invitations inside the unlocked conversation, after both opening messages.
+  const openingMessages = await db
+    .select({ senderId: messagesTable.senderId })
+    .from(messagesTable)
+    .where(and(
+      eq(messagesTable.matchId, String(matchId)),
+      eq(messagesTable.promptKey, "opening_message"),
+    ));
+  if (!match.firstMessageSent || openingMessages.length === 1) {
+    res.status(409).json({
+      error: "opening_exchange_required",
+      code: "OPENING_EXCHANGE_REQUIRED",
+      message: "Both people must send an opening message before planning a date.",
+    });
+    return;
+  }
+
   const recipientId = match.userA === userId ? match.userB : match.userA;
   const area = spotArea || "Kigali";
 
