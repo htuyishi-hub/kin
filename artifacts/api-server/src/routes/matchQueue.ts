@@ -83,6 +83,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
+        eq(profilesTable.hideFromPeople, false),
         eq(profilesTable.onboardingComplete, true),
         eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
