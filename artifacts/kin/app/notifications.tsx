@@ -20,7 +20,7 @@ type Preferences = { messageNotificationsEnabled: boolean; activityNotifications
 
 type Activity = {
   id: string;
-  kind: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search";
+  type: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search";
   title: string;
   detail: string;
   body?: string;
@@ -183,7 +183,7 @@ export default function NotificationsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const icon = item.kind === "message" ? "message-circle" : item.kind === "comment" ? "message-square" : item.kind === "compliment" ? "gift" : "heart";
+            const icon = item.type === "message" ? "message-circle" : item.type === "comment" ? "message-square" : item.type === "compliment" ? "gift" : "heart";
             return (
               <Pressable
                 onPress={() => item.destination === "chat" && item.matchId ? router.push({ pathname: "/match/[matchId]", params: { matchId: item.matchId } }) : router.push(item.destination === "social" ? "/(tabs)/social" : item.destination === "profile" ? "/(tabs)/profile" : "/(tabs)/admirers")}
