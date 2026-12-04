@@ -103,14 +103,19 @@ export function StoriesBar({ token }: { token: string | null }) {
 
   async function handlePinHighlight(category: string) {
     if (!token || !currentStory) return;
-    await apiFetch(`/api/stories/${currentStory.id}/highlight`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ category }),
-    }).catch(() => {});
-    setPinSaved(true);
-    setTimeout(() => setPinSaved(false), 1800);
-    fetchStories();
+    try {
+      const response = await apiFetch(`/api/stories/${currentStory.id}/highlight`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ category }),
+      });
+      if (!response.ok) throw new Error('STORY_HIGHLIGHT_FAILED');
+      setPinSaved(true);
+      setTimeout(() => setPinSaved(false), 1800);
+      await fetchStories();
+    } catch {
+      window.alert(t('errors.generic'));
+    }
   }
 
   async function handlePostStory() {
@@ -122,11 +127,12 @@ export function StoriesBar({ token }: { token: string | null }) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ caption: caption.trim(), locationName: locationName.trim() }),
       });
-      if (res.ok) {
-        setAddOpen(false);
-        setCaption('');
-        await fetchStories();
-      }
+      if (!res.ok) throw new Error('STORY_POST_FAILED');
+      setAddOpen(false);
+      setCaption('');
+      await fetchStories();
+    } catch {
+      window.alert(t('errors.generic'));
     } finally {
       setPosting(false);
     }
