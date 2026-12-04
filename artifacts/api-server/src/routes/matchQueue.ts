@@ -98,7 +98,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
             db
               .select()
               .from(interestsTable)
-              .where(and(eq(interestsTable.fromUser, userId), eq(interestsTable.toUser, profilesTable.id)))
+              .where(and(eq(interestsTable.fromUser, profilesTable.id), eq(interestsTable.toUser, userId)))
           )
         ),
         // Exclude profiles I already liked
