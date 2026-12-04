@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +17,7 @@ export default function GroupDatingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { token, userId } = useAuth();
+  const params = useLocalSearchParams<{ matchId?: string }>();
   const [groups, setGroups] = useState<Group[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
@@ -123,6 +124,20 @@ export default function GroupDatingScreen() {
       setMessages(data.messages ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open group chat."); }
   };
+
+  useEffect(() => {
+    if (params.matchId) void openMatch(params.matchId);
+  }, [params.matchId]);
+
+  useEffect(() => {
+    if (!activeMatch) return;
+    const interval = setInterval(() => {
+      void request(`/group-dating/matches/${activeMatch}/messages`)
+        .then((data) => setMessages(data.messages ?? []))
+        .catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [activeMatch, request]);
 
   const sendMessage = async () => {
     const text = message.trim();
