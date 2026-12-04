@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import {
-  useGetMe, useAddPhoto,
+  useGetMe,
   usePauseProfile,
   useUpdateProfileExtras,
   useUpdateMe,
@@ -318,7 +318,6 @@ export default function ProfileScreen() {
     query: { enabled: !authLoading && !!token },
   } as any);
 
-  const { mutate: addPhoto } = useAddPhoto();
   const { mutate: pauseProfile, isPending: isPausing } = usePauseProfile({
     mutation: { onSuccess: () => refetch() },
   });
@@ -645,7 +644,6 @@ export default function ProfileScreen() {
 
   const handleAvatarUpload = (publicUrl: string, storagePath: string) => {
     setPrimaryPhotoUrl(publicUrl);
-    addPhoto({ data: { publicUrl, storagePath, isPrimary: true } as any });
     setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, publicUrl, storagePath } : s));
   };
 
