@@ -239,16 +239,13 @@ router.get("/payments/:paymentId/status", requireAuth, async (req, res) => {
 });
 
 // POST /payments/momo/callback — callback is not trusted until MTN status is checked server-to-server.
-const handleMoMoCallback = async (req: Request, res: Response) => {
+const const handleMoMoCallback = async (req: Request, res: Response) => {
   const referenceId = typeof req.query.referenceId === "string" ? req.query.referenceId :
     typeof req.body?.referenceId === "string" ? req.body.referenceId :
     typeof req.body?.reference_id === "string" ? req.body.reference_id :
     typeof req.headers["x-reference-id"] === "string" ? req.headers["x-reference-id"] : "";
   if (!referenceId) {
-    res.status(400).json({ error: "missing_reference" };
-
-router.post("/payments/momo/callback", handleMoMoCallback);
-router.put("/payments/momo/callback", handleMoMoCallback);
+    res.status(400).json({ error: "missing_reference" });
     return;
   }
   const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.momoReference, referenceId)).limit(1);
@@ -271,7 +268,10 @@ router.put("/payments/momo/callback", handleMoMoCallback);
   } catch {
     res.status(502).json({ error: "momo_status_unavailable" });
   }
-});
+};
+
+router.post("/payments/momo/callback", handleMoMoCallback);
+router.put("/payments/momo/callback", handleMoMoCallback);
 
 router.post("/admin/payments/:paymentId/approve", requireAuth, async (req, res) => {
   const adminUserId = (req as AuthedRequest).userId;
