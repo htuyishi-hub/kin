@@ -39,7 +39,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from "@workspace/i18n";
-import { supabase } from "@/lib/supabase";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
@@ -310,6 +309,7 @@ function ProfileVoiceSection({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { signOut } = useAuth();
+  const { t } = useTranslation();
 
   // IMPORTANT: don’t call /api/me until the auth token is restored.
   // Without this, web reloads can fire an unauthenticated request and crash the UI.
@@ -319,10 +319,12 @@ export default function ProfileScreen() {
   } as any);
 
   const { mutate: pauseProfile, isPending: isPausing } = usePauseProfile({
-    mutation: { onSuccess: () => refetch() },
+    mutation: {
+      onSuccess: () => refetch(),
+      onError: () => Alert.alert(t("errors.generic")),
+    },
   });
-
-  const { t } = useTranslation();
+  const { mutate: updateMe } = useUpdateMe();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
   const handleLanguageChange = async (lang: SupportedLanguage) => {
@@ -331,14 +333,11 @@ export default function ProfileScreen() {
     try {
       await AsyncStorage.setItem('@kin_language', lang);
     } catch {}
-    if (profile?.id) {
-      try {
-        await supabase.from('profiles').update({ language: lang }).eq('id', profile.id);
-      } catch {}
-    }
+    updateMe(
+      { data: { language: lang } },
+      { onError: () => Alert.alert(t("errors.generic")) },
+    );
   };
-
-  const { mutate: updateMe } = useUpdateMe();
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(false);
   const [hideFromPeople, setHideFromPeople] = useState(false);
   const [isIncognito, setIsIncognito] = useState(false);
