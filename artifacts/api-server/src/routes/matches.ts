@@ -86,7 +86,7 @@ function mapMatch(
     conversationPhase: match.conversationPhase ?? 1,
     assignedFirstUserId: match.assignedFirstUser ?? null,
     firstMessageSent: match.firstMessageSent ?? false,
-    expiresAt: match.expiresAt?.toISOString() ?? new Date().toISOString(),
+    expiresAt: match.expiresAt?.toISOString() ?? null,
     lastMessageAt: match.lastMessageAt?.toISOString() ?? null,
     createdAt: match.createdAt?.toISOString() ?? new Date().toISOString(),
     streakCount: match.streakCount ?? 0,
