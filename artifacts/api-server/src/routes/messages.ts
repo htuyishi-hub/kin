@@ -209,12 +209,38 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     return;
   }
 
-  if (!match.firstMessageSent && match.assignedFirstUser !== userId) {
-    res.status(403).json({
-      error: "forbidden",
-      message: "The system has assigned the other person to send the first message today.",
-    });
-    return;
+  // Bumble-inspired two-sided opening exchange: each person sends one opener
+  // before the full conversation unlocks. Existing conversations remain unchanged.
+  const openingMessages = await db
+    .select({ senderId: messagesTable.senderId })
+    .from(messagesTable)
+    .where(and(
+      eq(messagesTable.matchId, String(matchId)),
+      eq(messagesTable.promptKey, "opening_message"),
+      isNull(messagesTable.deletedAt),
+    ));
+
+  const isLegacyConversation = Boolean(match.firstMessageSent) && openingMessages.length === 0;
+  const isOpeningFlow = !isLegacyConversation;
+  const isOpeningMessage = isOpeningFlow && openingMessages.length < 2;
+
+  if (isOpeningMessage) {
+    if (match.expiresAt && match.expiresAt.getTime() < Date.now()) {
+      await db.update(matchesTable)
+        .set({ status: "expired" })
+        .where(eq(matchesTable.id, String(matchId)));
+      res.status(410).json({ error: "match_expired", code: "OPENING_WINDOW_EXPIRED" });
+      return;
+    }
+
+    if (openingMessages.some((message) => message.senderId === userId)) {
+      res.status(409).json({
+        error: "opening_already_sent",
+        code: "OPENING_MESSAGE_ALREADY_SENT",
+        message: "Your opening message is already sent. Wait for your match to reply.",
+      });
+      return;
+    }
   }
 
   // Validate replyToId if provided
@@ -251,7 +277,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       senderId: userId,
       content: (content ?? "").trim(),
       phase: phase as any,
-      promptKey: promptKey ?? null,
+      promptKey: isOpeningMessage ? "opening_message" : promptKey ?? null,
       replyToId: parentReply ? replyToId : null,
       mediaType: mediaType ?? "text",
       mediaUrl: mediaUrl ?? null,
@@ -261,13 +287,22 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     .returning();
 
   const todayStr = new Date().toISOString().slice(0, 10);
+  const now = new Date();
   const updates: Partial<typeof matchesTable.$inferInsert> = {
-    lastMessageAt: new Date(),
+    lastMessageAt: now,
     firstMessageSent: true,
   };
 
-  if (isFirstMessage) {
-    updates.smartCloseAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+  if (isOpeningMessage && openingMessages.length === 0) {
+    // The first opener gives the other person a fresh 72-hour reply window.
+    updates.expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+    updates.smartCloseAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+  } else if (isOpeningMessage && openingMessages.length === 1) {
+    // Both people have opened the conversation: it is now a normal, unlocked chat.
+    updates.expiresAt = null;
+    updates.smartCloseAt = null;
+  } else if (isFirstMessage) {
+    updates.smartCloseAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
   }
 
   // Update daily chat streak if other user has also messaged today
