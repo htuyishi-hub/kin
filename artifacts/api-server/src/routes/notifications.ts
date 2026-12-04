@@ -1,8 +1,10 @@
 import { Router } from "express";
-import { and, count, eq, gt, ne } from "drizzle-orm";
+import { and, count, desc, eq, gt, ne, or, isNull } from "drizzle-orm";
 import {
   db,
   interestsTable,
+  matchesTable,
+  messagesTable,
   nameSearchesTable,
   photoCommentsTable,
   postCommentsTable,
@@ -12,7 +14,123 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
+
 const router = Router();
+
+// Unified, authenticated activity history. Message previews are deliberately omitted:
+// notification payloads must not expose chat content on a lock screen or shared device.
+router.get("/notifications/feed", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const beforeValue = typeof req.query.before === "string" ? req.query.before : undefined;
+  const before = beforeValue ? new Date(beforeValue) : undefined;
+  if (before && Number.isNaN(before.getTime())) {
+    res.status(400).json({ error: "bad_request", message: "Invalid notification cursor" });
+    return;
+  }
+  const rawLimit = Number(req.query.limit ?? 30);
+  const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 30;
+  const [profile] = await db.select({
+    messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+    activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+
+  const items: Array<{ id: string; type: string; title: string; body: string; createdAt: Date; destination: string; matchId?: string }> = [];
+
+  if (profile?.activityNotificationsEnabled !== false) {
+    const [likes, postLikes, postComments, photoComments, searches] = await Promise.all([
+      db.select({ id: interestsTable.id, actorId: profilesTable.id, actorName: profilesTable.fullName, createdAt: interestsTable.createdAt, isGoldenBid: interestsTable.isGoldenBid })
+        .from(interestsTable).innerJoin(profilesTable, eq(interestsTable.fromUser, profilesTable.id))
+        .where(and(eq(interestsTable.toUser, userId), ne(interestsTable.fromUser, userId), before ? gt(interestsTable.createdAt, new Date(0)) : undefined))
+        .orderBy(desc(interestsTable.createdAt)).limit(50),
+      db.select({ id: postLikesTable.postId, actorId: postLikesTable.userId, actorName: profilesTable.fullName, createdAt: postLikesTable.createdAt })
+        .from(postLikesTable).innerJoin(postsTable, eq(postLikesTable.postId, postsTable.id)).innerJoin(profilesTable, eq(postLikesTable.userId, profilesTable.id))
+        .where(and(eq(postsTable.authorId, userId), ne(postLikesTable.userId, userId))).orderBy(desc(postLikesTable.createdAt)).limit(50),
+      db.select({ id: postCommentsTable.id, actorId: postCommentsTable.authorId, actorName: profilesTable.fullName, createdAt: postCommentsTable.createdAt, text: postCommentsTable.text })
+        .from(postCommentsTable).innerJoin(postsTable, eq(postCommentsTable.postId, postsTable.id)).innerJoin(profilesTable, eq(postCommentsTable.authorId, profilesTable.id))
+        .where(and(eq(postsTable.authorId, userId), ne(postCommentsTable.authorId, userId))).orderBy(desc(postCommentsTable.createdAt)).limit(50),
+      db.select({ id: photoCommentsTable.id, actorId: photoCommentsTable.senderId, actorName: profilesTable.fullName, createdAt: photoCommentsTable.createdAt, text: photoCommentsTable.commentText })
+        .from(photoCommentsTable).innerJoin(profilesTable, eq(photoCommentsTable.senderId, profilesTable.id))
+        .where(and(eq(photoCommentsTable.targetProfileId, userId), ne(photoCommentsTable.senderId, userId))).orderBy(desc(photoCommentsTable.createdAt)).limit(50),
+      db.select({ id: nameSearchesTable.id, createdAt: nameSearchesTable.createdAt })
+        .from(nameSearchesTable).where(and(eq(nameSearchesTable.targetProfileId, userId), eq(nameSearchesTable.isAnonymous, false)))
+        .orderBy(desc(nameSearchesTable.createdAt)).limit(50),
+    ]);
+    for (const item of likes) items.push({ id: `like:${item.id}`, type: item.isGoldenBid ? "golden_bid" : "like", title: item.actorName?.trim().split(/\\s+/)[0] || "Someone", body: item.isGoldenBid ? "sent you a Golden Bid" : "liked your profile", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
+    for (const item of postLikes) items.push({ id: `post-like:${item.id}:${item.actorId}`, type: "post_like", title: item.actorName?.trim().split(/\\s+/)[0] || "A KINN member", body: "liked your post", createdAt: item.createdAt ?? new Date(0), destination: "social" });
+    for (const item of postComments) items.push({ id: `post-comment:${item.id}`, type: "comment", title: item.actorName?.trim().split(/\\s+/)[0] || "A KINN member", body: `commented: ${item.text.slice(0, 100)}`, createdAt: item.createdAt, destination: "social" });
+    for (const item of photoComments) items.push({ id: `photo-comment:${item.id}`, type: "compliment", title: item.actorName?.trim().split(/\\s+/)[0] || "Someone", body: item.text || "commented on your photo", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
+    for (const item of searches) items.push({ id: `profile-search:${item.id}`, type: "profile_search", title: "Someone", body: "searched for your profile", createdAt: item.createdAt ?? new Date(0), destination: "profile" });
+  }
+
+  if (profile?.messageNotificationsEnabled !== false) {
+    const messageRows = await db.select({
+      id: messagesTable.id,
+      matchId: messagesTable.matchId,
+      senderName: profilesTable.fullName,
+      createdAt: messagesTable.createdAt,
+    }).from(messagesTable)
+      .innerJoin(matchesTable, eq(messagesTable.matchId, matchesTable.id))
+      .innerJoin(profilesTable, eq(messagesTable.senderId, profilesTable.id))
+      .where(and(
+        ne(messagesTable.senderId, userId),
+        eq(messagesTable.isSystem, false),
+        isNull(messagesTable.deletedAt),
+        or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+        before ? gt(messagesTable.createdAt, new Date(0)) : undefined,
+      ))
+      .orderBy(desc(messagesTable.createdAt)).limit(50);
+    for (const item of messageRows) items.push({
+      id: `message:${item.id}`,
+      type: "message",
+      title: item.senderName?.trim().split(/\\s+/)[0] || "Your match",
+      body: "sent you a message",
+      createdAt: item.createdAt ?? new Date(0),
+      destination: "chat",
+      matchId: item.matchId,
+    });
+  }
+
+  const filtered = items
+    .filter((item) => !before || item.createdAt < before)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const page = filtered.slice(0, limit);
+  res.json({
+    items: page.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
+    nextCursor: filtered.length > limit ? page[page.length - 1]?.createdAt.toISOString() ?? null : null,
+  });
+});
+
+router.get("/notifications/preferences", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const [profile] = await db.select({
+    messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+    activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+    pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile) { res.status(404).json({ error: "not_found" }); return; }
+  res.json(profile);
+});
+
+router.patch("/notifications/preferences", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const body = req.body as Record<string, unknown>;
+  const allowed = ["messageNotificationsEnabled", "activityNotificationsEnabled", "pushNotificationsEnabled"] as const;
+  const updates: Partial<Record<(typeof allowed)[number], boolean>> = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) {
+      if (typeof body[key] !== "boolean") { res.status(400).json({ error: "bad_request", message: `${key} must be a boolean` }); return; }
+      updates[key] = body[key] as boolean;
+    }
+  }
+  if (!Object.keys(updates).length) { res.status(400).json({ error: "bad_request", message: "No notification preferences supplied" }); return; }
+  const [updated] = await db.update(profilesTable).set(updates).where(eq(profilesTable.id, userId)).returning({
+    messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+    activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+    pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+  });
+  if (!updated) { res.status(404).json({ error: "not_found" }); return; }
+  res.json(updated);
+});
 
 router.get("/notifications/unread-count", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
