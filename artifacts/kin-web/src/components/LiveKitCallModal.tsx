@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PhoneOff, Video, Clock3, X, Mic, MicOff, Camera, CameraOff } from 'lucide-react';
+import { PhoneOff, Video, X, Mic, MicOff, Camera, CameraOff } from 'lucide-react';
 import { Room, RoomEvent, Track, type RemoteTrack, type LocalTrack } from 'livekit-client';
 import { apiFetch } from '@/lib/api';
 
 type CallSession = { callId: string; serverUrl: string; token: string; callType: 'audio' | 'video'; durationLimitSeconds: number; remainingSeconds?: number; paidSecondsGranted: number };
 
-function WebLiveKitStage({ session, onDisconnected }: { session: CallSession; onDisconnected: () => void }) {
+function WebLiveKitStage({ session }: { session: CallSession }) {
   const localRef = useRef<HTMLVideoElement | null>(null);
   const remoteRef = useRef<HTMLVideoElement | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -24,16 +24,15 @@ function WebLiveKitStage({ session, onDisconnected }: { session: CallSession; on
     room.on(RoomEvent.LocalTrackPublished, (publication) => {
       if (publication.track && publication.source === Track.Source.Camera) attach(publication.track as LocalTrack, localRef.current);
     });
-    room.on(RoomEvent.Disconnected, onDisconnected);
     room.connect(session.serverUrl, session.token).then(async () => {
       await room.localParticipant.setMicrophoneEnabled(true);
-      if (session.callType === 'video') await room.localParticipant.enableCameraAndMicrophone();
+      if (session.callType === 'video') await room.localParticipant.setCameraEnabled(true);
       const camera = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
       if (camera) attach(camera as LocalTrack, localRef.current);
       setConnected(true);
     }).catch((e) => setError(e instanceof Error ? e.message : 'Could not connect to the call.'));
     return () => { room.removeAllListeners(); void room.disconnect(); roomRef.current = null; };
-  }, [session.serverUrl, session.token, session.callType, onDisconnected]);
+  }, [session.serverUrl, session.token, session.callType]);
 
   const toggleMic = async () => {
     const next = !micOn;
@@ -149,7 +148,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
     <div className="fixed inset-0 z-[90] bg-[#080D12] text-[#F7F5EF] flex flex-col p-4 sm:p-6">
       <header className="flex items-center justify-between pb-3"><div><h2 className="font-serif text-xl font-bold">Video date</h2><p className="text-[11px] text-[#8B949E]">Private call with your KINN match</p></div><button type="button" onClick={onClose} aria-label="Close call"><X className="h-5 w-5"/></button></header>
       {session ? <>
-        <WebLiveKitStage session={session} onDisconnected={() => {}}/>
+        <WebLiveKitStage session={session}/>
         <div className="py-3 text-center"><p className="text-[10px] font-bold tracking-widest text-[#8B949E]">{session.paidSecondsGranted > 0 ? 'PAID CALL TIME' : 'FREE VIDEO TIME'}</p><p className={`font-serif text-4xl font-bold ${remaining <= 15 ? 'text-rose-400' : 'text-[#FFC629]'}`}>{Math.floor(remaining / 60).toString().padStart(2, '0')}:{(remaining % 60).toString().padStart(2, '0')}</p><p className="text-[11px] text-[#8B949E]">Two minutes free per match. Add call time to keep talking.</p></div>
         <div className="flex justify-center gap-3 pb-2"><button type="button" onClick={buyTime} disabled={busy} className="rounded-full border border-[#FFC629] px-5 py-3 text-xs font-bold text-[#FFC629]">Add call time</button><button type="button" onClick={() => void end()} className="rounded-full bg-rose-600 px-5 py-3 text-xs font-bold text-white flex items-center gap-2"><PhoneOff className="h-4 w-4"/> End call</button></div>
       </> : <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6"><div className="h-20 w-20 rounded-full border border-[#FFC629]/50 bg-[#1D2732] flex items-center justify-center"><Video className="h-8 w-8 text-[#FFC629]"/></div>{loading ? <p className="text-sm text-[#B7B4AC]">Preparing your call…</p> : <><h3 className="font-serif text-xl font-bold">{ended ? 'Your free call time has ended' : 'Ready to connect?'}</h3><p className="max-w-sm text-xs leading-5 text-[#8B949E]">Start with two free minutes of video. If you both want to keep talking, add paid call time securely through KINN.</p><button type="button" onClick={() => void start()} disabled={busy} className="rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Start call</button><button type="button" onClick={buyTime} disabled={busy} className="rounded-full border border-[#FFC629] px-6 py-3 text-xs font-bold text-[#FFC629]">Buy more call time</button>{paymentPending && <button type="button" onClick={confirmPayment} disabled={busy} className="text-xs font-bold text-[#FFC629]">I’ve paid — check payment</button>}</>}</div>}
