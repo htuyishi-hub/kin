@@ -63,10 +63,10 @@ type ReactionType = "campus" | "coffee" | "serious";
 
 interface TeaserSwipeDeckProps {
   candidates: TeaserCandidate[];
-  onSwipeRight: (candidate: TeaserCandidate, reaction: ReactionType, isGoldenBid: boolean) => void;
-  onSwipeLeft: (candidate: TeaserCandidate) => void;
-  onSwipeDown: (candidate: TeaserCandidate) => void;
-  onRewind?: (candidate: TeaserCandidate) => void;
+  onSwipeRight: (candidate: TeaserCandidate, reaction: ReactionType, isGoldenBid: boolean) => boolean | Promise<boolean>;
+  onSwipeLeft: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
+  onSwipeDown: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
+  onRewind?: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
   goldenBidsRemaining?: number;
   onRefresh?: () => void;
 }
@@ -271,17 +271,17 @@ export function TeaserSwipeDeck({
     translationY.value = 0;
   };
 
-  const handleRewindLast = () => {
-    if (currentIndex <= 0) return;
+  const handleRewindLast = async () => {
+    if (currentIndex <= 0 || !onRewind) return;
     const prevIdx = currentIndex - 1;
     const prevCandidate = candidates[prevIdx];
+    if (!prevCandidate) return;
+    const rewound = await onRewind(prevCandidate);
+    if (!rewound) return;
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
     setCurrentIndex(prevIdx);
     setPhotoIndex(0);
     setInfoModalVisible(false);
-    if (prevCandidate && onRewind) {
-      onRewind(prevCandidate);
-    }
   };
 
   const triggerLikeVibeSelect = (candidate: TeaserCandidate) => {
@@ -290,21 +290,30 @@ export function TeaserSwipeDeck({
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Medium);
   };
 
-  const handleHardReject = (candidate: TeaserCandidate) => {
+  const handleHardReject = async (candidate: TeaserCandidate) => {
+    const saved = await onSwipeLeft(candidate);
+    if (!saved) {
+      resetPosition();
+      return;
+    }
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
-    onSwipeLeft(candidate);
     advanceNextCard();
   };
 
-  const handleSoftPass = (candidate: TeaserCandidate) => {
+  const handleSoftPass = async (candidate: TeaserCandidate) => {
+    const saved = await onSwipeDown(candidate);
+    if (!saved) {
+      resetPosition();
+      return;
+    }
     Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Warning);
-    onSwipeDown(candidate);
     advanceNextCard();
   };
 
-  const confirmLikeReaction = (reaction: ReactionType) => {
+  const confirmLikeReaction = async (reaction: ReactionType) => {
     if (!pendingCandidate) return;
-    onSwipeRight(pendingCandidate, reaction, useGoldenBid);
+    const saved = await onSwipeRight(pendingCandidate, reaction, useGoldenBid);
+    if (!saved) return;
     setLikeModalVisible(false);
     setPendingCandidate(null);
     setUseGoldenBid(false);
