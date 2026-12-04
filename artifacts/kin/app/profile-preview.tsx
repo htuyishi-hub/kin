@@ -77,7 +77,7 @@ export default function ProfilePreviewScreen() {
           <View style={styles.identity}>
             <View style={styles.nameRow}>
               <Text style={styles.name}>{name}{age}</Text>
-              {profile?.isVerified ? <Feather name="check-circle" size={18} color={Colors.trust} /> : null}
+              {(profile as any)?.isVerified ? <Feather name="check-circle" size={18} color={Colors.trust} /> : null}
             </View>
             {!!profile?.campusName && <Text style={styles.meta}>{profile.campusName}</Text>}
             {!!(profile as any)?.occupation && <Text style={styles.meta}>{(profile as any).occupation}</Text>}
