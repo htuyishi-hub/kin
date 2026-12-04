@@ -215,7 +215,7 @@ router.get("/payments/:paymentId/status", requireAuth, async (req, res) => {
   if (payment.status === "pending" && payment.momoReference) {
     try {
       const status = await getMoMoPaymentStatus(payment.momoReference);
-      if (status.externalId !== payment.id || Number(status.amount) !== payment.amountRwf) {
+      if (status.externalId !== payment.id || Number(status.amount) !== payment.amountRwf || status.currency !== (process.env.MOMO_CURRENCY ?? "RWF")) {
         res.status(409).json({ error: "payment_details_mismatch" });
         return;
       }
