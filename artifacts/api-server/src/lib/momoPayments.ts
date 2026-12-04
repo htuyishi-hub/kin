@@ -57,14 +57,14 @@ async function getAccessToken(config: MoMoConfig): Promise<string> {
   return cachedToken.value;
 }
 
-function requestHeaders(config: MoMoConfig, accessToken: string, referenceId?: string) {
+function requestHeaders(config: MoMoConfig, accessToken: string, referenceId?: string, includeCallback = false) {
   return {
     Authorization: `Bearer ${accessToken}`,
     "Ocp-Apim-Subscription-Key": config.subscriptionKey,
     "X-Target-Environment": config.targetEnvironment,
     "Content-Type": "application/json",
     ...(referenceId ? { "X-Reference-Id": referenceId } : {}),
-    ...(config.callbackUrl ? { "X-Callback-Url": config.callbackUrl } : {}),
+    ...(includeCallback && config.callbackUrl ? { "X-Callback-Url": config.callbackUrl } : {}),
   };
 }
 
@@ -94,7 +94,7 @@ export async function createMoMoPaymentRequest(
     const accessToken = await getAccessToken(config);
     const response = await fetch(`${config.baseUrl}/collection/v1_0/requesttopay`, {
       method: "POST",
-      headers: requestHeaders(config, accessToken, referenceId),
+      headers: requestHeaders(config, accessToken, referenceId, true),
       body: JSON.stringify({
         amount: String(amountRwf),
         currency: config.currency,
