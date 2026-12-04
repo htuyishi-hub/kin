@@ -88,7 +88,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
         eq(profilesTable.profilePaused, false),
-        or(sql`\${profilesTable.discoverySnoozedUntil} IS NULL`, sql`\${profilesTable.discoverySnoozedUntil} <= now()`),
+        or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
         // Hide is one-way in settings, but neither side should be surfaced to the other.
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, profilesTable.id)))),
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, profilesTable.id), eq(hiddenProfilesTable.hiddenUserId, userId)))),
