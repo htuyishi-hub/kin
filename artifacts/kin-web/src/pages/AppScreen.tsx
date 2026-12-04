@@ -17,6 +17,7 @@ import {
   Globe,
   Play,
   Pause,
+  Video,
   Volume2,
   Mic,
   Square,
