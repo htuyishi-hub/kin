@@ -388,11 +388,11 @@ export default function DiscoverScreen() {
       <View style={styles.discoveryIntro}>
         <View>
           <Text style={styles.discoveryTitle}>{t("discover.tabTitle")}</Text>
-          <Text style={styles.discoverySubtitle}>Meet people worth knowing.</Text>
+          <Text style={styles.discoverySubtitle}>{t("discover.subtitle")}</Text>
         </View>
         <View style={styles.swipeCountPill}>
           <Feather name="zap" size={12} color={Colors.gold} />
-          <Text style={styles.swipeCountText}>{swipesRemaining} left</Text>
+          <Text style={styles.swipeCountText}>{t("discover.swipesLeft", { count: swipesRemaining })}</Text>
         </View>
       </View>
 
@@ -422,7 +422,7 @@ export default function DiscoverScreen() {
       ) : isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
-          <Text style={styles.loadingText}>Curating intent-gated matches...</Text>
+          <Text style={styles.loadingText}>{t("discover.loading")}</Text>
         </View>
       ) : (
         <View style={{ flex: 1 }}>
