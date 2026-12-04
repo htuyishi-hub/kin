@@ -20,7 +20,7 @@ type Activity = {
   kind: "like" | "comment" | "compliment";
   title: string;
   detail: string;
-  createdAt: string;
+  createdAt?: string;
   destination: "likes" | "social";
 };
 
@@ -70,7 +70,7 @@ export default function NotificationsScreen() {
           kind: "like",
           title: person.displayName || person.firstName || "Someone",
           detail: person.isGoldenBid ? "sent you a Golden Bid" : "liked your profile",
-          createdAt: person.createdAt || new Date().toISOString(),
+          createdAt: person.createdAt,
           destination: "likes",
         });
       }
@@ -95,12 +95,12 @@ export default function NotificationsScreen() {
           kind: "compliment",
           title: compliment.senderFirstName || "Someone",
           detail: compliment.commentText || "sent you a photo compliment",
-          createdAt: compliment.createdAt || new Date().toISOString(),
+          createdAt: compliment.createdAt,
           destination: "likes",
         });
       }
 
-      next.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      next.sort((a, b) => (b.createdAt ? new Date(b.createdAt).getTime() : 0) - (a.createdAt ? new Date(a.createdAt).getTime() : 0));
       setItems(next);
       // Mark activity as read only after the activity feed has loaded successfully.
       await fetch(`${apiBaseUrl}/api/notifications/read`, { method: "POST", headers });
@@ -115,7 +115,7 @@ export default function NotificationsScreen() {
   useEffect(() => { void load(); }, [load]);
 
   const formatTime = (value: string) => {
-    const date = new Date(value);
+    if (!value) return "";\n    const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     const delta = Date.now() - date.getTime();
     if (delta < 60_000) return "Just now";
