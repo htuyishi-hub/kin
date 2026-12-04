@@ -11,6 +11,8 @@ import {
   passesTable,
   blockedContactsTable,
   hiddenProfilesTable,
+  microPromptsTable,
+  promptDefinitionsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
@@ -238,6 +240,24 @@ router.get("/match-queue", requireAuth, async (req, res) => {
 
   const candidateIds = visibleCandidates.map((c) => c.id);
 
+  const promptRows = await db
+    .select({
+      userId: microPromptsTable.userId,
+      answer: microPromptsTable.answer,
+      promptText: promptDefinitionsTable.promptText,
+      promptRw: promptDefinitionsTable.promptRw,
+      sortOrder: microPromptsTable.sortOrder,
+    })
+    .from(microPromptsTable)
+    .innerJoin(promptDefinitionsTable, eq(microPromptsTable.promptKey, promptDefinitionsTable.key))
+    .where(inArray(microPromptsTable.userId, candidateIds))
+    .orderBy(asc(microPromptsTable.sortOrder));
+  const promptMap = new Map<string, Array<{ promptText: string; promptRw: string; answer: string }>>();
+  for (const prompt of promptRows) {
+    if (!promptMap.has(prompt.userId)) promptMap.set(prompt.userId, []);
+    promptMap.get(prompt.userId)!.push({ promptText: prompt.promptText, promptRw: prompt.promptRw, answer: prompt.answer });
+  }
+
   // 3. Fetch incoming interests from candidates to current user
   const incomingInterests = await db
     .select({
@@ -376,6 +396,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       voiceBioUrl: (c as any).voiceBioUrl ?? null,
       heightCm: (c as any).heightCm ?? null,
       languages: (c as any).languages ?? ["Kinyarwanda", "English"],
+      prompts: promptMap.get(c.id) ?? [],
       sharedLanguages,
       zodiacSign: (c as any).zodiacSign ?? null,
       isFreeTonight: Boolean((c as any).isFreeTonight),
