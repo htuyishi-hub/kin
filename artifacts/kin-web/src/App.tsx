@@ -26,6 +26,7 @@ const AuthCallback = lazy(() => import("@/pages/AuthCallback"));
 const Home = lazy(() => import("@/pages/home"));
 const FeaturePage = lazy(() => import("@/pages/FeaturePage"));
 const Terms = lazy(() => import("@/pages/terms"));
+const SupportPage = lazy(() => import("@/pages/SupportPage"));
 const DownloadPage = lazy(() => import("@/pages/DownloadPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -54,6 +55,7 @@ function Router() {
     (location === "/landing" ||
      location === "/terms" ||
      location === "/download" ||
+     location === "/support" ||
      location === "/features" ||
      location.startsWith("/features/") ||
      location === "/group-dating" ||
@@ -71,6 +73,7 @@ function Router() {
             <Route path="/features/:slug" component={FeaturePage} />
             <Route path="/group-dating" component={FeaturePage} />
             <Route path="/terms" component={Terms} />
+            <Route path="/support" component={SupportPage} />
             <Route path="/download" component={DownloadPage} />
           </Switch>
         </div>
