@@ -67,6 +67,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [paymentPending, setPaymentPending] = useState(false);
+  const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ended, setEnded] = useState(false);
 
@@ -113,6 +114,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.code === 'CALL_EXTENSION_PRICE_REQUIRED' ? 'Call extension pricing will be configured with MoMo.' : data.message || 'Could not start payment.');
       setPaymentPending(true);
+      setPendingPaymentId(typeof data.paymentId === 'string' ? data.paymentId : null);
       if (data.ussdDialerUrl) window.location.href = data.ussdDialerUrl;
     } catch (e) { setError(e instanceof Error ? e.message : 'Payment could not be started.'); }
     finally { setBusy(false); }
@@ -121,10 +123,10 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
   const confirmPayment = async () => {
     setBusy(true); setError('');
     try {
-      const response = await apiFetch('/api/payments');
-      const payments = response.ok ? await response.json() : [];
-      const paid = Array.isArray(payments) && payments.some((p: any) => p.productType === 'call_extension' && p.status === 'completed' && p.metadata?.matchId === matchId);
-      if (!paid) throw new Error('Payment is not confirmed yet. Please wait and check again.');
+      if (!pendingPaymentId) throw new Error('No pending call payment was found.');
+      const response = await apiFetch(`/api/payments/${pendingPaymentId}/status`);
+      const payment = response.ok ? await response.json() : null;
+      if (payment?.status !== 'completed' || !payment.fulfilled) throw new Error('Payment is not confirmed yet. Please wait and check again.');
       if (session) {
         const extend = await apiFetch(`/api/calls/${session.callId}/extend`, { method: 'POST' });
         const data = await extend.json().catch(() => ({}));
@@ -135,6 +137,7 @@ export function LiveKitCallModal({ matchId, onClose }: { matchId: string; onClos
         await start();
       }
       setPaymentPending(false);
+      setPendingPaymentId(null);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not activate call time.'); }
     finally { setBusy(false); }
   };
