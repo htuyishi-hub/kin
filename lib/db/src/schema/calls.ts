@@ -8,6 +8,7 @@ export const callSessionsTable = pgTable("call_sessions", {
   matchId: uuid("match_id").notNull().references(() => matchesTable.id, { onDelete: "cascade" }),
   initiatedBy: uuid("initiated_by").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
   roomName: text("room_name").notNull(),
+  callType: text("call_type").notNull().default("video"),
   status: text("status").notNull().default("active"),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   endedAt: timestamp("ended_at", { withTimezone: true }),
