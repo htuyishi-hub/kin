@@ -785,8 +785,11 @@ export default function ProfileScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* Header */}
-      <View style={[styles.header, { paddingTop: paddingT }]}>
+      <View style={[styles.header, { paddingTop: paddingT, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
         <Text style={styles.headerTitle}>{t('profile.tabTitle')}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open notifications" onPress={() => router.push("/notifications" as any)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider }}>
+          <Feather name="bell" size={19} color={Colors.bone} />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
