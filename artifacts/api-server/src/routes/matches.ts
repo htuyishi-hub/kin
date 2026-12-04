@@ -92,6 +92,7 @@ function mapMatch(
     streakCount: match.streakCount ?? 0,
     lastStreakDate: match.lastStreakDate ?? null,
     isRevived: match.isRevived ?? false,
+    isExtended: match.isExtended ?? false,
     myPhaseComplete: myPhaseComplete ?? false,
     unreadCount,
   };
@@ -107,7 +108,7 @@ router.get("/matches", requireAuth, async (req, res) => {
     .where(
       and(
         or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
-        eq(matchesTable.status, "active"),
+        inArray(matchesTable.status, ["active", "expired"]),
       )
     );
 
@@ -296,6 +297,37 @@ router.post("/matches/:matchId/revive", requireAuth, async (req, res) => {
     .set({ expiresAt, isRevived: true, status: "active" })
     .where(eq(matchesTable.id, String(matchId)));
   res.json({ revived: true, matchId: match.id, expiresAt: expiresAt.toISOString(), isRevived: true });
+});
+
+// POST /matches/:matchId/extend — One-time 24-hour extension before expiry.
+router.post("/matches/:matchId/extend", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  const [match] = await db.select().from(matchesTable).where(and(
+    eq(matchesTable.id, matchId),
+    or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+  )).limit(1);
+  if (!match) {
+    res.status(404).json({ error: "not_found", message: "Match not found" });
+    return;
+  }
+  if (match.status !== "active" || !match.expiresAt || match.expiresAt.getTime() <= Date.now()) {
+    res.status(409).json({ error: "extension_unavailable", code: "MATCH_NOT_EXTENDABLE" });
+    return;
+  }
+  if (match.isExtended) {
+    res.status(409).json({ error: "already_extended", code: "MATCH_ALREADY_EXTENDED" });
+    return;
+  }
+  const expiresAt = new Date(match.expiresAt.getTime() + 24 * 60 * 60 * 1000);
+  const [updated] = await db.update(matchesTable).set({ expiresAt, isExtended: true })
+    .where(and(eq(matchesTable.id, matchId), eq(matchesTable.isExtended, false), eq(matchesTable.status, "active")))
+    .returning({ id: matchesTable.id });
+  if (!updated) {
+    res.status(409).json({ error: "already_extended", code: "MATCH_ALREADY_EXTENDED" });
+    return;
+  }
+  res.json({ extended: true, matchId, expiresAt: expiresAt.toISOString(), isExtended: true });
 });
 
 // POST /matches/:matchId/nudge — Send gentle nudge for dormant match
