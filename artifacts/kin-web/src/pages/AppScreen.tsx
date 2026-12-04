@@ -18,6 +18,7 @@ import {
   Play,
   Pause,
   Video,
+  Phone,
   Volume2,
   Mic,
   Square,
