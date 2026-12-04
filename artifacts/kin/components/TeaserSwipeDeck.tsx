@@ -844,6 +844,8 @@ export function TeaserSwipeDeck({
         animationType="fade"
         onRequestClose={() => {
           setLikeModalVisible(false);
+          setPendingCandidate(null);
+          setUseGoldenBid(false);
           resetPosition();
         }}
       >
@@ -901,8 +903,9 @@ export function TeaserSwipeDeck({
 
             {/* Golden Bid Boost Toggle */}
             <TouchableOpacity
-              style={[styles.goldenToggle, useGoldenBid && styles.goldenToggleActive]}
-              onPress={() => {
+              style={[styles.goldenToggle, useGoldenBid && styles.goldenToggleActive, goldenBidsRemaining <= 0 && { opacity: 0.45 }]}
+              disabled={goldenBidsRemaining <= 0}
+              onPress={() => {}
                 Haptics.selectionAsync?.();
                 setUseGoldenBid(!useGoldenBid);
               }}
@@ -911,10 +914,10 @@ export function TeaserSwipeDeck({
               <Feather name="zap" size={18} color={useGoldenBid ? Colors.coral : Colors.boneDim} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.goldenToggleTitle, useGoldenBid && { color: Colors.coral }]}>
-                  Boost as Golden Bid
+                  {t("discover.goldenBidToggle")}
                 </Text>
                 <Text style={styles.goldenToggleSub}>
-                  Sorts your card to the absolute top of their stack ({goldenBidsRemaining} left)
+                  {t("discover.goldenBidDescription", { count: goldenBidsRemaining })}
                 </Text>
               </View>
               <View
