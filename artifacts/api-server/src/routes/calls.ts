@@ -141,6 +141,7 @@ router.post("/calls/start", requireAuth, async (req, res) => {
       startedAt: new Date(),
       freeSecondsGranted: freeGrant,
       paidSecondsGranted: paidGrant,
+      paidSecondsOwnerId: paidGrant > 0 ? userId : null,
     }).returning();
     return session ?? null;
   });
@@ -220,6 +221,10 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
     res.status(409).json({ error: "call_time_expired", code: "CALL_TIME_EXPIRED" });
     return;
   }
+  if (session.paidSecondsOwnerId && session.paidSecondsOwnerId !== userId) {
+    res.status(409).json({ error: "call_time_owned_by_partner", code: "CALL_TIME_OWNED_BY_PARTNER" });
+    return;
+  }
   const extended = await db.transaction(async (tx) => {
     const [entitlement] = await tx.select().from(callEntitlementsTable).where(and(
       eq(callEntitlementsTable.matchId, session.matchId),
@@ -233,7 +238,7 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
       .returning();
     if (!reserved) return 0;
     await tx.update(callSessionsTable)
-      .set({ paidSecondsGranted: sql`${callSessionsTable.paidSecondsGranted} + ${seconds}` })
+      .set({ paidSecondsGranted: sql`${callSessionsTable.paidSecondsGranted} + ${seconds}`, paidSecondsOwnerId: userId })
       .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
     return seconds;
   });
@@ -271,7 +276,7 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
     await tx.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: used })
       .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
     if (refund > 0) {
-      await tx.insert(callEntitlementsTable).values({ matchId: session.matchId, userId: session.initiatedBy, secondsRemaining: refund, updatedAt: new Date() })
+      await tx.insert(callEntitlementsTable).values({ matchId: session.matchId, userId: session.paidSecondsOwnerId ?? session.initiatedBy, secondsRemaining: refund, updatedAt: new Date() })
         .onConflictDoUpdate({
           target: [callEntitlementsTable.matchId, callEntitlementsTable.userId],
           set: { secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} + ${refund}`, updatedAt: new Date() },
