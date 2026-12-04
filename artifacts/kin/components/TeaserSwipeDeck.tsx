@@ -253,6 +253,15 @@ export function TeaserSwipeDeck({
 
   const translationX = useSharedValue(0);
   const translationY = useSharedValue(0);
+  const candidateIdsKey = candidates.map((candidate) => candidate.id).join("|");
+
+  useEffect(() => {
+    setCurrentIndex(0);
+    setPhotoIndex(0);
+    setInfoModalVisible(false);
+    translationX.value = 0;
+    translationY.value = 0;
+  }, [candidateIdsKey]);
 
   const currentCandidate = candidates[currentIndex];
   const nextCandidate = candidates[currentIndex + 1];
