@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   AudioSession,
   LiveKitRoom,
@@ -9,12 +9,16 @@ import {
   useTracks,
 } from "@livekit/react-native";
 import { Track } from "livekit-client";
+import { Feather } from "@expo/vector-icons";
 import { Colors } from "@/constants/colors";
 
 registerGlobals();
 
 function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
-  const tracks = useTracks([Track.Source.Camera]);
+  const tracks = useTracks([Track.Source.Camera, Track.Source.Microphone]);
+  const [micEnabled, setMicEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(callType === "video");
+  const localParticipant = tracks.find((track) => isTrackReference(track) && track.participant.isLocal)?.participant as any;
   if (callType === "audio") {
     return (
       <View style={styles.audioStage}>
@@ -24,7 +28,7 @@ function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
       </View>
     );
   }
-  const available = tracks.filter(isTrackReference);
+  const available = tracks.filter((track) => isTrackReference(track) && track.source === Track.Source.Camera);
   return (
     <View style={styles.videoStage}>
       {available.length ? available.map((trackRef) => (
@@ -35,6 +39,16 @@ function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
           <Text style={styles.waitingSubtitle}>Your video will appear here when the camera connects</Text>
         </View>
       )}
+      <View style={styles.mediaControls}>
+        <TouchableOpacity style={styles.mediaButton} onPress={async () => { const next = !micEnabled; await localParticipant?.setMicrophoneEnabled(next); setMicEnabled(next); }}>
+          <Feather name={micEnabled ? "mic" : "mic-off"} size={16} color="#FFFFFF" />
+        </TouchableOpacity>
+        {callType === "video" && (
+          <TouchableOpacity style={styles.mediaButton} onPress={async () => { const next = !cameraEnabled; await localParticipant?.setCameraEnabled(next); setCameraEnabled(next); }}>
+            <Feather name={cameraEnabled ? "video" : "video-off"} size={16} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -60,6 +74,8 @@ export function LiveKitCallRoom({ serverUrl, token, callType }: { serverUrl: str
 
 const styles = StyleSheet.create({
   videoStage: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 8 },
+  mediaControls: { position: "absolute", bottom: 14, left: 14, flexDirection: "row", gap: 10 },
+  mediaButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.72)", alignItems: "center", justifyContent: "center" },
   videoTile: { flex: 1, minWidth: "46%", height: "100%", borderRadius: 18, overflow: "hidden", backgroundColor: "#111820" },
   waiting: { flex: 1, alignItems: "center", justifyContent: "center", padding: 30, gap: 8 },
   waitingTitle: { color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 18, textAlign: "center" },
