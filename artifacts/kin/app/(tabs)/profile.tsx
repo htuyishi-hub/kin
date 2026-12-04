@@ -380,11 +380,12 @@ export default function ProfileScreen() {
         },
         body: JSON.stringify({ phoneNumber: blockPhoneInput.trim() }),
       });
-      if (res.ok) {
-        const d = await res.json();
-        setBlockedContacts(Array.isArray(d.contacts) ? d.contacts : []);
-        setBlockPhoneInput("");
-      }
+      if (!res.ok) throw new Error("BLOCK_CONTACT_FAILED");
+      const d = await res.json();
+      setBlockedContacts(Array.isArray(d.contacts) ? d.contacts : []);
+      setBlockPhoneInput("");
+    } catch {
+      Alert.alert(t("errors.generic"));
     } finally {
       setBlockingPhone(false);
     }
@@ -392,11 +393,16 @@ export default function ProfileScreen() {
 
   const handleUnblockPhone = async (id: string) => {
     if (!token) return;
-    setBlockedContacts((prev) => prev.filter((c) => c.id !== id));
-    fetch(`${apiBaseUrl}/api/contacts/block/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/contacts/block/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("UNBLOCK_CONTACT_FAILED");
+      setBlockedContacts((prev) => prev.filter((c) => c.id !== id));
+    } catch {
+      Alert.alert(t("errors.generic"));
+    }
   };
 
   const [contactPickerOpen, setContactPickerOpen] = useState(false);
@@ -410,11 +416,17 @@ export default function ProfileScreen() {
     if (!token) return;
     const next = !isFreeTonight;
     setIsFreeTonight(next);
-    fetch(`${apiBaseUrl}/api/me/free-tonight`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ isFreeTonight: next }),
-    }).catch(() => {});
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/free-tonight`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ isFreeTonight: next }),
+      });
+      if (!response.ok) throw new Error("FREE_TONIGHT_UPDATE_FAILED");
+    } catch {
+      setIsFreeTonight(!next);
+      Alert.alert(t("errors.generic"));
+    }
   };
 
   const handleActivatePassport = async (city: string) => {
