@@ -14,7 +14,7 @@ export function ProfilePrompts({ token, language = 'en' }: { token: string | nul
     if (!token) return;
     let active = true;
     setLoading(true);
-    apiFetch('/profile-prompts', { headers: { Authorization: `Bearer ${token}` } })
+    apiFetch('/api/profile-prompts', { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error('Could not load profile prompts.');
         return response.json();
