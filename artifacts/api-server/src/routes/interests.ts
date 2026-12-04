@@ -4,6 +4,7 @@ import { db, interestsTable, matchesTable, passesTable, profilePhotosTable, prof
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getSwipeStatus } from "../lib/swipes.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { sendPushNotification } from "../lib/notifications.js";
 
 const router = Router();
 
@@ -175,6 +176,20 @@ router.post("/interests", requireAuth, async (req, res) => {
       reactionType: selectedReaction,
       isGoldenBid: requestedGoldenBid,
       introduction: cleanIntroduction || null,
+    });
+  }
+
+  if (requestedGoldenBid) {
+    const [recipient, sender] = await Promise.all([
+      db.select({ pushNotificationToken: profilesTable.pushNotificationToken }).from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
+      db.select({ fullName: profilesTable.fullName }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
+    ]);
+    const senderName = sender[0]?.fullName?.trim().split(/\\s+/)[0] ?? "Someone";
+    void sendPushNotification({
+      to: recipient[0]?.pushNotificationToken,
+      title: "You received a Golden Bid",
+      body: `${senderName} sent you a priority like on KINN.`,
+      data: { type: "golden_bid", fromUserId: userId },
     });
   }
 
