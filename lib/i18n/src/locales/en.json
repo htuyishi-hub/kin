@@ -173,6 +173,8 @@
   },
   "discover": {
     "tabTitle": "Discover",
+    "subtitle": "Meet people worth knowing.",
+    "loading": "Finding people who share your intentions...",
     "goldenBids": "Golden Bids",
     "goldenBidAlert": "Golden Bid sent to {{name}}!",
     "matchAlert": "You liked {{name}}! (It's a Match)",
