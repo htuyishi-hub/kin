@@ -259,7 +259,14 @@
     "reasonInappropriate": "Inappropriate content",
     "reasonFake": "Fake profile",
     "reasonOther": "Other",
-    "reportFailed": "Could not submit report"
+    "reportFailed": "Could not submit report",
+    "startConversation": "Start the conversation",
+    "openingMessageHint": "Send a thoughtful first message within 72 hours of matching.",
+    "yourTurnToOpen": "Your turn to open the chat",
+    "openingReplyHint": "They sent their opening message. Send yours to unlock the conversation.",
+    "openingMessagePlaceholder": "Write your opening message...",
+    "waitingOpeningReply": "Opening message sent. Waiting for {{name}} to reply.",
+    "conversationOpen": "Conversation open"
   },
   "appeal": {
     "title": "Appeal account ban",
