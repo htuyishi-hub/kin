@@ -125,7 +125,9 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   }
 
   const roomName = `kinn-match-${matchId}`;
-  const created = await db.transaction(async (tx) => {
+  let created: typeof callSessionsTable.$inferSelect | null = null;
+  try {
+    created = await db.transaction(async (tx) => {
     if (paidGrant > 0 && entitlement) {
       const [reserved] = await tx.update(callEntitlementsTable)
         .set({ secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} - ${paidGrant}`, updatedAt: new Date() })
@@ -143,8 +145,13 @@ router.post("/calls/start", requireAuth, async (req, res) => {
       paidSecondsGranted: paidGrant,
       paidSecondsOwnerId: paidGrant > 0 ? userId : null,
     }).returning();
-    return session ?? null;
-  });
+      return session ?? null;
+    });
+  } catch (error) {
+    console.warn("[calls] Active room could not be created", error);
+    res.status(409).json({ error: "call_already_active", code: "CALL_ALREADY_ACTIVE" });
+    return;
+  }
   if (!created) {
     res.status(409).json({ error: "call_credit_changed", code: "CALL_CREDIT_UNAVAILABLE" });
     return;
