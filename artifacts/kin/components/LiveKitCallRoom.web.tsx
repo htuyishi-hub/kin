@@ -21,7 +21,7 @@ export function LiveKitCallRoom({ serverUrl, token, callType }: { serverUrl: str
     room.on(RoomEvent.TrackSubscribed, onSubscribed);
     room.on(RoomEvent.LocalTrackPublished, onPublished);
     room.connect(serverUrl, token).then(async () => {
-      if (callType === "video") await room.localParticipant.enableCameraAndMicrophone();
+      if (callType === "video") await room.localParticipant.setCameraEnabled(true);
       else await room.localParticipant.setMicrophoneEnabled(true);
       const localCamera = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
       if (localCamera) attach(localCamera as LocalTrack, localVideoRef.current);
