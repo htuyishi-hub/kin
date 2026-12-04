@@ -126,7 +126,8 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
       setBurstPostId(post.postId);
       setTimeout(() => setBurstPostId((cur) => (cur === post.postId ? null : cur)), 700);
     }
-    if (!post.hasLiked) {
+    const wasLiked = post.hasLiked;
+    if (!wasLiked) {
       setPosts((prev) =>
         prev.map((p) =>
           p.postId === post.postId
@@ -141,13 +142,22 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ postId: post.postId, targetUserId: post.user.id }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.isMatch && data?.matchId) {
-          onMatched(data.matchId, data.partnerProfile?.displayName || post.user.displayName);
-        }
+      if (!res.ok) throw new Error('POST_LIKE_FAILED');
+      const data = await res.json();
+      if (data?.isMatch && data?.matchId) {
+        onMatched(data.matchId, data.partnerProfile?.displayName || post.user.displayName);
       }
-    } catch {}
+    } catch {
+      if (!wasLiked) {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.postId === post.postId
+              ? { ...p, hasLiked: false, likesCount: Math.max(0, p.likesCount - 1) }
+              : p,
+          ),
+        );
+      }
+    }
   }
 
   async function handleFileSelect(files: FileList | null) {
