@@ -536,7 +536,16 @@
     "voiceDuration": "amasegonda {{seconds}}",
     "voiceLimit": "Amasegonda 30 gusa",
     "movePhotoUp": "Himura ifoto hejuru",
-    "movePhotoDown": "Himura ifoto hasi"
+    "movePhotoDown": "Himura ifoto hasi",
+    "previewProfile": "Reba uko abandi babona umwirondoro wawe",
+    "previewSubtitle": "Reba uko umwirondoro wawe ugaragara ku bandi banyamuryango",
+    "previewTitle": "Umwirondoro wawe rusange",
+    "aboutMe": "IBYEREKEYE NJYE",
+    "interests": "IBYO NKUNDA",
+    "morePhotos": "Andi mafoto",
+    "lockedPhotos": "Andi mafoto afungurwa nyuma yo guhuza n'undi",
+    "noBio": "Ongeraho amagambo make kugira ngo abandi bakumenye.",
+    "noInterests": "Hitamo ibyo ukunda kugira ngo bigaragaze uwo uri we."
   },
   "tags": {
     "faith": "Ukwemera",
