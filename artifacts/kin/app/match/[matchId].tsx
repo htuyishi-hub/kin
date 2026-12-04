@@ -1077,6 +1077,14 @@ export default function MatchScreen() {
           )}
           <TouchableOpacity
             style={[styles.headerIconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={() => router.push(`/call/${matchId}` as any)}
+            accessibilityLabel="Start a video call"
+            accessibilityRole="button"
+          >
+            <Feather name="video" size={17} color={colors.foreground} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.headerIconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             onPress={() => setChatMenuOpen(true)}
             accessibilityLabel={t("chatMenu.menu")}
             accessibilityRole="button"
