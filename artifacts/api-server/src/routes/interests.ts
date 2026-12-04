@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, inArray, desc } from "drizzle-orm";
+import { eq, and, or, inArray, desc, gt, sql } from "drizzle-orm";
 import { db, interestsTable, matchesTable, passesTable, profilePhotosTable, profilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getSwipeStatus } from "../lib/swipes.js";
@@ -80,10 +80,11 @@ router.get("/interests/sent", requireAuth, async (req, res) => {
 // POST /interests — Record a free like and optional introduction
 router.post("/interests", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
-  const { toUserId, reactionType, introduction } = req.body as {
+  const { toUserId, reactionType, introduction, isGoldenBid } = req.body as {
     toUserId?: string;
     reactionType?: string;
     introduction?: string;
+    isGoldenBid?: boolean;
     // Strictly forbid user-generated text comments
     comment?: unknown;
     text?: unknown;
@@ -142,13 +143,40 @@ router.post("/interests", requireAuth, async (req, res) => {
     return;
   }
 
-  await db.insert(interestsTable).values({
-    fromUser: userId,
-    toUser: toUserId,
-    reactionType: selectedReaction,
-    isGoldenBid: false,
-    introduction: cleanIntroduction || null,
-  });
+  const requestedGoldenBid = isGoldenBid === true;
+  if (requestedGoldenBid) {
+    const bidRecorded = await db.transaction(async (tx) => {
+      const [updatedProfile] = await tx
+        .update(profilesTable)
+        .set({
+          goldenBidsRemaining: sql`COALESCE(${profilesTable.goldenBidsRemaining}, 0) - 1`,
+        })
+        .where(and(eq(profilesTable.id, userId), gt(profilesTable.goldenBidsRemaining, 0)))
+        .returning({ id: profilesTable.id });
+      if (!updatedProfile) return false;
+
+      await tx.insert(interestsTable).values({
+        fromUser: userId,
+        toUser: toUserId,
+        reactionType: selectedReaction,
+        isGoldenBid: true,
+        introduction: cleanIntroduction || null,
+      });
+      return true;
+    });
+    if (!bidRecorded) {
+      res.status(409).json({ error: "golden_bid_unavailable", code: "NO_GOLDEN_BIDS" });
+      return;
+    }
+  } else {
+    await db.insert(interestsTable).values({
+      fromUser: userId,
+      toUser: toUserId,
+      reactionType: selectedReaction,
+      isGoldenBid: requestedGoldenBid,
+      introduction: cleanIntroduction || null,
+    });
+  }
 
   // Check for mutual interest
   const mutual = await db
@@ -163,7 +191,7 @@ router.post("/interests", requireAuth, async (req, res) => {
       matchCreated: false,
       matchId: null,
       reactionType: selectedReaction,
-      isGoldenBid: false,
+      isGoldenBid: requestedGoldenBid,
     });
     return;
   }
@@ -186,7 +214,7 @@ router.post("/interests", requireAuth, async (req, res) => {
       matchCreated: false,
       matchId: existingMatch[0]!.id,
       reactionType: selectedReaction,
-      isGoldenBid: false,
+      isGoldenBid: requestedGoldenBid,
     });
     return;
   }
@@ -209,7 +237,7 @@ router.post("/interests", requireAuth, async (req, res) => {
     matchCreated: true,
     matchId: match!.id,
     reactionType: selectedReaction,
-    isGoldenBid: false,
+    isGoldenBid: requestedGoldenBid,
   });
 });
 
