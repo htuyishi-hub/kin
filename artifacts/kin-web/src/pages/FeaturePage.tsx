@@ -108,6 +108,20 @@ function FeatureDetail({ feature }: { feature: Feature }) {
           </div>
         </div>
       </section>
+      {feature.slug === "group-dating" && <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-16 grid md:grid-cols-2 gap-6">
+        <div className="rounded-3xl border border-gold/30 bg-ink p-8">
+          <p className="text-xs tracking-[.2em] text-gold font-bold mb-3">DOUBLE DATE</p>
+          <h2 className="text-3xl font-bold mb-4">You + your friend. Them + their friend.</h2>
+          <p className="text-bone-dim leading-7 mb-6">Both people appear side by side in Discovery. Either person can send the pair's like. When the other pair likes back, all four people enter the same group chat. You can also move to a direct conversation with one person from the other pair.</p>
+          <div className="grid grid-cols-2 gap-3"><div className="rounded-2xl bg-night border border-divider p-4 text-center"><Users className="w-7 h-7 text-gold mx-auto mb-2"/><span className="text-sm font-semibold">Your pair</span></div><div className="rounded-2xl bg-night border border-divider p-4 text-center"><Users className="w-7 h-7 text-gold mx-auto mb-2"/><span className="text-sm font-semibold">Their pair</span></div></div>
+        </div>
+        <div className="rounded-3xl border border-divider bg-ink p-8">
+          <p className="text-xs tracking-[.2em] text-gold font-bold mb-3">GROUP HANGOUTS</p>
+          <h2 className="text-3xl font-bold mb-4">A whole crew. A plan worth making.</h2>
+          <p className="text-bone-dim leading-7 mb-6">Invite at least two friends and choose an activity and time. Browse other groups with plans, match as groups and continue in a shared conversation.</p>
+          <div className="flex flex-wrap gap-2">{["Karaoke","Mini-golf","A night out","Coffee & games"].map((item) => <span key={item} className="px-3 py-2 rounded-full bg-night border border-divider text-sm">{item}</span>)}</div>
+        </div>
+      </section>}
       <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-20 md:py-28 grid lg:grid-cols-2 gap-14">
         <div><p className="text-xs tracking-[.2em] uppercase text-gold font-bold mb-4">Why it matters</p><h2 className="text-3xl md:text-5xl font-bold leading-tight mb-7">Designed around the way people actually connect.</h2><p className="text-bone-dim leading-7">{feature.promise} KINN brings the right tools together in one considered experience, so you can spend less time navigating and more time connecting.</p></div>
         <div className="space-y-4">{feature.highlights.map((item, index) => <div key={item} className="flex gap-4 rounded-2xl border border-divider bg-ink/60 p-5"><span className="w-9 h-9 shrink-0 rounded-xl bg-gold/10 text-gold flex items-center justify-center font-bold">0{index+1}</span><p className="text-base md:text-lg font-medium leading-7">{item}</p></div>)}</div>
