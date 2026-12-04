@@ -48,6 +48,7 @@ import {
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from '@workspace/i18n';
 import { AccountAppealPage } from '@/components/AccountAppealPage';
 import { MarriageRoom } from '@/components/MarriageRoom';
+import { ProfilePrompts } from '@/components/ProfilePrompts';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabaseClient } from '@/lib/supabase';
 import { encryptMessage, decryptMessage } from '@/lib/e2eeService';
@@ -4933,6 +4934,7 @@ export default function AppScreen() {
                     <div className="grid grid-cols-2 gap-2">{profileCompletionItems.map((item) => <div key={item.label} className="flex gap-1.5 items-center text-[10px]"><span className={item.complete ? 'text-emerald-400' : 'text-[#8B949E]'}>{item.complete ? '✓' : '○'}</span><span className={item.complete ? 'text-[#B7B4AC]' : 'text-[#F7F5EF]'}>{item.label}</span></div>)}</div>
                     <button type="button" onClick={() => setProfileSection('edit')} className="w-full rounded-xl border border-[#3B424C] py-2.5 text-xs font-semibold">Complete your profile</button>
                   </div>
+                  <ProfilePrompts token={token} language={currentLang} />
                   <div className="grid grid-cols-2 gap-3">
                     <button type="button" onClick={() => { setProfileSection('media'); void refreshManagedPhotos(); }} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><Camera className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Photos & videos</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Manage your profile media</span></button>
                     <button type="button" onClick={() => setProfileSection('discovery')} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><EyeOff className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Discovery controls</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Control who can find you</span></button>
