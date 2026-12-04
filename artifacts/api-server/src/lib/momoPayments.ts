@@ -76,8 +76,10 @@ export async function createMoMoPaymentRequest(
 ) {
   const config = getConfig();
   const [profile] = await db.select({ phoneNumber: profilesTable.phoneNumber }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  const phone = String(profile?.phoneNumber ?? "").replace(/[\s()-]/g, "");
-  if (!/^\+?2507\d{8}$/.test(phone)) throw new Error("MOMO_PHONE_REQUIRED");
+  let phone = String(profile?.phoneNumber ?? "").replace(/[\s()-]/g, "");
+  if (/^07\d{8}$/.test(phone)) phone = `250${phone.slice(1)}`;
+  if (/^2507\d{8}$/.test(phone)) phone = `+${phone}`;
+  if (!/^\+2507\d{8}$/.test(phone)) throw new Error("MOMO_PHONE_REQUIRED");
 
   const [payment] = await db.insert(paymentsTable).values({
     userId,
