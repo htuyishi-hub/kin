@@ -3993,6 +3993,15 @@ export default function AppScreen() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setWebCallOpen(true)}
+                      title="Start a voice call"
+                      aria-label="Start a voice call"
+                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setChatMenuOpen(true)}
                       title={t('chatMenu.menu')}
                       aria-label={t('chatMenu.menu')}
@@ -5792,7 +5801,7 @@ export default function AppScreen() {
         </div>
       )}
 
-      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} onClose={() => setWebCallOpen(false)} />}
+      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType="video" onClose={() => setWebCallOpen(false)} />}
 
       {/* CHAT HAMBURGER DRAWER (☰) */}
       {chatMenuOpen && selectedMatch && (
