@@ -184,7 +184,7 @@ router.post("/interests", requireAuth, async (req, res) => {
       db.select({ pushNotificationToken: profilesTable.pushNotificationToken }).from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
       db.select({ fullName: profilesTable.fullName }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
     ]);
-    const senderName = sender[0]?.fullName?.trim().split(/\\s+/)[0] ?? "Someone";
+    const senderName = sender[0]?.fullName?.trim().split(/\s+/)[0] ?? "Someone";
     void sendPushNotification({
       to: recipient[0]?.pushNotificationToken,
       title: "You received a Golden Bid",
