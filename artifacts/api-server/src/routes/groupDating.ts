@@ -58,6 +58,15 @@ async function getEligibleProfile(userId: string) {
   return { profile, error: null };
 }
 
+router.use(requireAuth, async (req, res, next) => {
+  const { profile, error } = await getEligibleProfile((req as AuthedRequest).userId);
+  if (!profile) {
+    res.status(403).json({ error: "forbidden", code: error, message: "An active, verified adult KINN account is required for group dating." });
+    return;
+  }
+  next();
+});
+
 async function getActiveMemberCount(groupId: string): Promise<number> {
   const [row] = await db.select({ count: sql<number>`count(*)::int` })
     .from(datingGroupMembersTable)
@@ -464,12 +473,20 @@ router.delete("/group-dating/groups/:groupId/membership", requireAuth, async (re
   const [membership] = await db.select().from(datingGroupMembersTable)
     .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1);
   if (!membership) { res.status(404).json({ error: "not_found", code: "MEMBERSHIP_NOT_FOUND" }); return; }
-  await db.update(datingGroupMembersTable).set({ status: "left" }).where(eq(datingGroupMembersTable.id, membership.id));
-  const remaining = await getActiveMemberCount(groupId);
-  if (remaining === 0) {
-    await db.update(datingGroupsTable).set({ status: "closed", updatedAt: new Date() }).where(eq(datingGroupsTable.id, groupId));
-  }
-  res.json({ left: true, groupId, groupClosed: remaining === 0 });
+  await db.transaction(async (tx) => {
+    await tx.update(datingGroupMembersTable).set({ status: "left" }).where(eq(datingGroupMembersTable.id, membership.id));
+    const remaining = await tx.select({ id: datingGroupMembersTable.id, role: datingGroupMembersTable.role })
+      .from(datingGroupMembersTable)
+      .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.status, "active")))
+      .orderBy(datingGroupMembersTable.joinedAt);
+    if (!remaining.length) {
+      await tx.update(datingGroupsTable).set({ status: "closed", updatedAt: new Date() }).where(eq(datingGroupsTable.id, groupId));
+    } else if (membership.role === "owner") {
+      await tx.update(datingGroupMembersTable).set({ role: "owner" }).where(eq(datingGroupMembersTable.id, remaining[0].id));
+    }
+  });
+  const remainingCount = await getActiveMemberCount(groupId);
+  res.json({ left: true, groupId, groupClosed: remainingCount === 0 });
 });
 
 
