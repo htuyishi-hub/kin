@@ -32,6 +32,7 @@ import verificationRouter from "./verification.js";
 import moderationAdminRouter from "./moderationAdmin.js";
 import notificationsRouter from "./notifications.js";
 import profilePromptsRouter from "./profilePrompts.js";
+import callsRouter from "./calls.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { verifyURRegistration } from "./urVerification.js";
 
@@ -45,6 +46,7 @@ router.use(verificationRouter);
 router.use(moderationAdminRouter);
 router.use(notificationsRouter);
 router.use(profilePromptsRouter);
+router.use(callsRouter);
 router.use(photosRouter);
 router.use(mediaRouter);
 router.use(invitesRouter);
