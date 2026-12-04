@@ -243,13 +243,15 @@ router.post("/group-dating/invites/:inviteCode/accept", requireAuth, async (req,
   const result = await db.transaction(async (tx) => {
     const [invite] = await tx.select().from(datingGroupInvitesTable)
       .where(and(eq(datingGroupInvitesTable.inviteCode, inviteCode), gt(datingGroupInvitesTable.expiresAt, new Date())))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!invite || invite.acceptedAt) return { error: "INVITE_INVALID" as const };
     if (invite.invitedBy === userId) return { error: "CANNOT_ACCEPT_OWN_INVITE" as const };
 
     const [group] = await tx.select().from(datingGroupsTable)
       .where(and(eq(datingGroupsTable.id, invite.groupId), eq(datingGroupsTable.status, "active")))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!group) return { error: "GROUP_NOT_FOUND" as const };
 
     const [existing] = await tx.select().from(datingGroupMembersTable)
