@@ -50,6 +50,7 @@ import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLangu
 import { AccountAppealPage } from '@/components/AccountAppealPage';
 import { MarriageRoom } from '@/components/MarriageRoom';
 import { ProfilePrompts } from '@/components/ProfilePrompts';
+import { LiveKitCallModal } from '@/components/LiveKitCallModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabaseClient } from '@/lib/supabase';
 import { encryptMessage, decryptMessage } from '@/lib/e2eeService';
@@ -200,6 +201,7 @@ export default function AppScreen() {
   const [rushModalOpen, setRushModalOpen] = useState(false);
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [webCallOpen, setWebCallOpen] = useState(false);
   const [admirers, setAdmirers] = useState<any[]>([]);
   const [admirersCount, setAdmirersCount] = useState(0);
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
@@ -3973,6 +3975,15 @@ export default function AppScreen() {
                     )}
                     <button
                       type="button"
+                      onClick={() => setWebCallOpen(true)}
+                      title="Start a video call"
+                      aria-label="Start a video call"
+                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setChatMenuOpen(true)}
                       title={t('chatMenu.menu')}
                       aria-label={t('chatMenu.menu')}
@@ -5771,6 +5782,8 @@ export default function AppScreen() {
           </div>
         </div>
       )}
+
+      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} onClose={() => setWebCallOpen(false)} />}
 
       {/* CHAT HAMBURGER DRAWER (☰) */}
       {chatMenuOpen && selectedMatch && (
