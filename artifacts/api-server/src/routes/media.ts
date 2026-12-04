@@ -16,6 +16,61 @@ function isVoiceIntroEnabled(): boolean {
 // PHOTO ENDPOINTS
 // =============================================================================
 
+// GET /media/photo — list the authenticated user's saved profile photos.
+router.get("/media/photo", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+
+  const photos = await db.select().from(profilePhotosTable)
+    .where(eq(profilePhotosTable.userId, userId));
+  const ordered = photos.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const results = await Promise.all(ordered.map(async (photo) => {
+    const { data, error } = await admin.storage.from("profile-photos")
+      .createSignedUrl(photo.storagePath, 300);
+    return {
+      id: photo.id,
+      storagePath: photo.storagePath,
+      isPrimary: Boolean(photo.isPrimary),
+      sortOrder: photo.sortOrder ?? 0,
+      url: error || !data ? null : data.signedUrl,
+    };
+  }));
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ photos: results });
+});
+
+// PATCH /media/photo/reorder — the first photo becomes the primary photo.
+router.patch("/media/photo/reorder", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const photoIds = req.body?.photoIds;
+  if (!Array.isArray(photoIds) || photoIds.length < 2 || photoIds.length > 6 ||
+      photoIds.some((id: unknown) => typeof id !== "string") ||
+      new Set(photoIds).size !== photoIds.length) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_ORDER" });
+    return;
+  }
+
+  const owned = await db.select().from(profilePhotosTable)
+    .where(eq(profilePhotosTable.userId, userId));
+  if (owned.length !== photoIds.length || photoIds.some((id: string) => !owned.some(photo => photo.id === id))) {
+    res.status(400).json({ error: "bad_request", code: "PHOTO_ORDER_MISMATCH" });
+    return;
+  }
+
+  for (const [index, id] of photoIds.entries()) {
+    await db.update(profilePhotosTable)
+      .set({ sortOrder: index as any, isPrimary: index === 0, isBlurred: index !== 0 })
+      .where(and(eq(profilePhotosTable.id, id), eq(profilePhotosTable.userId, userId)));
+  }
+
+  res.json({ success: true, photoIds });
+});
+
 // POST /media/photo/upload-url
 router.post("/media/photo/upload-url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
