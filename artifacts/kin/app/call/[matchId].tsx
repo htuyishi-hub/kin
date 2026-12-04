@@ -162,36 +162,14 @@ export default function MatchCallScreen() {
         const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/extend`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || "Could not extend this call.");
-        setRemainingSeconds(Number(data.durationLimitSeconds) - Math.floor((Date.now() - Date.now()) / 1000));
+        setCall((current) => current ? { ...current, durationLimitSeconds: Number(data.durationLimitSeconds), paidSecondsGranted: current.paidSecondsGranted + Number(data.addedSeconds ?? 0) } : current);
+        await refreshCallStatus();
       } else {
         await startCall();
       }
       setPaymentPending(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not activate call time.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onContinuePaid = async () => {
-    if (!token || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (call) {
-        const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/extend`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.code === "CALL_TIME_REQUIRED" ? "Call time has not been credited yet. Complete your payment first." : "Could not extend this call.");
-        setRemainingSeconds(Number(data.durationLimitSeconds) - Math.floor((Date.now() - Date.now()) / 1000));
-        setCall((current) => current ? { ...current, durationLimitSeconds: Number(data.durationLimitSeconds) } : current);
-      } else {
-        await startCall();
-      }
-      setEnded(false);
-      setPaymentPending(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not continue the call.");
     } finally {
       setBusy(false);
     }
