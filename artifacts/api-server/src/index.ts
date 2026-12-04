@@ -287,6 +287,47 @@ async function ensureDatabaseSchema() {
     await pool.query("ALTER TABLE matches ADD COLUMN IF NOT EXISTS streak_count INTEGER NOT NULL DEFAULT 0;");
     await pool.query("ALTER TABLE matches ADD COLUMN IF NOT EXISTS last_streak_date TEXT;");
     await pool.query("ALTER TABLE matches ADD COLUMN IF NOT EXISTS is_revived BOOLEAN NOT NULL DEFAULT FALSE;");
+    await pool.query("ALTER TABLE matches ADD COLUMN IF NOT EXISTS is_extended BOOLEAN NOT NULL DEFAULT FALSE;");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS call_sessions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        initiated_by UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        room_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        ended_at TIMESTAMPTZ,
+        duration_seconds INTEGER NOT NULL DEFAULT 0,
+        free_seconds_granted INTEGER NOT NULL DEFAULT 0,
+        paid_seconds_granted INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_match ON call_sessions(match_id, started_at);");
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_call_sessions_active ON call_sessions(match_id, status);");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS call_entitlements (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        seconds_remaining INTEGER NOT NULL DEFAULT 0,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_call_entitlement_match_user UNIQUE(match_id, user_id)
+      );
+    `);
+    await pool.query(`
+      INSERT INTO prompt_definitions ("key", prompt_text, prompt_rw, tier, intent) VALUES
+      ('green_flag', 'A green flag I look for...', 'Ikimenyetso cyiza nshaka ku muntu ni...', 1, 'serious'),
+      ('weekend_joy', 'My ideal weekend looks like...', 'Icyumweru cyanjye cyiza giteye gite...', 1, 'all'),
+      ('family_value', 'One value I want in my future family...', 'Indangagaciro nshaka mu muryango wanjye...', 1, 'marriage'),
+      ('conversation', 'We will get along if we can talk about...', 'Tuzumvikana niba dushobora kuganira kuri...', 1, 'all'),
+      ('small_joy', 'A small thing that makes me happy...', 'Ikintu gito kintera ibyishimo...', 1, 'all'),
+      ('growth', 'Something I am working to become better at...', 'Ikintu ndimo kwitoza kugira ngo ndusheho kuba mwiza...', 1, 'all'),
+      ('relationship', 'The relationship I am building towards...', 'Umubano nifuza kubaka ugana...', 1, 'serious'),
+      ('tradition', 'A tradition I hope to keep alive...', 'Umuco nifuza gukomeza...', 1, 'marriage'),
+      ('first_date', 'A first date I would genuinely enjoy...', 'Itariki ya mbere nakwishimira...', 1, 'all'),
+      ('community', 'A cause or community I care about...', 'Ikintu cyangwa umuryango nitaho...', 1, 'all')
+      ON CONFLICT ("key") DO NOTHING;
+    `);
     await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_type TEXT NOT NULL DEFAULT 'text';");
     await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_url TEXT;");
     await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reactions JSONB NOT NULL DEFAULT '{}'::jsonb;");
