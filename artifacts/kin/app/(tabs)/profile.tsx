@@ -431,19 +431,23 @@ export default function ProfileScreen() {
 
   const handleActivatePassport = async (city: string) => {
     if (!token) return;
-    const res = await fetch(`${apiBaseUrl}/api/me/passport`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ city }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/me/passport`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ city }),
+      });
+      if (!res.ok) throw new Error("PASSPORT_ACTIVATION_FAILED");
       const data = await res.json();
       if (data.ussdDialerUrl) {
         await Linking.openURL(data.ussdDialerUrl);
         Alert.alert(t("payments.pendingReview"));
       } else {
-        setPassportCity(city);
+        setPassportCity(data.passportCity ?? city);
+        await refetch();
       }
+    } catch {
+      Alert.alert(t("errors.generic"));
     }
   };
 
@@ -485,16 +489,16 @@ export default function ProfileScreen() {
         },
         body: JSON.stringify({ phoneNumbers: phones }),
       });
-      if (res.ok) {
-        const listRes = await fetch(`${apiBaseUrl}/api/contacts/blocked`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (listRes.ok) {
-          const d = await listRes.json();
-          if (Array.isArray(d.contacts)) setBlockedContacts(d.contacts);
-        }
-        setContactPickerOpen(false);
-      }
+      if (!res.ok) throw new Error("BLOCK_CONTACTS_FAILED");
+      const listRes = await fetch(`${apiBaseUrl}/api/contacts/blocked`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!listRes.ok) throw new Error("BLOCKED_CONTACTS_REFRESH_FAILED");
+      const d = await listRes.json();
+      if (Array.isArray(d.contacts)) setBlockedContacts(d.contacts);
+      setContactPickerOpen(false);
+    } catch {
+      Alert.alert(t("errors.generic"));
     } finally {
       setBlockingPhone(false);
     }
@@ -505,6 +509,12 @@ export default function ProfileScreen() {
       setReadReceiptsEnabled(Boolean((profile as any).readReceiptsEnabled));
       setHideFromPeople(Boolean((profile as any).hideFromPeople));
       setIsIncognito(Boolean((profile as any).isIncognito));
+      setIsFreeTonight(Boolean((profile as any).isFreeTonight));
+      const activePassport =
+        (profile as any).passportCity &&
+        (profile as any).passportUntil &&
+        new Date((profile as any).passportUntil).getTime() > Date.now();
+      setPassportCity(activePassport ? String((profile as any).passportCity) : null);
       setVerificationStatus((profile as any).selfieStatus ?? "none");
     }
   }, [profile]);
