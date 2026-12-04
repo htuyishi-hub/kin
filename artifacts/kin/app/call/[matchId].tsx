@@ -199,6 +199,7 @@ export default function MatchCallScreen() {
             <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 13 }}>
               <Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 12 }}>Add call time</Text>
             </TouchableOpacity>
+            {paymentPending && <TouchableOpacity onPress={checkPaymentAndContinue} disabled={busy} style={{ justifyContent: "center", paddingHorizontal: 8 }}><Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 10 }}>I've paid — check</Text></TouchableOpacity>}
             <TouchableOpacity onPress={endCall} disabled={busy} style={{ backgroundColor: Colors.danger, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 13, flexDirection: "row", alignItems: "center", gap: 7 }}>
               <Feather name="phone-off" size={15} color="#FFFFFF" />
               <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 12 }}>End call</Text>
