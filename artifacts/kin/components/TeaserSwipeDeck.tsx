@@ -58,6 +58,7 @@ export type TeaserCandidate = {
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
   prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
+  badges?: Array<{ key: string; label: string }>;
 };
 
 type ReactionType = "campus" | "coffee" | "serious";
@@ -556,6 +557,15 @@ export function TeaserSwipeDeck({
                     <Feather name="check-circle" size={18} color="#38BDF8" />
                   )}
                 </View>
+                {!!currentCandidate.badges?.length && (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 3 }}>
+                    {currentCandidate.badges.map((badge) => (
+                      <View key={badge.key} style={{ backgroundColor: badge.key === "marriage" ? "rgba(255,198,41,0.18)" : "rgba(56,189,248,0.16)", borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 }}>
+                        <Text style={{ color: badge.key === "marriage" ? Colors.gold : "#7DD3FC", fontFamily: "Inter_600SemiBold", fontSize: 9 }}>{badge.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 2 }}>
                   {!!currentCandidate.location && (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
