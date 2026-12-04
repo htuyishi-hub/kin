@@ -36,7 +36,8 @@ export function ProfilePromptsSection({ token, apiBaseUrl, language = "en" }: { 
   const updatePrompt = (index: number, patch: Partial<PromptAnswer>) => {
     setPrompts((current) => {
       const next = [...current];
-      next[index] = { promptKey: "", answer: "", ...next[index], ...patch };
+      const existing = next[index] ?? { promptKey: "", answer: "" };
+      next[index] = { ...existing, ...patch };
       return next;
     });
   };
