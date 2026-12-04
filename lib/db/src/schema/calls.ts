@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, integer, timestamp, unique, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, uuid, text, integer, timestamp, unique, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { profilesTable } from "./profiles";
 import { matchesTable } from "./matching";
 
@@ -13,9 +14,11 @@ export const callSessionsTable = pgTable("call_sessions", {
   durationSeconds: integer("duration_seconds").notNull().default(0),
   freeSecondsGranted: integer("free_seconds_granted").notNull().default(0),
   paidSecondsGranted: integer("paid_seconds_granted").notNull().default(0),
+  paidSecondsOwnerId: uuid("paid_seconds_owner_id").references(() => profilesTable.id, { onDelete: "set null" }),
 }, (table) => [
   index("idx_call_sessions_match").on(table.matchId, table.startedAt),
   index("idx_call_sessions_active").on(table.matchId, table.status),
+  uniqueIndex("idx_call_sessions_one_active_match").on(table.matchId).where(sql`${table.status} = 'active'),
 ]);
 
 export const callEntitlementsTable = pgTable("call_entitlements", {
