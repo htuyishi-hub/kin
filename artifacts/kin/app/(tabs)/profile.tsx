@@ -732,6 +732,18 @@ export default function ProfileScreen() {
   const vouchScore = Math.min(100, (profile?.vouchCount ?? 0) * 30);
   const isPaused = profile?.profilePaused ?? false;
 
+  const profileCompletionItems = [
+    { label: t("profile.completionBasics"), complete: Boolean(profile?.fullName && profile?.age) },
+    { label: t("profile.completionPhotos"), complete: photoSlots.filter((photo) => photo.id).length >= 2 },
+    { label: t("profile.completionBio"), complete: Boolean(bioText.trim()) },
+    { label: t("profile.completionInterests"), complete: selectedTags.length > 0 },
+    { label: t("profile.completionVoice"), complete: Boolean((profile as any)?.voiceIntroPath || (profile as any)?.voiceBioUrl) },
+    { label: t("profile.completionIntent"), complete: Boolean((profile as any)?.primaryIntent) },
+  ];
+  const profileCompletionPercent = Math.round(
+    (profileCompletionItems.filter((item) => item.complete).length / profileCompletionItems.length) * 100
+  );
+
   const initials = profile?.fullName
     ? profile.fullName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
     : undefined;
@@ -853,6 +865,27 @@ export default function ProfileScreen() {
                 </>
               )}
             </View>
+          </View>
+        </View>
+
+        <View style={{ backgroundColor: Colors.ink, borderRadius: 18, borderWidth: 1, borderColor: Colors.divider, padding: 16, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ gap: 3 }}>
+              <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>{t("profile.profileStrength")}</Text>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>{t("profile.profileCompletionHint")}</Text>
+            </View>
+            <Text style={{ color: Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 23 }}>{profileCompletionPercent}%</Text>
+          </View>
+          <View style={{ height: 7, borderRadius: 4, backgroundColor: Colors.inkRaised, overflow: "hidden" }}>
+            <View style={{ height: 7, width: `${profileCompletionPercent}%`, borderRadius: 4, backgroundColor: Colors.trust }} />
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {profileCompletionItems.map((item, index) => (
+              <View key={index} style={{ width: "47%", flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name={item.complete ? "check-circle" : "circle"} size={13} color={item.complete ? Colors.trust : Colors.boneDim} />
+                <Text style={{ flex: 1, color: item.complete ? Colors.bone : Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>{item.label}</Text>
+              </View>
+            ))}
           </View>
         </View>
 
