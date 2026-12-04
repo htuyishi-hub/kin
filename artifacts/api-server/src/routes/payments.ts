@@ -47,6 +47,7 @@ router.get("/payments", requireAuth, async (req, res) => {
     amountRwf: p.amountRwf,
     status: p.status,
     fulfilled: p.fulfilled ?? false,
+    metadata: p.metadata ?? {},
     createdAt: p.createdAt?.toISOString() ?? new Date().toISOString(),
     completedAt: p.completedAt?.toISOString() ?? null,
   })));
