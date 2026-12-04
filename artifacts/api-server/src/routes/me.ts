@@ -44,6 +44,7 @@ function mapProfile(p: typeof profilesTable.$inferSelect) {
     district: p.district ?? null,
     primaryIntent: p.primaryIntent ?? null,
     vouchCount: p.vouchCount ?? 0,
+    goldenBidsRemaining: p.goldenBidsRemaining ?? 0,
     inviteCode: isVerifiedActive ? p.inviteCode ?? null : null,
     inviteCount: p.inviteCount ?? 0,
     invitedByProfile: p.invitedByProfile ?? null,
