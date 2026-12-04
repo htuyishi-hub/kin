@@ -187,6 +187,7 @@ export default function DiscoverScreen() {
     tags: item.tags ?? [],
     voiceIntroPath: item.voiceIntroPath ?? null,
     voiceIntroDurationMs: item.voiceIntroDurationMs ?? null,
+    prompts: Array.isArray(item.prompts) ? item.prompts : [],
   }));
 
   const goldenBidsRemaining = (myProfile as any)?.goldenBidsRemaining ?? (myProfile as any)?.golden_bids_remaining ?? 3;
