@@ -573,6 +573,12 @@ export default function AdmirersScreen() {
                     </View>
                   </View>
                 )}
+                {item.isGoldenBid && (
+                  <View style={styles.goldenBidBadge}>
+                    <Feather name="star" size={11} color="#17120A" />
+                    <Text style={styles.goldenBidBadgeText}>{t("discover.goldenBid")}</Text>
+                  </View>
+                )}
                 <View style={styles.intentChip}>
                   <Text style={styles.intentText}>{getIntentLabel(item.primaryIntent)}</Text>
                 </View>
@@ -684,6 +690,26 @@ const styles = StyleSheet.create({
     borderColor: Colors.gold,
     justifyContent: "center",
     alignItems: "center",
+  },
+  goldenBidBadge: {
+    position: "absolute",
+    top: 9,
+    right: 9,
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.gold,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: "#FFE7A0",
+  },
+  goldenBidBadgeText: {
+    color: "#17120A",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
   },
   intentChip: {
     position: "absolute",
