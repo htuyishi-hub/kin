@@ -608,36 +608,41 @@ export default function MatchScreen() {
         await chatRecorder.stop();
         const uri = chatRecorder.uri;
         if (!uri) return;
-        let mediaUrl = uri;
-        try {
-          const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
-          });
-          if (uploadRes.ok) {
-            const { uploadUrl, path } = await uploadRes.json();
-            const fileBlob = await (await fetch(uri)).blob();
-            const putRes = await fetch(uploadUrl, {
-              method: "PUT",
-              headers: { "Content-Type": "audio/mp4" },
-              body: fileBlob,
-            });
-            if (putRes.ok) mediaUrl = path;
-          }
-        } catch {}
+        const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
+        });
+        if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
+        const { uploadUrl, path } = await uploadRes.json();
+        if (typeof uploadUrl !== "string" || typeof path !== "string") {
+          throw new Error("VOICE_UPLOAD_URL_INVALID");
+        }
 
-        await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
+        const fileResponse = await fetch(uri);
+        if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
+        const fileBlob = await fileResponse.blob();
+        const putRes = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": "audio/mp4" },
+          body: fileBlob,
+        });
+        if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
+
+        const messageRes = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
             content: t("playground.recordVoice"),
             mediaType: "voice",
-            mediaUrl,
+            mediaUrl: path,
           }),
         });
+        if (!messageRes.ok) throw new Error("VOICE_MESSAGE_SEND_FAILED");
         refetchMessages();
-      } catch {}
+      } catch {
+        Alert.alert(t("errors.generic"));
+      }
       return;
     }
 
