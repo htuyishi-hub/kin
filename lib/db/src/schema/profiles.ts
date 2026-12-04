@@ -110,6 +110,9 @@ export const profilesTable = pgTable("profiles", {
 
   pushNotificationToken: text("push_notification_token"),
   activityReadAt: timestamp("activity_read_at", { withTimezone: true }),
+  messageNotificationsEnabled: boolean("message_notifications_enabled").default(true).notNull(),
+  activityNotificationsEnabled: boolean("activity_notifications_enabled").default(true).notNull(),
+  pushNotificationsEnabled: boolean("push_notifications_enabled").default(true).notNull(),
 
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   lastActive: timestamp("last_active", { withTimezone: true }).defaultNow(),
