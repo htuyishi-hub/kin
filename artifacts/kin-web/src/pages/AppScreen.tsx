@@ -4389,6 +4389,17 @@ export default function AppScreen() {
                   </div>
                 )}
 
+                {isOpeningStage && !myOpeningMessageSent && (
+                  <div className="mb-2 rounded-xl border border-[#2563EB]/30 bg-[#2563EB]/10 px-3 py-2.5">
+                    <p className="text-xs font-semibold text-[#60A5FA]">
+                      {openingMessages.length === 0 ? t('matches.startConversation') : t('matches.yourTurnToOpen')}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#B7B4AC]">
+                      {openingMessages.length === 0 ? t('matches.openingMessageHint') : t('matches.openingReplyHint')}
+                    </p>
+                  </div>
+                )}
+
                 {/* Expired Match Revive Banner OR Message Input Bar */}
                 {selectedMatch?.expiresAt && new Date(selectedMatch.expiresAt).getTime() < Date.now() && !selectedMatch?.isRevived ? (
                   <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#353535]">
@@ -4581,7 +4592,9 @@ export default function AppScreen() {
                   </div>
                 )}
                 {realMatches.filter((matchItem: any) => chatSection === 'matches' || Boolean(matchItem.lastMessage || matchItem.lastMessageAt || Number(matchItem.unreadCount) > 0)).map((matchItem: any) => {
-                  const hoursLeft = Math.max(0, Math.round((new Date(matchItem.expiresAt).getTime() - Date.now()) / 3600000));
+                  const hoursLeft = matchItem.expiresAt
+                    ? Math.max(0, Math.round((new Date(matchItem.expiresAt).getTime() - Date.now()) / 3600000))
+                    : null;
                   return (
                     <div
                       key={matchItem.id}
@@ -4606,7 +4619,7 @@ export default function AppScreen() {
                             {matchItem.otherUserAge ? `, ${matchItem.otherUserAge}` : ''}
                           </h3>
                           <span className="text-[10px] text-[#B7B4AC] shrink-0 font-mono">
-                            {t('matches.hoursLeft', { count: hoursLeft })}
+                            {hoursLeft === null ? t('matches.conversationOpen') : t('matches.hoursLeft', { count: hoursLeft })}
                           </span>
                         </div>
                         <p className="text-xs text-[#B7B4AC] truncate mt-0.5">
