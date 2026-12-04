@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   sync:
-    if: ${{ !github.event.deleted }}
+    # This repository is already the deployment target; do not try to push it into itself.
+    if: ${{ !github.event.deleted && github.repository != 'htuyishi-hub/kin' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out source repository
