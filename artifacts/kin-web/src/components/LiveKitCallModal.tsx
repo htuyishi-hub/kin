@@ -8,6 +8,7 @@ type CallSession = { callId: string; serverUrl: string; token: string; callType:
 function WebLiveKitStage({ session }: { session: CallSession }) {
   const localRef = useRef<HTMLVideoElement | null>(null);
   const remoteRef = useRef<HTMLVideoElement | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const roomRef = useRef<Room | null>(null);
   const [connected, setConnected] = useState(false);
   const [micOn, setMicOn] = useState(true);
@@ -17,18 +18,19 @@ function WebLiveKitStage({ session }: { session: CallSession }) {
   useEffect(() => {
     const room = new Room({ adaptiveStream: true, dynacast: true });
     roomRef.current = room;
-    const attach = (track: RemoteTrack | LocalTrack, element: HTMLVideoElement | null) => {
-      if (track.kind === Track.Kind.Video && element) track.attach(element);
+    const attachRemote = (track: RemoteTrack) => {
+      if (track.kind === Track.Kind.Video && remoteRef.current) track.attach(remoteRef.current);
+      if (track.kind === Track.Kind.Audio && remoteAudioRef.current) track.attach(remoteAudioRef.current);
     };
-    room.on(RoomEvent.TrackSubscribed, (track) => attach(track, remoteRef.current));
+    room.on(RoomEvent.TrackSubscribed, attachRemote);
     room.on(RoomEvent.LocalTrackPublished, (publication) => {
-      if (publication.track && publication.source === Track.Source.Camera) attach(publication.track as LocalTrack, localRef.current);
+      if (publication.track && publication.source === Track.Source.Camera && localRef.current) publication.track.attach(localRef.current);
     });
     room.connect(session.serverUrl, session.token).then(async () => {
       await room.localParticipant.setMicrophoneEnabled(true);
       if (session.callType === 'video') await room.localParticipant.setCameraEnabled(true);
       const camera = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
-      if (camera) attach(camera as LocalTrack, localRef.current);
+      if (camera && localRef.current) camera.attach(localRef.current);
       setConnected(true);
     }).catch((e) => setError(e instanceof Error ? e.message : 'Could not connect to the call.'));
     return () => { room.removeAllListeners(); void room.disconnect(); roomRef.current = null; };
@@ -47,6 +49,7 @@ function WebLiveKitStage({ session }: { session: CallSession }) {
 
   return (
     <div className="relative flex-1 min-h-0 overflow-hidden rounded-3xl bg-[#080D12]">
+      <audio ref={remoteAudioRef} autoPlay className="hidden" />
       {session.callType === 'video' ? <>
         <video ref={remoteRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover"/>
         <video ref={localRef} autoPlay playsInline muted className="absolute right-4 bottom-4 w-28 aspect-[3/4] rounded-2xl border border-white/30 bg-[#17212B] object-cover"/>
