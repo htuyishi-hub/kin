@@ -135,13 +135,17 @@ router.patch("/notifications/preferences", requireAuth, async (req, res) => {
 router.get("/notifications/unread-count", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [profile] = await db
-    .select({ activityReadAt: profilesTable.activityReadAt })
+    .select({
+      activityReadAt: profilesTable.activityReadAt,
+      messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+      activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+    })
     .from(profilesTable)
     .where(eq(profilesTable.id, userId))
     .limit(1);
   const since = profile?.activityReadAt ?? new Date(0);
 
-  const [likes, postLikes, postComments, profileComments, searches] = await Promise.all([
+  const [likes, postLikes, postComments, profileComments, searches, unreadMessages] = await Promise.all([
     db
       .select({ value: count() })
       .from(interestsTable)
@@ -168,10 +172,23 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
         eq(nameSearchesTable.isAnonymous, false),
         gt(nameSearchesTable.createdAt, since),
       )),
+    profile?.messageNotificationsEnabled !== false
+      ? db.select({ value: count() }).from(messagesTable)
+          .innerJoin(matchesTable, eq(messagesTable.matchId, matchesTable.id))
+          .where(and(
+            ne(messagesTable.senderId, userId),
+            eq(messagesTable.isSystem, false),
+            isNull(messagesTable.readAt),
+            isNull(messagesTable.deletedAt),
+            or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+          ))
+      : Promise.resolve([{ value: 0 }]),
   ]);
 
-  const unreadCount = [likes, postLikes, postComments, profileComments, searches]
-    .reduce((sum, rows) => sum + Number(rows[0]?.value ?? 0), 0);
+  const activityUnread = profile?.activityNotificationsEnabled === false
+    ? 0
+    : [likes, postLikes, postComments, profileComments, searches].reduce((sum, rows) => sum + Number(rows[0]?.value ?? 0), 0);
+  const unreadCount = activityUnread + Number(unreadMessages[0]?.value ?? 0);
   res.json({ unreadCount });
 });
 
