@@ -69,7 +69,7 @@ export default function AdmirersScreen() {
   const [postNotifications, setPostNotifications] = useState<PostActivityItem[]>([]);
   const [sentProposals, setSentProposals] = useState<SentProposal[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [activityFilter, setActivityFilter] = useState<"requests" | "all" | "likes" | "compliments" | "searches" | "posts">("requests");
+  const [activityFilter, setActivityFilter] = useState<"requests" | "all" | "likes" | "golden" | "compliments" | "searches" | "posts">("requests");
 
   const {
     data: pendingRequests = [],
@@ -89,6 +89,8 @@ export default function AdmirersScreen() {
     Array.isArray(pendingRequests) && pendingRequests.length > 0
       ? (pendingRequests[0] as PendingRequestItem)
       : null;
+
+  const visibleAdmirers = activityFilter === "golden" ? admirers.filter((item) => item.isGoldenBid) : admirers;
 
   const handleAcceptRequest = (requestId: string) => {
     acceptRequest({ requestId }, {
@@ -309,6 +311,7 @@ export default function AdmirersScreen() {
             { key: "requests", label: t("discover.requestsTab") },
             { key: "all", label: t("activity.all") },
             { key: "likes", label: t("activity.likes") },
+            { key: "golden", label: t("discover.goldenBid") },
             { key: "compliments", label: t("activity.compliments") },
             { key: "searches", label: t("activity.searches") },
             { key: "posts", label: t("activity.posts") },
@@ -536,18 +539,18 @@ export default function AdmirersScreen() {
         </View>
       )}
 
-      {(activityFilter === "all" || activityFilter === "likes") && (loading ? (
+      {(activityFilter === "all" || activityFilter === "likes" || activityFilter === "golden") && (loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
         </View>
-      ) : admirers.length === 0 ? (
+      ) : visibleAdmirers.length === 0 ? (
         <View style={styles.center}>
           <Feather name="heart" size={44} color={Colors.boneGhost} />
           <Text style={styles.emptyTitle}>{t("admirers.emptyTitle")}</Text>
         </View>
       ) : (
         <FlatList
-          data={admirers}
+          data={visibleAdmirers}
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={{ gap: 12 }}
@@ -571,6 +574,12 @@ export default function AdmirersScreen() {
                     <View style={styles.lockCircle}>
                       <Feather name="lock" size={16} color={Colors.gold} />
                     </View>
+                  </View>
+                )}
+                {item.isGoldenBid && (
+                  <View style={styles.goldenBidBadge}>
+                    <Feather name="star" size={11} color="#17120A" />
+                    <Text style={styles.goldenBidBadgeText}>{t("discover.goldenBid")}</Text>
                   </View>
                 )}
                 <View style={styles.intentChip}>
@@ -684,6 +693,26 @@ const styles = StyleSheet.create({
     borderColor: Colors.gold,
     justifyContent: "center",
     alignItems: "center",
+  },
+  goldenBidBadge: {
+    position: "absolute",
+    top: 9,
+    right: 9,
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.gold,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: "#FFE7A0",
+  },
+  goldenBidBadgeText: {
+    color: "#17120A",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
   },
   intentChip: {
     position: "absolute",

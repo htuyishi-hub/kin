@@ -34,6 +34,10 @@ export default function DiscoverScreen() {
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState(getCurrentLanguage());
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
+  const [filtersVisible, setFiltersVisible] = useState(false);
+  const [intentFilter, setIntentFilter] = useState("");
+  const [languageFilter, setLanguageFilter] = useState("");
+  const [interestFilter, setInterestFilter] = useState("");
 
   const apiBaseUrl =
     process.env.EXPO_PUBLIC_API_URL ??
@@ -64,13 +68,17 @@ export default function DiscoverScreen() {
     };
   }, [apiBaseUrl, token]);
 
-  const { data: myProfile } = useGetMe();
+  const { data: myProfile, refetch: refetchMyProfile } = useGetMe();
   const {
     data: queue = [],
     isLoading,
     refetch,
   } = useGetMatchQueue(
-    {},
+    {
+      intent: intentFilter || undefined,
+      language: languageFilter || undefined,
+      interest: interestFilter || undefined,
+    },
     {
       query: {
         staleTime: 30_000,
@@ -179,6 +187,8 @@ export default function DiscoverScreen() {
     tags: item.tags ?? [],
     voiceIntroPath: item.voiceIntroPath ?? null,
     voiceIntroDurationMs: item.voiceIntroDurationMs ?? null,
+    prompts: Array.isArray(item.prompts) ? item.prompts : [],
+    badges: Array.isArray(item.badges) ? item.badges : [],
   }));
 
   const goldenBidsRemaining = (myProfile as any)?.goldenBidsRemaining ?? (myProfile as any)?.golden_bids_remaining ?? 3;
@@ -199,10 +209,11 @@ export default function DiscoverScreen() {
     candidate: TeaserCandidate,
     reaction: ReactionType,
     isGoldenBid: boolean
-  ) {
+  ): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/interests`, {
@@ -221,11 +232,12 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
-
-      setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      if (!res.ok) return false;
       const data = await res.json();
+      setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      if (isGoldenBid) void refetchMyProfile();
       if (data.matchCreated && data.matchId) {
         Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
         setMatchNotification(t("discover.matchAlert", { name: candidate.firstName }));
@@ -234,16 +246,18 @@ export default function DiscoverScreen() {
           router.push(`/match/${data.matchId}`);
         }, 1800);
       }
+      return data.recorded === true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
   // Swipe Left = Hard Reject (Permanent)
-  async function handleSwipeLeft(candidate: TeaserCandidate) {
+  async function handleSwipeLeft(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/passes`, {
@@ -260,19 +274,22 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
+      if (!res.ok) return false;
       setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      return true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
   // Swipe Down = Soft Pass (14-day temporary hide)
-  async function handleSwipeDown(candidate: TeaserCandidate) {
+  async function handleSwipeDown(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     if (swipesRemaining <= 0) {
       setOutOfSwipesVisible(true);
-      return;
+      return false;
     }
     try {
       const res = await fetch(`${apiBaseUrl}/api/passes`, {
@@ -289,15 +306,18 @@ export default function DiscoverScreen() {
       if (res.status === 429) {
         setSwipesRemaining(0);
         setOutOfSwipesVisible(true);
-        return;
+        return false;
       }
+      if (!res.ok) return false;
       setSwipesRemaining((prev) => Math.max(0, prev - 1));
+      return true;
     } catch {
-      // non-fatal
+      return false;
     }
   }
 
-  async function handleRewind(candidate: TeaserCandidate) {
+  async function handleRewind(candidate: TeaserCandidate): Promise<boolean> {
+    if (!token) return false;
     try {
       const res = await fetch(`${apiBaseUrl}/api/swipes/rewind`, {
         method: "POST",
@@ -307,11 +327,13 @@ export default function DiscoverScreen() {
         },
         body: JSON.stringify({ targetUserId: candidate.id }),
       });
-      if (res.ok) {
-        const d = await res.json();
-        if (typeof d.remaining === "number") setSwipesRemaining(d.remaining);
-      }
-    } catch {}
+      if (!res.ok) return false;
+      const d = await res.json();
+      if (typeof d.remaining === "number") setSwipesRemaining(d.remaining);
+      return d.rewound === true;
+    } catch {
+      return false;
+    }
   }
 
   async function handleClaimWhatsAppBonus() {
@@ -348,6 +370,15 @@ export default function DiscoverScreen() {
         <View style={styles.headerRight}>
           <TouchableOpacity
             style={styles.refreshBtn}
+            onPress={() => setFiltersVisible(true)}
+            activeOpacity={0.8}
+            accessibilityLabel="Discovery filters"
+            accessibilityRole="button"
+          >
+            <Feather name="sliders" size={18} color={intentFilter || languageFilter || interestFilter ? Colors.gold : Colors.bone} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.refreshBtn}
             onPress={() => router.push("/(tabs)/admirers")}
             activeOpacity={0.8}
             accessibilityLabel={t("activity.title")}
@@ -377,11 +408,11 @@ export default function DiscoverScreen() {
       <View style={styles.discoveryIntro}>
         <View>
           <Text style={styles.discoveryTitle}>{t("discover.tabTitle")}</Text>
-          <Text style={styles.discoverySubtitle}>Meet people worth knowing.</Text>
+          <Text style={styles.discoverySubtitle}>{t("discover.subtitle")}</Text>
         </View>
         <View style={styles.swipeCountPill}>
           <Feather name="zap" size={12} color={Colors.gold} />
-          <Text style={styles.swipeCountText}>{swipesRemaining} left</Text>
+          <Text style={styles.swipeCountText}>{t("discover.swipesLeft", { count: swipesRemaining })}</Text>
         </View>
       </View>
 
@@ -411,7 +442,7 @@ export default function DiscoverScreen() {
       ) : isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
-          <Text style={styles.loadingText}>Curating intent-gated matches...</Text>
+          <Text style={styles.loadingText}>{t("discover.loading")}</Text>
         </View>
       ) : (
         <View style={{ flex: 1 }}>
@@ -484,6 +515,55 @@ export default function DiscoverScreen() {
           />
         </View>
       )}
+
+      <Modal visible={filtersVisible} transparent animationType="slide" onRequestClose={() => setFiltersVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: Colors.ink, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 18, maxHeight: "82%" }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22 }}>Discovery filters</Text>
+              <TouchableOpacity onPress={() => setFiltersVisible(false)}><Feather name="x" size={22} color={Colors.bone} /></TouchableOpacity>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>RELATIONSHIP INTENTION</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {[["","Any"],["marriage","Marriage"],["serious","Serious"],["casual","Casual"]].map(([value,label]) => (
+                  <TouchableOpacity key={value || "any-intent"} onPress={() => setIntentFilter(value)} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 99, backgroundColor: intentFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: intentFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>SPOKEN LANGUAGE</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {[["","Any"],["Kinyarwanda","Kinyarwanda"],["English","English"],["French","French"],["Swahili","Swahili"]].map(([value,label]) => (
+                  <TouchableOpacity key={value || "any-language"} onPress={() => setLanguageFilter(value)} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 99, backgroundColor: languageFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: languageFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ gap: 9 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>SHARED INTEREST</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {["faith","family","career","education","business","travel","music","football","humor","kindness","honesty","nature","cooking","reading","art","fitness","technology","culture"].map((value) => (
+                  <TouchableOpacity key={value} onPress={() => setInterestFilter(interestFilter === value ? "" : value)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, backgroundColor: interestFilter === value ? Colors.trust : Colors.inkRaised }}>
+                    <Text style={{ color: interestFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 11 }}>{value[0]?.toUpperCase()}{value.slice(1)}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <TouchableOpacity onPress={() => { setIntentFilter(""); setLanguageFilter(""); setInterestFilter(""); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.inkRaised, alignItems: "center" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setFiltersVisible(false); void refetch(); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.trust, alignItems: "center" }}>
+                <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold" }}>Show matches</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* OUT OF SWIPES MODAL */}
       <Modal

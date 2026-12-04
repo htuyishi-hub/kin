@@ -47,6 +47,7 @@ export const matchesTable = pgTable("matches", {
   streakCount: smallint("streak_count").default(0).notNull(),
   lastStreakDate: text("last_streak_date"),
   isRevived: boolean("is_revived").default(false).notNull(),
+  isExtended: boolean("is_extended").default(false).notNull(),
 
   exitPrompted: boolean("exit_prompted").default(false),
   exitedAt: timestamp("exited_at", { withTimezone: true }),

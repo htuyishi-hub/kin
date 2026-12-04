@@ -562,6 +562,10 @@ export type PauseProfileBody = {
 
 export type GetMatchQueueParams = {
 limit?: number;
+intent?: string;
+language?: string;
+interest?: string;
+room?: string;
 };
 
 export type GetMessagesParams = {

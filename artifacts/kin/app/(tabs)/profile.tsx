@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import {
-  useGetMe, useAddPhoto,
+  useGetMe,
   usePauseProfile,
   useUpdateProfileExtras,
   useUpdateMe,
@@ -39,11 +39,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from "@workspace/i18n";
-import { supabase } from "@/lib/supabase";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
 
 const ALL_TAGS = [
   "faith", "family", "career", "education", "business",
@@ -310,6 +310,7 @@ function ProfileVoiceSection({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { signOut } = useAuth();
+  const { t } = useTranslation();
 
   // IMPORTANT: don’t call /api/me until the auth token is restored.
   // Without this, web reloads can fire an unauthenticated request and crash the UI.
@@ -318,12 +319,13 @@ export default function ProfileScreen() {
     query: { enabled: !authLoading && !!token },
   } as any);
 
-  const { mutate: addPhoto } = useAddPhoto();
   const { mutate: pauseProfile, isPending: isPausing } = usePauseProfile({
-    mutation: { onSuccess: () => refetch() },
+    mutation: {
+      onSuccess: () => refetch(),
+      onError: () => Alert.alert(t("errors.generic")),
+    },
   });
-
-  const { t } = useTranslation();
+  const { mutate: updateMe } = useUpdateMe();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
   const handleLanguageChange = async (lang: SupportedLanguage) => {
@@ -332,14 +334,11 @@ export default function ProfileScreen() {
     try {
       await AsyncStorage.setItem('@kin_language', lang);
     } catch {}
-    if (profile?.id) {
-      try {
-        await supabase.from('profiles').update({ language: lang }).eq('id', profile.id);
-      } catch {}
-    }
+    updateMe(
+      { data: { language: lang } },
+      { onError: () => Alert.alert(t("errors.generic")) },
+    );
   };
-
-  const { mutate: updateMe } = useUpdateMe();
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(false);
   const [hideFromPeople, setHideFromPeople] = useState(false);
   const [isIncognito, setIsIncognito] = useState(false);
@@ -381,11 +380,12 @@ export default function ProfileScreen() {
         },
         body: JSON.stringify({ phoneNumber: blockPhoneInput.trim() }),
       });
-      if (res.ok) {
-        const d = await res.json();
-        setBlockedContacts(Array.isArray(d.contacts) ? d.contacts : []);
-        setBlockPhoneInput("");
-      }
+      if (!res.ok) throw new Error("BLOCK_CONTACT_FAILED");
+      const d = await res.json();
+      setBlockedContacts(Array.isArray(d.contacts) ? d.contacts : []);
+      setBlockPhoneInput("");
+    } catch {
+      Alert.alert(t("errors.generic"));
     } finally {
       setBlockingPhone(false);
     }
@@ -393,11 +393,16 @@ export default function ProfileScreen() {
 
   const handleUnblockPhone = async (id: string) => {
     if (!token) return;
-    setBlockedContacts((prev) => prev.filter((c) => c.id !== id));
-    fetch(`${apiBaseUrl}/api/contacts/block/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/contacts/block/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("UNBLOCK_CONTACT_FAILED");
+      setBlockedContacts((prev) => prev.filter((c) => c.id !== id));
+    } catch {
+      Alert.alert(t("errors.generic"));
+    }
   };
 
   const [contactPickerOpen, setContactPickerOpen] = useState(false);
@@ -411,28 +416,38 @@ export default function ProfileScreen() {
     if (!token) return;
     const next = !isFreeTonight;
     setIsFreeTonight(next);
-    fetch(`${apiBaseUrl}/api/me/free-tonight`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ isFreeTonight: next }),
-    }).catch(() => {});
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/free-tonight`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ isFreeTonight: next }),
+      });
+      if (!response.ok) throw new Error("FREE_TONIGHT_UPDATE_FAILED");
+    } catch {
+      setIsFreeTonight(!next);
+      Alert.alert(t("errors.generic"));
+    }
   };
 
   const handleActivatePassport = async (city: string) => {
     if (!token) return;
-    const res = await fetch(`${apiBaseUrl}/api/me/passport`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ city }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/me/passport`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ city }),
+      });
+      if (!res.ok) throw new Error("PASSPORT_ACTIVATION_FAILED");
       const data = await res.json();
       if (data.ussdDialerUrl) {
         await Linking.openURL(data.ussdDialerUrl);
         Alert.alert(t("payments.pendingReview"));
       } else {
-        setPassportCity(city);
+        setPassportCity(data.passportCity ?? city);
+        await refetch();
       }
+    } catch {
+      Alert.alert(t("errors.generic"));
     }
   };
 
@@ -474,16 +489,16 @@ export default function ProfileScreen() {
         },
         body: JSON.stringify({ phoneNumbers: phones }),
       });
-      if (res.ok) {
-        const listRes = await fetch(`${apiBaseUrl}/api/contacts/blocked`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (listRes.ok) {
-          const d = await listRes.json();
-          if (Array.isArray(d.contacts)) setBlockedContacts(d.contacts);
-        }
-        setContactPickerOpen(false);
-      }
+      if (!res.ok) throw new Error("BLOCK_CONTACTS_FAILED");
+      const listRes = await fetch(`${apiBaseUrl}/api/contacts/blocked`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!listRes.ok) throw new Error("BLOCKED_CONTACTS_REFRESH_FAILED");
+      const d = await listRes.json();
+      if (Array.isArray(d.contacts)) setBlockedContacts(d.contacts);
+      setContactPickerOpen(false);
+    } catch {
+      Alert.alert(t("errors.generic"));
     } finally {
       setBlockingPhone(false);
     }
@@ -494,6 +509,12 @@ export default function ProfileScreen() {
       setReadReceiptsEnabled(Boolean((profile as any).readReceiptsEnabled));
       setHideFromPeople(Boolean((profile as any).hideFromPeople));
       setIsIncognito(Boolean((profile as any).isIncognito));
+      setIsFreeTonight(Boolean((profile as any).isFreeTonight));
+      const activePassport =
+        (profile as any).passportCity &&
+        (profile as any).passportUntil &&
+        new Date((profile as any).passportUntil).getTime() > Date.now();
+      setPassportCity(activePassport ? String((profile as any).passportCity) : null);
       setVerificationStatus((profile as any).selfieStatus ?? "none");
     }
   }, [profile]);
@@ -604,33 +625,53 @@ export default function ProfileScreen() {
   };
 
   const [primaryPhotoUrl, setPrimaryPhotoUrl] = useState<string | null>(null);
-  const [photoSlots, setPhotoSlots] = useState<PhotoSlot[]>([
-    { id: null, publicUrl: null, storagePath: null, isPrimary: true,  sortOrder: 0 },
-    { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: 1 },
-    { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: 2 },
-  ]);
+  const [photoSlots, setPhotoSlots] = useState<PhotoSlot[]>(
+    Array.from({ length: 6 }, (_, sortOrder) => ({
+      id: null, publicUrl: null, storagePath: null, isPrimary: sortOrder === 0, sortOrder,
+    }))
+  );
 
-  const tabBarH  = Platform.OS === "ios" ? 80 : 64;
+  const tabBarH = Platform.OS === "ios" ? 80 : 64;
   const paddingT = insets.top + 16;
   const paddingB = tabBarH + insets.bottom + 24;
 
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetch(`${apiBaseUrl}/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("PHOTO_LIST_FAILED");
+        return response.json();
+      })
+      .then((data) => {
+        if (!active || !Array.isArray(data.photos)) return;
+        const loaded = data.photos.map((photo: any) => ({
+          id: String(photo.id),
+          publicUrl: photo.url ?? null,
+          storagePath: photo.storagePath ?? null,
+          isPrimary: Boolean(photo.isPrimary),
+          sortOrder: Number(photo.sortOrder ?? 0),
+        }));
+        const normalized = Array.from({ length: 6 }, (_, sortOrder) =>
+          loaded.find((photo: PhotoSlot) => photo.sortOrder === sortOrder) ?? {
+            id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder,
+          }
+        );
+        setPhotoSlots(normalized);
+        setPrimaryPhotoUrl(normalized.find((photo) => photo.isPrimary)?.publicUrl ?? null);
+      })
+      .catch(() => {})
+    return () => { active = false; };
+  }, [token, apiBaseUrl]);
+
   const handleAvatarUpload = (publicUrl: string, storagePath: string) => {
     setPrimaryPhotoUrl(publicUrl);
-    addPhoto({ data: { publicUrl, storagePath, isPrimary: true } as any });
-    setPhotoSlots(prev =>
-      prev.map(s => s.sortOrder === 0
-        ? { ...s, publicUrl, storagePath }
-        : s
-      )
-    );
+    setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, publicUrl, storagePath } : s));
   };
 
   const handlePhotoGridChange = (updated: PhotoSlot[]) => {
     setPhotoSlots(updated);
-    const primary = updated.find(s => s.isPrimary && s.publicUrl);
-    if (primary) {
-      addPhoto({ data: { publicUrl: primary.publicUrl!, storagePath: primary.storagePath!, isPrimary: true } as any });
-    }
+    setPrimaryPhotoUrl(updated.find(s => s.isPrimary)?.publicUrl ?? null);
   };
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -713,6 +754,18 @@ export default function ProfileScreen() {
   const vouchScore = Math.min(100, (profile?.vouchCount ?? 0) * 30);
   const isPaused = profile?.profilePaused ?? false;
 
+  const profileCompletionItems = [
+    { label: t("profile.completionBasics"), complete: Boolean(profile?.fullName && profile?.age) },
+    { label: t("profile.completionPhotos"), complete: photoSlots.filter((photo) => photo.id).length >= 2 },
+    { label: t("profile.completionBio"), complete: Boolean(bioText.trim()) },
+    { label: t("profile.completionInterests"), complete: selectedTags.length > 0 },
+    { label: t("profile.completionVoice"), complete: Boolean((profile as any)?.voiceIntroPath || (profile as any)?.voiceBioUrl) },
+    { label: t("profile.completionIntent"), complete: Boolean((profile as any)?.primaryIntent) },
+  ];
+  const profileCompletionPercent = Math.round(
+    (profileCompletionItems.filter((item) => item.complete).length / profileCompletionItems.length) * 100
+  );
+
   const initials = profile?.fullName
     ? profile.fullName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
     : undefined;
@@ -781,6 +834,27 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity
+          onPress={() => router.push("/profile-preview" as any)}
+          style={{
+            minHeight: 46,
+            marginBottom: 8,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            borderRadius: 14,
+            backgroundColor: Colors.ink,
+            borderWidth: 1,
+            borderColor: Colors.trustDim,
+          }}
+          activeOpacity={0.8}
+        >
+          <Feather name="eye" size={16} color={Colors.trust} />
+          <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+            {t("profile.previewProfile")}
+          </Text>
+        </TouchableOpacity>
 
         {/* Avatar + identity */}
         <View style={styles.identityCard}>
@@ -815,6 +889,29 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+
+        <View style={{ backgroundColor: Colors.ink, borderRadius: 18, borderWidth: 1, borderColor: Colors.divider, padding: 16, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ gap: 3 }}>
+              <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>{t("profile.profileStrength")}</Text>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>{t("profile.profileCompletionHint")}</Text>
+            </View>
+            <Text style={{ color: Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 23 }}>{profileCompletionPercent}%</Text>
+          </View>
+          <View style={{ height: 7, borderRadius: 4, backgroundColor: Colors.inkRaised, overflow: "hidden" }}>
+            <View style={{ height: 7, width: `${profileCompletionPercent}%`, borderRadius: 4, backgroundColor: Colors.trust }} />
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {profileCompletionItems.map((item, index) => (
+              <View key={index} style={{ width: "47%", flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name={item.complete ? "check-circle" : "circle"} size={13} color={item.complete ? Colors.trust : Colors.boneDim} />
+                <Text style={{ flex: 1, color: item.complete ? Colors.bone : Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <ProfilePromptsSection token={token ?? null} apiBaseUrl={apiBaseUrl} language={(profile as any)?.language ?? currentLang} />
 
         {/* Photo grid */}
         <View style={styles.section}>

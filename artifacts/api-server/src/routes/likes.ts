@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, notExists, inArray, asc, isNull } from "drizzle-orm";
+import { eq, and, or, notExists, inArray, asc, desc, isNull } from "drizzle-orm";
 import {
   db,
   profilesTable,
@@ -75,7 +75,8 @@ router.get("/likes/received", requireAuth, async (req, res) => {
             )
         )
       )
-    );
+    )
+    .orderBy(desc(interestsTable.isGoldenBid), desc(interestsTable.createdAt));
 
   // Note: drizzle self-alias in notExists above needs explicit check if same table
   const [myInterests, myPasses, myMatches] = await Promise.all([

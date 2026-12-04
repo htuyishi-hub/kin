@@ -16,6 +16,61 @@ function isVoiceIntroEnabled(): boolean {
 // PHOTO ENDPOINTS
 // =============================================================================
 
+// GET /media/photo — list the authenticated user's saved profile photos.
+router.get("/media/photo", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+
+  const photos = await db.select().from(profilePhotosTable)
+    .where(eq(profilePhotosTable.userId, userId));
+  const ordered = photos.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const results = await Promise.all(ordered.map(async (photo) => {
+    const { data, error } = await admin.storage.from("profile-photos")
+      .createSignedUrl(photo.storagePath, 300);
+    return {
+      id: photo.id,
+      storagePath: photo.storagePath,
+      isPrimary: Boolean(photo.isPrimary),
+      sortOrder: photo.sortOrder ?? 0,
+      url: error || !data ? null : data.signedUrl,
+    };
+  }));
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ photos: results });
+});
+
+// PATCH /media/photo/reorder — the first photo becomes the primary photo.
+router.patch("/media/photo/reorder", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const photoIds = req.body?.photoIds;
+  if (!Array.isArray(photoIds) || photoIds.length < 2 || photoIds.length > 6 ||
+      photoIds.some((id: unknown) => typeof id !== "string") ||
+      new Set(photoIds).size !== photoIds.length) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_ORDER" });
+    return;
+  }
+
+  const owned = await db.select().from(profilePhotosTable)
+    .where(eq(profilePhotosTable.userId, userId));
+  if (owned.length !== photoIds.length || photoIds.some((id: string) => !owned.some(photo => photo.id === id))) {
+    res.status(400).json({ error: "bad_request", code: "PHOTO_ORDER_MISMATCH" });
+    return;
+  }
+
+  for (const [index, id] of photoIds.entries()) {
+    await db.update(profilePhotosTable)
+      .set({ sortOrder: index as any, isPrimary: index === 0, isBlurred: index !== 0 })
+      .where(and(eq(profilePhotosTable.id, id), eq(profilePhotosTable.userId, userId)));
+  }
+
+  res.json({ success: true, photoIds });
+});
+
 // POST /media/photo/upload-url
 router.post("/media/photo/upload-url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
@@ -589,8 +644,30 @@ router.delete("/media/voice", requireAuth, async (req, res) => {
 // POST /media/voice-upload — Pre-signed upload URL for 60s chat voice notes
 router.post("/media/voice-upload", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
-  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId : userId;
-  const ext = typeof req.body?.ext === "string" ? req.body.ext.replace(/[^a-z0-9]/gi, "") : "m4a";
+  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId.trim() : "";
+  const requestedExt = typeof req.body?.ext === "string" ? req.body.ext.toLowerCase() : "m4a";
+  const ext = requestedExt === "webm" ? "webm" : requestedExt === "m4a" ? "m4a" : null;
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) || !ext) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_UPLOAD", message: "A valid match and audio format are required" });
+    return;
+  }
+
+  const [match] = await db
+    .select({ id: matchesTable.id })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      eq(matchesTable.status, "active"),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    ))
+    .limit(1);
+
+  if (!match) {
+    res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
+    return;
+  }
+
   const path = `${matchId}/${userId}-${randomUUID()}.${ext}`;
   const admin = getStorageAdmin();
   if (!admin) {
@@ -619,9 +696,25 @@ router.post("/media/voice-upload", requireAuth, async (req, res) => {
 
 // GET /media/chat-voice/url — Signed download URL for a chat voice note
 router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
   const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
-  if (!path) {
-    res.status(400).json({ error: "bad_request", message: "path is required" });
+  const [matchId, fileName, ...extraSegments] = path.split("/");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) || !fileName || extraSegments.length > 0 || !/^[a-zA-Z0-9-]+\.(m4a|webm)$/.test(fileName)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_VOICE_PATH", message: "A valid voice-note path is required" });
+    return;
+  }
+
+  const [match] = await db
+    .select({ id: matchesTable.id, userA: matchesTable.userA, userB: matchesTable.userB })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    ))
+    .limit(1);
+
+  if (!match || (!fileName.startsWith(`${match.userA}-`) && !fileName.startsWith(`${match.userB}-`))) {
+    res.status(404).json({ error: "not_found", code: "VOICE_NOTE_NOT_FOUND" });
     return;
   }
 
@@ -636,7 +729,7 @@ router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
     .createSignedUrl(path, 300);
 
   if (error || !data) {
-    res.status(500).json({ error: "storage_error", message: error?.message });
+    res.status(404).json({ error: "not_found", code: "VOICE_NOTE_NOT_FOUND" });
     return;
   }
 

@@ -18,6 +18,13 @@ on:
       - 'artifacts/kin/**'
       - 'lib/**'
       - '.github/workflows/build-android-apk.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'artifacts/kin/**'
+      - 'lib/**'
+      - '.github/workflows/build-android-apk.yml'
 
 jobs:
   build:

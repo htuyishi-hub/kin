@@ -17,6 +17,8 @@ import {
   Globe,
   Play,
   Pause,
+  Video,
+  Phone,
   Volume2,
   Mic,
   Square,
@@ -44,10 +46,13 @@ import {
   Gift,
   Dices,
   Lock,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from '@workspace/i18n';
 import { AccountAppealPage } from '@/components/AccountAppealPage';
 import { MarriageRoom } from '@/components/MarriageRoom';
+import { ProfilePrompts } from '@/components/ProfilePrompts';
+import { LiveKitCallModal } from '@/components/LiveKitCallModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabaseClient } from '@/lib/supabase';
 import { encryptMessage, decryptMessage } from '@/lib/e2eeService';
@@ -123,6 +128,8 @@ interface Candidate {
   tags?: string[];
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
+  prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
+  badges?: Array<{ key: string; label: string }>;
 }
 
 const ALL_TAGS = [
@@ -197,6 +204,8 @@ export default function AppScreen() {
   const [rushModalOpen, setRushModalOpen] = useState(false);
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [webCallOpen, setWebCallOpen] = useState(false);
+  const [webCallType, setWebCallType] = useState<'audio' | 'video'>('video');
   const [admirers, setAdmirers] = useState<any[]>([]);
   const [admirersCount, setAdmirersCount] = useState(0);
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
@@ -207,6 +216,11 @@ export default function AppScreen() {
   const [isUnblurringAdmirers, setIsUnblurringAdmirers] = useState(false);
   const [matchingAdmirerId, setMatchingAdmirerId] = useState<string | null>(null);
   const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
+  const [deckLoaded, setDeckLoaded] = useState(false);
+  const [webFiltersOpen, setWebFiltersOpen] = useState(false);
+  const [webIntentFilter, setWebIntentFilter] = useState('');
+  const [webLanguageFilter, setWebLanguageFilter] = useState('');
+  const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
@@ -245,6 +259,7 @@ export default function AppScreen() {
     senderId: string;
     content: string;
     createdAt: string;
+    promptKey?: string | null;
     status?: 'sending' | 'sent' | 'failed';
     localPlaintext?: string;
     mediaType?: 'text' | 'voice' | 'gift' | 'game_prompt' | 'date_invite';
@@ -272,6 +287,9 @@ export default function AppScreen() {
   const [photoOrderBusy, setPhotoOrderBusy] = useState(false);
   const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [chatMessages, setChatMessages] = useState<WebChatMessage[]>([]);
+  const openingMessages = chatMessages.filter((message) => message.promptKey === 'opening_message');
+  const isOpeningStage = Boolean(selectedMatch && openingMessages.length < 2 && (!selectedMatch.firstMessageSent || openingMessages.length > 0));
+  const myOpeningMessageSent = openingMessages.some((message) => message.senderId === user?.id);
   const [inputMessage, setInputMessage] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isCompletingPhase, setIsCompletingPhase] = useState(false);
@@ -1196,6 +1214,7 @@ export default function AppScreen() {
       id: localId,
       senderId: user?.id || 'me',
       content: text,
+      promptKey: isOpeningStage ? 'opening_message' : null,
       localPlaintext: text,
       replyToId: currentReply?.id ?? null,
       replyTo: currentReply
@@ -1239,6 +1258,7 @@ export default function AppScreen() {
         body: JSON.stringify({
           content: encrypted,
           replyToId: currentReply?.id ?? null,
+          ...(isOpeningStage ? { promptKey: 'opening_message' } : {}),
         }),
       });
 
@@ -1248,7 +1268,7 @@ export default function AppScreen() {
       setChatMessages((prev) =>
         prev.map((m) =>
           m.id === localId
-            ? { ...m, id: savedMessage.id, status: 'sent', replyTo: tempMsg.replyTo }
+            ? { ...m, id: savedMessage.id, promptKey: savedMessage.promptKey ?? tempMsg.promptKey, status: 'sent', replyTo: tempMsg.replyTo }
             : m
         )
       );
@@ -1387,47 +1407,42 @@ export default function AppScreen() {
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
-        const blob = new Blob(chatAudioChunksRef.current, { type: 'audio/webm' });
-        let mediaUrl = '';
         try {
+          const blob = new Blob(chatAudioChunksRef.current, { type: 'audio/webm' });
+          if (blob.size === 0) throw new Error('VOICE_RECORDING_EMPTY');
+
           const uploadRes = await apiFetch('/api/media/voice-upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ matchId: selectedMatch.id, ext: 'webm' }),
           });
-          if (uploadRes.ok) {
-            const { uploadUrl, path } = await uploadRes.json();
-            const putRes = await fetch(uploadUrl, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'audio/webm' },
-              body: blob,
-            });
-            if (putRes.ok) mediaUrl = path;
+          if (!uploadRes.ok) throw new Error('VOICE_UPLOAD_URL_FAILED');
+          const { uploadUrl, path } = await uploadRes.json();
+          if (typeof uploadUrl !== 'string' || typeof path !== 'string') {
+            throw new Error('VOICE_UPLOAD_URL_INVALID');
           }
-        } catch {}
 
-        if (!mediaUrl) {
-          mediaUrl = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(String(reader.result || ''));
-            reader.readAsDataURL(blob);
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'audio/webm' },
+            body: blob,
           });
-        }
+          if (!putRes.ok) throw new Error('VOICE_UPLOAD_FAILED');
 
-        if (mediaUrl) {
           const msgRes = await apiFetch(`/api/matches/${selectedMatch.id}/messages`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({
               content: t('playground.recordVoice'),
               mediaType: 'voice',
-              mediaUrl,
+              mediaUrl: path,
             }),
           });
-          if (msgRes.ok) {
-            const saved = await msgRes.json();
-            setChatMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, { ...saved, status: 'sent' }]));
-          }
+          if (!msgRes.ok) throw new Error('VOICE_MESSAGE_SEND_FAILED');
+          const saved = await msgRes.json();
+          setChatMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, { ...saved, status: 'sent' }]));
+        } catch {
+          window.alert(t('errors.generic'));
         }
       };
       chatMediaRecorderRef.current = mr;
@@ -2755,12 +2770,18 @@ export default function AppScreen() {
 
   useEffect(() => {
     if (!token) return;
-    apiFetch('/api/match-queue', {
+    setDeckLoaded(false);
+    const params = new URLSearchParams();
+    if (webIntentFilter) params.set('intent', webIntentFilter);
+    if (webLanguageFilter) params.set('language', webLanguageFilter);
+    if (webInterestFilter) params.set('interest', webInterestFilter);
+    const query = params.toString();
+    apiFetch(`/api/match-queue${query ? `?${query}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           const mapped: Candidate[] = data.map((c: any) => {
             const photos: string[] = Array.isArray(c.photos) && c.photos.length > 0
               ? c.photos
@@ -2783,14 +2804,20 @@ export default function AppScreen() {
               tags: Array.isArray(c.tags) ? c.tags : [],
               voiceIntroPath: c.voiceIntroPath ?? null,
               voiceIntroDurationMs: c.voiceIntroDurationMs ?? null,
+              prompts: Array.isArray(c.prompts) ? c.prompts : [],
+              badges: Array.isArray(c.badges) ? c.badges : [],
             };
           });
           setDeckProfiles(mapped);
           setProfileIndex(0);
           setCardPhotoIndex(0);
+          setDeckLoaded(true);
+        } else {
+          setDeckProfiles([]);
+          setDeckLoaded(true);
         }
       })
-      .catch(() => {});
+      .catch(() => setDeckLoaded(true));
 
     apiFetch('/api/swipes/status', {
       headers: { Authorization: `Bearer ${token}` },
@@ -2805,7 +2832,7 @@ export default function AppScreen() {
         }
       })
       .catch(() => {});
-  }, [token]);
+  }, [token, webIntentFilter, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
 
@@ -3069,6 +3096,7 @@ export default function AppScreen() {
             )}
             {/* Segmented Control */}
             {activeTab === 'discover' && <div className="px-4 py-2 border-b border-[#353535] bg-[#101010]/80 flex gap-2 shrink-0">
+              <button type="button" onClick={() => setWebFiltersOpen(true)} className="shrink-0 rounded-lg border border-[#FFC629]/40 px-3 py-2 text-xs font-bold text-[#FFC629] flex items-center gap-1.5"><SlidersHorizontal className="w-3.5 h-3.5"/> Filters</button>
               <button
                 onClick={() => setDiscoverSegment('requests')}
                 className={`flex-1 px-2 py-2 text-xs text-center font-semibold rounded-lg transition-colors cursor-pointer ${
@@ -3719,10 +3747,21 @@ export default function AppScreen() {
                           )}
 
                           {/* Bio Snippet */}
+                          {!!currentProfile.badges?.length && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {currentProfile.badges.map((badge) => <span key={badge.key} className={`rounded-full px-2 py-1 text-[9px] font-bold ${badge.key === 'marriage' ? 'bg-[#FFC629]/15 text-[#FFC629]' : 'bg-[#38BDF8]/15 text-[#7DD3FC]'}`}>{badge.label}</span>)}
+                            </div>
+                          )}
                           {currentProfile.bio && (
                             <p className="text-xs text-[#CBD5E1] line-clamp-2 mt-0.5">
                               {currentProfile.bio}
                             </p>
+                          )}
+                          {currentProfile.prompts?.[0] && (
+                            <div className="mt-2 rounded-xl border-l-[3px] border-[#FFC629] bg-black/55 px-3 py-2">
+                              <p className="text-[10px] font-bold text-[#FFC629]">{currentLang === 'rw' ? currentProfile.prompts[0].promptRw : currentProfile.prompts[0].promptText}</p>
+                              <p className="mt-1 text-xs text-[#F7F5EF] line-clamp-2">{currentProfile.prompts[0].answer}</p>
+                            </div>
                           )}
                         </div>
 
@@ -3950,6 +3989,24 @@ export default function AppScreen() {
                         📍 {liveEta.distanceMeters}m
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => { setWebCallType("video"); setWebCallOpen(true); }}
+                      title="Start a video call"
+                      aria-label="Start a video call"
+                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setWebCallType("audio"); setWebCallOpen(true); }}
+                      title="Start a voice call"
+                      aria-label="Start a voice call"
+                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setChatMenuOpen(true)}
@@ -4388,6 +4445,17 @@ export default function AppScreen() {
                   </div>
                 )}
 
+                {isOpeningStage && !myOpeningMessageSent && (
+                  <div className="mb-2 rounded-xl border border-[#2563EB]/30 bg-[#2563EB]/10 px-3 py-2.5">
+                    <p className="text-xs font-semibold text-[#60A5FA]">
+                      {openingMessages.length === 0 ? t('matches.startConversation') : t('matches.yourTurnToOpen')}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#B7B4AC]">
+                      {openingMessages.length === 0 ? t('matches.openingMessageHint') : t('matches.openingReplyHint')}
+                    </p>
+                  </div>
+                )}
+
                 {/* Expired Match Revive Banner OR Message Input Bar */}
                 {selectedMatch?.expiresAt && new Date(selectedMatch.expiresAt).getTime() < Date.now() && !selectedMatch?.isRevived ? (
                   <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#353535]">
@@ -4401,6 +4469,10 @@ export default function AppScreen() {
                     >
                       {t('playground.reviveMatch')}
                     </button>
+                  </div>
+                ) : isOpeningStage && myOpeningMessageSent ? (
+                  <div className="pt-3 border-t border-[#353535] text-center text-xs text-[#8B949E]">
+                    {t('matches.waitingOpeningReply', { name: selectedMatch.otherUserName?.split(' ')[0] || 'your match' })}
                   </div>
                 ) : (
                   <div className="flex items-end gap-2 pt-2 border-t border-[#353535]">
@@ -4450,7 +4522,7 @@ export default function AppScreen() {
                     <textarea
                       ref={textareaRef}
                       rows={1}
-                      placeholder={t('matches.typeMessage')}
+                      placeholder={isOpeningStage ? t('matches.openingMessagePlaceholder') : t('matches.typeMessage')}
                       value={inputMessage}
                       maxLength={1000}
                       onChange={(e) => {
@@ -4576,7 +4648,9 @@ export default function AppScreen() {
                   </div>
                 )}
                 {realMatches.filter((matchItem: any) => chatSection === 'matches' || Boolean(matchItem.lastMessage || matchItem.lastMessageAt || Number(matchItem.unreadCount) > 0)).map((matchItem: any) => {
-                  const hoursLeft = Math.max(0, Math.round((new Date(matchItem.expiresAt).getTime() - Date.now()) / 3600000));
+                  const hoursLeft = matchItem.expiresAt
+                    ? Math.max(0, Math.round((new Date(matchItem.expiresAt).getTime() - Date.now()) / 3600000))
+                    : null;
                   return (
                     <div
                       key={matchItem.id}
@@ -4601,7 +4675,7 @@ export default function AppScreen() {
                             {matchItem.otherUserAge ? `, ${matchItem.otherUserAge}` : ''}
                           </h3>
                           <span className="text-[10px] text-[#B7B4AC] shrink-0 font-mono">
-                            {t('matches.hoursLeft', { count: hoursLeft })}
+                            {hoursLeft === null ? t('matches.conversationOpen') : t('matches.hoursLeft', { count: hoursLeft })}
                           </span>
                         </div>
                         <p className="text-xs text-[#B7B4AC] truncate mt-0.5">
@@ -4915,6 +4989,7 @@ export default function AppScreen() {
                     <div className="grid grid-cols-2 gap-2">{profileCompletionItems.map((item) => <div key={item.label} className="flex gap-1.5 items-center text-[10px]"><span className={item.complete ? 'text-emerald-400' : 'text-[#8B949E]'}>{item.complete ? '✓' : '○'}</span><span className={item.complete ? 'text-[#B7B4AC]' : 'text-[#F7F5EF]'}>{item.label}</span></div>)}</div>
                     <button type="button" onClick={() => setProfileSection('edit')} className="w-full rounded-xl border border-[#3B424C] py-2.5 text-xs font-semibold">Complete your profile</button>
                   </div>
+                  <ProfilePrompts token={token} language={currentLang} />
                   <div className="grid grid-cols-2 gap-3">
                     <button type="button" onClick={() => { setProfileSection('media'); void refreshManagedPhotos(); }} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><Camera className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Photos & videos</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Manage your profile media</span></button>
                     <button type="button" onClick={() => setProfileSection('discovery')} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><EyeOff className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Discovery controls</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Control who can find you</span></button>
@@ -5569,6 +5644,18 @@ export default function AppScreen() {
         </button>
       </nav>
 
+      {webFiltersOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-3xl border border-[#353535] bg-[#161B22] p-5 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between"><h3 className="font-serif text-xl font-bold text-[#F7F5EF]">Discovery filters</h3><button type="button" onClick={() => setWebFiltersOpen(false)} aria-label="Close filters"><X className="w-5 h-5"/></button></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">RELATIONSHIP INTENTION</p><div className="flex flex-wrap gap-2">{[['','Any'],['marriage','Marriage'],['serious','Serious'],['casual','Casual']].map(([value,label]) => <button key={value || 'any-intent'} type="button" onClick={() => setWebIntentFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webIntentFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SPOKEN LANGUAGE</p><div className="flex flex-wrap gap-2">{[['','Any'],['Kinyarwanda','Kinyarwanda'],['English','English'],['French','French'],['Swahili','Swahili']].map(([value,label]) => <button key={value || 'any-language'} type="button" onClick={() => setWebLanguageFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webLanguageFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SHARED INTEREST</p><div className="flex flex-wrap gap-2">{ALL_TAGS.map((value) => <button key={value} type="button" onClick={() => setWebInterestFilter(webInterestFilter === value ? '' : value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webInterestFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{value}</button>)}</div></div>
+            <div className="flex gap-2"><button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
+          </div>
+        </div>
+      )}
+
       {/* NOTIFICATION BELL MODAL (🔔) */}
       {notifOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
@@ -5720,6 +5807,16 @@ export default function AppScreen() {
           </div>
         </div>
       )}
+
+      {activeTab === 'discover' && deckLoaded && deckProfiles.length === 0 && (
+        <div className="fixed inset-0 z-[65] bg-[#080D12] flex flex-col items-center justify-center px-8 text-center">
+          <div className="h-16 w-16 rounded-full border border-[#FFC629]/40 bg-[#1D2732] flex items-center justify-center text-[#FFC629] text-2xl">⌕</div>
+          <h3 className="mt-5 font-serif text-2xl font-bold text-[#F7F5EF]">No matches found</h3>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your intentions, language or interest filters. New people join KINN regularly.</p>
+          <button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
+        </div>
+      )}
+      {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType={webCallType} onClose={() => setWebCallOpen(false)} />}
 
       {/* CHAT HAMBURGER DRAWER (☰) */}
       {chatMenuOpen && selectedMatch && (

@@ -11,6 +11,8 @@ import {
   passesTable,
   blockedContactsTable,
   hiddenProfilesTable,
+  microPromptsTable,
+  promptDefinitionsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
@@ -37,6 +39,9 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 router.get("/match-queue", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const limit = Math.min(Number(req.query["limit"] ?? 20), 50);
+  const intentFilter = typeof req.query["intent"] === "string" ? req.query["intent"].trim().toLowerCase() : "";
+  const languageFilter = typeof req.query["language"] === "string" ? req.query["language"].trim().toLowerCase() : "";
+  const interestFilter = typeof req.query["interest"] === "string" ? req.query["interest"].trim().toLowerCase() : "";
   const marriageOnly = req.query["room"] === "marriage";
 
   const me = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
@@ -83,21 +88,23 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
+        or(eq(profilesTable.hideFromPeople, false), sql`${profilesTable.hideFromPeople} IS NULL`),
         eq(profilesTable.onboardingComplete, true),
         eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
         eq(profilesTable.profilePaused, false),
-        or(sql`\${profilesTable.discoverySnoozedUntil} IS NULL`, sql`\${profilesTable.discoverySnoozedUntil} <= now()`),
+        or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
         // Hide is one-way in settings, but neither side should be surfaced to the other.
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, profilesTable.id)))),
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, profilesTable.id), eq(hiddenProfilesTable.hiddenUserId, userId)))),
         or(
           eq(profilesTable.isIncognito, false),
+          sql`${profilesTable.isIncognito} IS NULL`,
           exists(
             db
               .select()
               .from(interestsTable)
-              .where(and(eq(interestsTable.fromUser, userId), eq(interestsTable.toUser, profilesTable.id)))
+              .where(and(eq(interestsTable.fromUser, profilesTable.id), eq(interestsTable.toUser, userId)))
           )
         ),
         // Exclude profiles I already liked
@@ -188,6 +195,9 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const candidateIntent = c.intentClass ?? c.primaryIntent;
     const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
     if (marriageOnly && !isMarriageIntent(candidateIntent)) return false;
+    if (intentFilter && !String(candidateIntent ?? "").toLowerCase().includes(intentFilter)) return false;
+    if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
+    if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
     if (
       myProfile.preferredGender !== "any" &&
@@ -229,6 +239,24 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   }
 
   const candidateIds = visibleCandidates.map((c) => c.id);
+
+  const promptRows = await db
+    .select({
+      userId: microPromptsTable.userId,
+      answer: microPromptsTable.answer,
+      promptText: promptDefinitionsTable.promptText,
+      promptRw: promptDefinitionsTable.promptRw,
+      sortOrder: microPromptsTable.sortOrder,
+    })
+    .from(microPromptsTable)
+    .innerJoin(promptDefinitionsTable, eq(microPromptsTable.promptKey, promptDefinitionsTable.key))
+    .where(inArray(microPromptsTable.userId, candidateIds))
+    .orderBy(asc(microPromptsTable.sortOrder));
+  const promptMap = new Map<string, Array<{ promptText: string; promptRw: string; answer: string }>>();
+  for (const prompt of promptRows) {
+    if (!promptMap.has(prompt.userId)) promptMap.set(prompt.userId, []);
+    promptMap.get(prompt.userId)!.push({ promptText: prompt.promptText, promptRw: prompt.promptRw, answer: prompt.answer });
+  }
 
   // 3. Fetch incoming interests from candidates to current user
   const incomingInterests = await db
@@ -308,20 +336,25 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         (myProfile.campusName && myProfile.campusName === c.campusName)
       );
       const sharedTags = (myProfile.tags ?? []).filter((tag) => (c.tags ?? []).includes(tag)).length;
+      const myLanguages = (myProfile.languages ?? []).map((language) => language.trim().toLowerCase());
+      const candidateLanguages = (c.languages ?? []).map((language) => language.trim().toLowerCase());
+      const sharedLanguages = [...new Set(myLanguages)].filter((language) => candidateLanguages.includes(language)).length;
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
       const rank =
+        (incoming?.isGoldenBid ? 1000 : 0) +
         (viewerIntent === candidateIntent ? 100 : 0) +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
+        sharedLanguages * 8 +
         (activeRecently ? 10 : 0);
 
-      return { c, isGoldenBid: false, incomingReaction: incoming?.reactionType ?? null, rank, distanceKm };
+      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages };
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
 
   // 7. Format Swipe Deck payload with rich profile metadata
-  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm }) => {
+  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages }) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
@@ -333,6 +366,12 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       c.invitedByProfile ||
       (c.vouchCount ?? 0) >= 1
     );
+    const profileBadges = [
+      ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
+      ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
+      ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
+      ...(approvedByMap.has(c.id) ? [{ key: "community", label: "Community vouched" }] : []),
+    ];
     const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
 
@@ -349,6 +388,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       occupation: c.faculty ?? null,
       isUrStudent,
       isVerified,
+      badges: profileBadges,
       photos: candidatePhotos,
       primaryPhotoPath: candidatePhotos[0] ?? null,
       is_golden_bid: isGoldenBid,
@@ -363,6 +403,8 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       voiceBioUrl: (c as any).voiceBioUrl ?? null,
       heightCm: (c as any).heightCm ?? null,
       languages: (c as any).languages ?? ["Kinyarwanda", "English"],
+      prompts: promptMap.get(c.id) ?? [],
+      sharedLanguages,
       zodiacSign: (c as any).zodiacSign ?? null,
       isFreeTonight: Boolean((c as any).isFreeTonight),
       freeTonightNote: (c as any).freeTonightNote ?? null,

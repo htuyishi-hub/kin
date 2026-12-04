@@ -57,16 +57,18 @@ export type TeaserCandidate = {
   tags?: string[];
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
+  prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
+  badges?: Array<{ key: string; label: string }>;
 };
 
 type ReactionType = "campus" | "coffee" | "serious";
 
 interface TeaserSwipeDeckProps {
   candidates: TeaserCandidate[];
-  onSwipeRight: (candidate: TeaserCandidate, reaction: ReactionType, isGoldenBid: boolean) => void;
-  onSwipeLeft: (candidate: TeaserCandidate) => void;
-  onSwipeDown: (candidate: TeaserCandidate) => void;
-  onRewind?: (candidate: TeaserCandidate) => void;
+  onSwipeRight: (candidate: TeaserCandidate, reaction: ReactionType, isGoldenBid: boolean) => boolean | Promise<boolean>;
+  onSwipeLeft: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
+  onSwipeDown: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
+  onRewind?: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
   goldenBidsRemaining?: number;
   onRefresh?: () => void;
 }
@@ -253,6 +255,15 @@ export function TeaserSwipeDeck({
 
   const translationX = useSharedValue(0);
   const translationY = useSharedValue(0);
+  const candidateIdsKey = candidates.map((candidate) => candidate.id).join("|");
+
+  useEffect(() => {
+    setCurrentIndex(0);
+    setPhotoIndex(0);
+    setInfoModalVisible(false);
+    translationX.value = 0;
+    translationY.value = 0;
+  }, [candidateIdsKey, translationX, translationY]);
 
   const currentCandidate = candidates[currentIndex];
   const nextCandidate = candidates[currentIndex + 1];
@@ -271,17 +282,17 @@ export function TeaserSwipeDeck({
     translationY.value = 0;
   };
 
-  const handleRewindLast = () => {
-    if (currentIndex <= 0) return;
+  const handleRewindLast = async () => {
+    if (currentIndex <= 0 || !onRewind) return;
     const prevIdx = currentIndex - 1;
     const prevCandidate = candidates[prevIdx];
+    if (!prevCandidate) return;
+    const rewound = await onRewind(prevCandidate);
+    if (!rewound) return;
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
     setCurrentIndex(prevIdx);
     setPhotoIndex(0);
     setInfoModalVisible(false);
-    if (prevCandidate && onRewind) {
-      onRewind(prevCandidate);
-    }
   };
 
   const triggerLikeVibeSelect = (candidate: TeaserCandidate) => {
@@ -290,21 +301,30 @@ export function TeaserSwipeDeck({
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Medium);
   };
 
-  const handleHardReject = (candidate: TeaserCandidate) => {
+  const handleHardReject = async (candidate: TeaserCandidate) => {
+    const saved = await onSwipeLeft(candidate);
+    if (!saved) {
+      resetPosition();
+      return;
+    }
     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
-    onSwipeLeft(candidate);
     advanceNextCard();
   };
 
-  const handleSoftPass = (candidate: TeaserCandidate) => {
+  const handleSoftPass = async (candidate: TeaserCandidate) => {
+    const saved = await onSwipeDown(candidate);
+    if (!saved) {
+      resetPosition();
+      return;
+    }
     Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Warning);
-    onSwipeDown(candidate);
     advanceNextCard();
   };
 
-  const confirmLikeReaction = (reaction: ReactionType) => {
+  const confirmLikeReaction = async (reaction: ReactionType) => {
     if (!pendingCandidate) return;
-    onSwipeRight(pendingCandidate, reaction, useGoldenBid);
+    const saved = await onSwipeRight(pendingCandidate, reaction, useGoldenBid);
+    if (!saved) return;
     setLikeModalVisible(false);
     setPendingCandidate(null);
     setUseGoldenBid(false);
@@ -385,7 +405,7 @@ export function TeaserSwipeDeck({
         {onRefresh && (
           <TouchableOpacity style={styles.refreshButton} onPress={onRefresh} activeOpacity={0.85}>
             <Feather name="rotate-cw" size={16} color={Colors.bone} />
-            <Text style={styles.refreshButtonText}>Refresh</Text>
+            <Text style={styles.refreshButtonText}>{t("discover.refresh")}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -501,7 +521,7 @@ export function TeaserSwipeDeck({
           {isGoldenBid && (
             <View style={styles.goldenBidRibbon}>
               <Feather name="zap" size={13} color="#FFF" />
-              <Text style={styles.goldenBidRibbonText}>GOLDEN PRIORITY BID</Text>
+              <Text style={styles.goldenBidRibbonText}>{t("discover.goldenPriorityBid")}</Text>
               {currentCandidate.incoming_reaction && (
                 <View style={styles.reactionTag}>
                   <Text style={styles.reactionTagText}>
@@ -514,15 +534,15 @@ export function TeaserSwipeDeck({
 
           {/* STAMP INDICATORS */}
           <Animated.View style={[styles.stampBadge, styles.likeBadge, likeBadgeStyle]}>
-            <Text style={styles.likeBadgeText}>LIKE</Text>
+            <Text style={styles.likeBadgeText}>{t("discover.likeStamp")}</Text>
           </Animated.View>
 
           <Animated.View style={[styles.stampBadge, styles.rejectBadge, rejectBadgeStyle]}>
-            <Text style={styles.rejectBadgeText}>PASS</Text>
+            <Text style={styles.rejectBadgeText}>{t("discover.passStamp")}</Text>
           </Animated.View>
 
           <Animated.View style={[styles.stampBadge, styles.softPassBadge, passBadgeStyle]}>
-            <Text style={styles.softPassBadgeText}>14-DAY SNOOZE</Text>
+            <Text style={styles.softPassBadgeText}>{t("discover.softPassStamp")}</Text>
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
@@ -537,6 +557,15 @@ export function TeaserSwipeDeck({
                     <Feather name="check-circle" size={18} color="#38BDF8" />
                   )}
                 </View>
+                {!!currentCandidate.badges?.length && (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 3 }}>
+                    {currentCandidate.badges.map((badge) => (
+                      <View key={badge.key} style={{ backgroundColor: badge.key === "marriage" ? "rgba(255,198,41,0.18)" : "rgba(56,189,248,0.16)", borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 }}>
+                        <Text style={{ color: badge.key === "marriage" ? Colors.gold : "#7DD3FC", fontFamily: "Inter_600SemiBold", fontSize: 9 }}>{badge.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 2 }}>
                   {!!currentCandidate.location && (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -598,6 +627,12 @@ export function TeaserSwipeDeck({
                 <Text style={styles.bioText} numberOfLines={2}>
                   {currentCandidate.bio}
                 </Text>
+              )}
+              {!!currentCandidate.prompts?.[0] && (
+                <View style={{ backgroundColor: "rgba(12,16,20,0.82)", borderLeftWidth: 3, borderLeftColor: Colors.trust, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, gap: 3 }}>
+                  <Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 10 }}>{currentCandidate.prompts[0].promptText}</Text>
+                  <Text style={{ color: Colors.bone, fontFamily: "Inter_500Medium", fontSize: 12 }} numberOfLines={2}>{currentCandidate.prompts[0].answer}</Text>
+                </View>
               )}
             </View>
           </View>
@@ -826,13 +861,15 @@ export function TeaserSwipeDeck({
         animationType="fade"
         onRequestClose={() => {
           setLikeModalVisible(false);
+          setPendingCandidate(null);
+          setUseGoldenBid(false);
           resetPosition();
         }}
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Choose a Silent Vibe</Text>
+              <Text style={styles.modalTitle}>{t("discover.silentVibeTitle")}</Text>
               <Text style={styles.modalSubtitle}>
                 No text comments allowed. Send an authentic non-verbal vibe to{" "}
                 {pendingCandidate?.firstName}.
@@ -850,8 +887,8 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#1A2E26" }]}>
                   <Feather name="award" size={28} color={Colors.gold} />
                 </View>
-                <Text style={styles.vibeLabel}>Campus</Text>
-                <Text style={styles.vibeSub}>Study & Student Life</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeCampus")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeCampusSub")}</Text>
               </TouchableOpacity>
 
               {/* Vibe 2: Coffee */}
@@ -863,8 +900,8 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#2E2419" }]}>
                   <Feather name="coffee" size={28} color="#E0A96D" />
                 </View>
-                <Text style={styles.vibeLabel}>Coffee</Text>
-                <Text style={styles.vibeSub}>Casual Kigali Meetup</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeCoffee")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeCoffeeSub")}</Text>
               </TouchableOpacity>
 
               {/* Vibe 3: Serious */}
@@ -876,15 +913,16 @@ export function TeaserSwipeDeck({
                 <View style={[styles.vibeIconCircle, { backgroundColor: "#162038" }]}>
                   <Feather name="shield" size={28} color={Colors.trust} />
                 </View>
-                <Text style={styles.vibeLabel}>Serious</Text>
-                <Text style={styles.vibeSub}>Intentional Partnership</Text>
+                <Text style={styles.vibeLabel}>{t("discover.vibeSerious")}</Text>
+                <Text style={styles.vibeSub}>{t("discover.vibeSeriousSub")}</Text>
               </TouchableOpacity>
             </View>
 
             {/* Golden Bid Boost Toggle */}
             <TouchableOpacity
-              style={[styles.goldenToggle, useGoldenBid && styles.goldenToggleActive]}
-              onPress={() => {
+              style={[styles.goldenToggle, useGoldenBid && styles.goldenToggleActive, goldenBidsRemaining <= 0 && { opacity: 0.45 }]}
+              disabled={goldenBidsRemaining <= 0}
+              onPress={() => {}
                 Haptics.selectionAsync?.();
                 setUseGoldenBid(!useGoldenBid);
               }}
@@ -893,10 +931,10 @@ export function TeaserSwipeDeck({
               <Feather name="zap" size={18} color={useGoldenBid ? Colors.coral : Colors.boneDim} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.goldenToggleTitle, useGoldenBid && { color: Colors.coral }]}>
-                  Boost as Golden Bid
+                  {t("discover.goldenBidToggle")}
                 </Text>
                 <Text style={styles.goldenToggleSub}>
-                  Sorts your card to the absolute top of their stack ({goldenBidsRemaining} left)
+                  {t("discover.goldenBidDescription", { count: goldenBidsRemaining })}
                 </Text>
               </View>
               <View

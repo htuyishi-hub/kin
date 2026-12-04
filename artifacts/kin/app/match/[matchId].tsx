@@ -608,36 +608,41 @@ export default function MatchScreen() {
         await chatRecorder.stop();
         const uri = chatRecorder.uri;
         if (!uri) return;
-        let mediaUrl = uri;
-        try {
-          const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
-          });
-          if (uploadRes.ok) {
-            const { uploadUrl, path } = await uploadRes.json();
-            const fileBlob = await (await fetch(uri)).blob();
-            const putRes = await fetch(uploadUrl, {
-              method: "PUT",
-              headers: { "Content-Type": "audio/mp4" },
-              body: fileBlob,
-            });
-            if (putRes.ok) mediaUrl = path;
-          }
-        } catch {}
+        const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
+        });
+        if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
+        const { uploadUrl, path } = await uploadRes.json();
+        if (typeof uploadUrl !== "string" || typeof path !== "string") {
+          throw new Error("VOICE_UPLOAD_URL_INVALID");
+        }
 
-        await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
+        const fileResponse = await fetch(uri);
+        if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
+        const fileBlob = await fileResponse.blob();
+        const putRes = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": "audio/mp4" },
+          body: fileBlob,
+        });
+        if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
+
+        const messageRes = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
             content: t("playground.recordVoice"),
             mediaType: "voice",
-            mediaUrl,
+            mediaUrl: path,
           }),
         });
+        if (!messageRes.ok) throw new Error("VOICE_MESSAGE_SEND_FAILED");
         refetchMessages();
-      } catch {}
+      } catch {
+        Alert.alert(t("errors.generic"));
+      }
       return;
     }
 
@@ -767,6 +772,9 @@ export default function MatchScreen() {
   });
 
   const phase = match?.conversationPhase ?? 1;
+  const openingMessages = (messages as any[]).filter((message) => message.promptKey === "opening_message");
+  const isOpeningStage = openingMessages.length < 2 && (!match?.firstMessageSent || openingMessages.length > 0);
+  const myOpeningMessageSent = openingMessages.some((message) => message.senderId === userId);
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
     const raw = (textToSend ?? content).trim();
@@ -814,7 +822,7 @@ export default function MatchScreen() {
       content: raw,
       localPlaintext: raw,
       phase,
-      promptKey: null,
+      promptKey: isOpeningStage ? "opening_message" : null,
       isSystem: false,
       readAt: null,
       replyToId: currentReply?.id ?? null,
@@ -849,6 +857,7 @@ export default function MatchScreen() {
         body: JSON.stringify({
           content: encrypted,
           replyToId: currentReply?.id ?? null,
+          ...(isOpeningStage ? { promptKey: "opening_message" } : {}),
         }),
       });
 
@@ -992,7 +1001,7 @@ export default function MatchScreen() {
     );
   }
 
-  const isMyTurnFirst = !match.firstMessageSent && match.assignedFirstUserId !== userId;
+  const isMyTurnFirst = isOpeningStage && myOpeningMessageSent;
   const paddingTop = isWeb ? 0 : insets.top;
   const paddingBottom = isWeb ? 34 : insets.bottom;
 
@@ -1066,6 +1075,22 @@ export default function MatchScreen() {
               </Text>
             </View>
           )}
+          <TouchableOpacity
+            style={[styles.headerIconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={() => router.push(`/call/${matchId}` as any)}
+            accessibilityLabel="Start a video call"
+            accessibilityRole="button"
+          >
+            <Feather name="video" size={17} color={colors.foreground} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.headerIconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={() => router.push(`/call/${matchId}?callType=audio` as any)}
+            accessibilityLabel="Start a voice call"
+            accessibilityRole="button"
+          >
+            <Feather name="phone" size={16} color={colors.foreground} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={[styles.headerIconBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             onPress={() => setChatMenuOpen(true)}
@@ -1441,6 +1466,18 @@ export default function MatchScreen() {
           </View>
         )}
 
+        {/* Two-sided opening message guidance */}
+        {isOpeningStage && !myOpeningMessageSent && (
+          <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12, marginBottom: 3 }}>
+              {openingMessages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
+            </Text>
+            <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>
+              {openingMessages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
+            </Text>
+          </View>
+        )}
+
         {/* Icebreaker Roulette when no messages */}
         {messages.length === 0 && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 12, paddingBottom: 8 }}>
@@ -1484,7 +1521,7 @@ export default function MatchScreen() {
             <View style={styles.waitRow}>
               <Feather name="clock" size={16} color={colors.mutedForeground} />
               <Text style={[styles.waitText, { color: colors.mutedForeground }]}>
-                {t("matches.waitingFirstMessage")}
+                {t("matches.waitingOpeningReply", { name: match.otherUserName?.split(" ")[0] || "your match" })}
               </Text>
             </View>
           ) : (
@@ -1570,7 +1607,7 @@ export default function MatchScreen() {
                     borderColor: colors.border,
                   },
                 ]}
-                placeholder={t("matches.typeMessage")}
+                placeholder={isOpeningStage ? t("matches.openingMessagePlaceholder") : t("matches.typeMessage")}
                 placeholderTextColor={colors.mutedForeground}
                 value={content}
                 onChangeText={(text) => {

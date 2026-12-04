@@ -112,9 +112,17 @@ function PushRegistrar() {
   const { token, isLoading } = useAuth();
 
   useEffect(() => {
-    if (Platform.OS !== "web" && !isLoading && token) {
-      registerPushToken(token);
-    }
+    if (Platform.OS === "web" || !Notifications) return;
+    if (!isLoading && token) registerPushToken(token);
+    const responseSubscription = Notifications.addNotificationResponseReceivedListener((response: any) => {
+      const data = response?.notification?.request?.content?.data ?? {};
+      if (data.type === "incoming_call" && typeof data.matchId === "string") {
+        router.push(`/call/${data.matchId}` as any);
+      } else if (data.type === "golden_bid") {
+        router.push("/(tabs)/admirers" as any);
+      }
+    });
+    return () => responseSubscription?.remove?.();
   }, [token, isLoading]);
 
   return null;
@@ -163,9 +171,11 @@ function RootLayoutNav() {
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="match/[matchId]" options={{ headerShown: false }} />
+        <Stack.Screen name="call/[matchId]" options={{ headerShown: false }} />
         <Stack.Screen name="moderation/review" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" />
         <Stack.Screen name="callback" />
+        <Stack.Screen name="profile-preview" options={{ headerShown: false }} />
       </Stack>
     </>
   );
