@@ -25,6 +25,9 @@ function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
         <View style={styles.avatar}><Text style={styles.avatarText}>KINN</Text></View>
         <Text style={styles.stageTitle}>Voice call</Text>
         <Text style={styles.stageSubtitle}>Your private conversation is live</Text>
+        <TouchableOpacity style={styles.mediaButton} onPress={async () => { const next = !micEnabled; await localParticipant?.setMicrophoneEnabled(next); setMicEnabled(next); }}>
+          <Feather name={micEnabled ? "mic" : "mic-off"} size={16} color="#FFFFFF" />
+        </TouchableOpacity>
       </View>
     );
   }
