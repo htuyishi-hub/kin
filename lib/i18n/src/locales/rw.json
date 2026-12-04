@@ -259,7 +259,14 @@
     "reasonInappropriate": "Ibikubiyemo bidakwiye",
     "reasonFake": "Umwirondoro w'ibinyoma",
     "reasonOther": "Ikindi",
-    "reportFailed": "Ntibyashobotse kohereza ikirego"
+    "reportFailed": "Ntibyashobotse kohereza ikirego",
+    "startConversation": "Tangira ikiganiro",
+    "openingMessageHint": "Ohereza ubutumwa bwiza bwo gutangiza ikiganiro mu masaha 72 nyuma yo guhuza.",
+    "yourTurnToOpen": "Ni wowe ugomba gutangiza ikiganiro",
+    "openingReplyHint": "Yohereje ubutumwa bwo gutangiza. Ohereza ubwawe kugira ngo mufungure ikiganiro.",
+    "openingMessagePlaceholder": "Andika ubutumwa bwo gutangiza...",
+    "waitingOpeningReply": "Ubutumwa bwo gutangiza bwoherejwe. Tegereza {{name}} asubize.",
+    "conversationOpen": "Ikiganiro kirafunguye"
   },
   "appeal": {
     "title": "Gusaba ko guhagarikwa k'konti byongera gusuzumwa",
