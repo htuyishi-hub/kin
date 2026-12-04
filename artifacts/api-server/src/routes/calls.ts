@@ -81,7 +81,28 @@ router.post("/calls/start", requireAuth, async (req, res) => {
     eq(callSessionsTable.status, "active"),
   )).limit(1);
   if (active) {
-    res.status(409).json({ error: "call_already_active", callId: active.id });
+    const allowed = active.freeSecondsGranted + active.paidSecondsGranted;
+    const elapsed = Math.max(0, Math.floor((Date.now() - active.startedAt.getTime()) / 1000));
+    const remaining = Math.max(0, allowed - elapsed);
+    if (remaining <= 0) {
+      await removeMatchParticipants(active.roomName, match.userA, match.userB);
+      await db.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: allowed })
+        .where(and(eq(callSessionsTable.id, active.id), eq(callSessionsTable.status, "active")));
+      res.status(409).json({ error: "call_time_expired", code: "CALL_TIME_EXPIRED", callId: active.id });
+      return;
+    }
+    res.json({
+      callId: active.id,
+      roomName: active.roomName,
+      serverUrl: config.url,
+      token: createParticipantToken(config, active.roomName, userId, remaining),
+      callType,
+      freeSecondsGranted: active.freeSecondsGranted,
+      paidSecondsGranted: active.paidSecondsGranted,
+      durationLimitSeconds: allowed,
+      remainingSeconds: remaining,
+      joinedExistingCall: true,
+    });
     return;
   }
 
