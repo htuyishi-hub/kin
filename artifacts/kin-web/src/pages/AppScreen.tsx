@@ -124,6 +124,7 @@ interface Candidate {
   tags?: string[];
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
+  prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
 }
 
 const ALL_TAGS = [
@@ -208,6 +209,10 @@ export default function AppScreen() {
   const [isUnblurringAdmirers, setIsUnblurringAdmirers] = useState(false);
   const [matchingAdmirerId, setMatchingAdmirerId] = useState<string | null>(null);
   const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
+  const [webFiltersOpen, setWebFiltersOpen] = useState(false);
+  const [webIntentFilter, setWebIntentFilter] = useState('');
+  const [webLanguageFilter, setWebLanguageFilter] = useState('');
+  const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
@@ -2757,7 +2762,12 @@ export default function AppScreen() {
 
   useEffect(() => {
     if (!token) return;
-    apiFetch('/api/match-queue', {
+    const params = new URLSearchParams();
+    if (webIntentFilter) params.set('intent', webIntentFilter);
+    if (webLanguageFilter) params.set('language', webLanguageFilter);
+    if (webInterestFilter) params.set('interest', webInterestFilter);
+    const query = params.toString();
+    apiFetch(`/api/match-queue${query ? `?${query}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -2785,6 +2795,7 @@ export default function AppScreen() {
               tags: Array.isArray(c.tags) ? c.tags : [],
               voiceIntroPath: c.voiceIntroPath ?? null,
               voiceIntroDurationMs: c.voiceIntroDurationMs ?? null,
+              prompts: Array.isArray(c.prompts) ? c.prompts : [],
             };
           });
           setDeckProfiles(mapped);
@@ -2807,7 +2818,7 @@ export default function AppScreen() {
         }
       })
       .catch(() => {});
-  }, [token]);
+  }, [token, webIntentFilter, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
 
@@ -3071,6 +3082,7 @@ export default function AppScreen() {
             )}
             {/* Segmented Control */}
             {activeTab === 'discover' && <div className="px-4 py-2 border-b border-[#353535] bg-[#101010]/80 flex gap-2 shrink-0">
+              <button type="button" onClick={() => setWebFiltersOpen(true)} className="shrink-0 rounded-lg border border-[#FFC629]/40 px-3 py-2 text-xs font-bold text-[#FFC629] flex items-center gap-1.5"><SlidersHorizontal className="w-3.5 h-3.5"/> Filters</button>
               <button
                 onClick={() => setDiscoverSegment('requests')}
                 className={`flex-1 px-2 py-2 text-xs text-center font-semibold rounded-lg transition-colors cursor-pointer ${
@@ -3725,6 +3737,12 @@ export default function AppScreen() {
                             <p className="text-xs text-[#CBD5E1] line-clamp-2 mt-0.5">
                               {currentProfile.bio}
                             </p>
+                          )}
+                          {currentProfile.prompts?.[0] && (
+                            <div className="mt-2 rounded-xl border-l-[3px] border-[#FFC629] bg-black/55 px-3 py-2">
+                              <p className="text-[10px] font-bold text-[#FFC629]">{currentLang === 'rw' ? currentProfile.prompts[0].promptRw : currentProfile.prompts[0].promptText}</p>
+                              <p className="mt-1 text-xs text-[#F7F5EF] line-clamp-2">{currentProfile.prompts[0].answer}</p>
+                            </div>
                           )}
                         </div>
 
@@ -5588,6 +5606,18 @@ export default function AppScreen() {
           <span>Profile</span>
         </button>
       </nav>
+
+      {webFiltersOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-3xl border border-[#353535] bg-[#161B22] p-5 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between"><h3 className="font-serif text-xl font-bold text-[#F7F5EF]">Discovery filters</h3><button type="button" onClick={() => setWebFiltersOpen(false)} aria-label="Close filters"><X className="w-5 h-5"/></button></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">RELATIONSHIP INTENTION</p><div className="flex flex-wrap gap-2">{[['','Any'],['marriage','Marriage'],['serious','Serious'],['casual','Casual']].map(([value,label]) => <button key={value || 'any-intent'} type="button" onClick={() => setWebIntentFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webIntentFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SPOKEN LANGUAGE</p><div className="flex flex-wrap gap-2">{[['','Any'],['Kinyarwanda','Kinyarwanda'],['English','English'],['French','French'],['Swahili','Swahili']].map(([value,label]) => <button key={value || 'any-language'} type="button" onClick={() => setWebLanguageFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webLanguageFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
+            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SHARED INTEREST</p><div className="flex flex-wrap gap-2">{ALL_TAGS.map((value) => <button key={value} type="button" onClick={() => setWebInterestFilter(webInterestFilter === value ? '' : value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webInterestFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{value}</button>)}</div></div>
+            <div className="flex gap-2"><button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
+          </div>
+        </div>
+      )}
 
       {/* NOTIFICATION BELL MODAL (🔔) */}
       {notifOpen && (
