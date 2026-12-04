@@ -545,7 +545,15 @@
     "morePhotos": "Andi mafoto",
     "lockedPhotos": "Andi mafoto afungurwa nyuma yo guhuza n'undi",
     "noBio": "Ongeraho amagambo make kugira ngo abandi bakumenye.",
-    "noInterests": "Hitamo ibyo ukunda kugira ngo bigaragaze uwo uri we."
+    "noInterests": "Hitamo ibyo ukunda kugira ngo bigaragaze uwo uri we.",
+    "profileStrength": "Ubwuzure bw'umwirondoro",
+    "profileCompletionHint": "Umwirondoro wuzuye ufasha abandi kukumenya",
+    "completionBasics": "Amakuru y'ibanze",
+    "completionPhotos": "Nibura amafoto 2",
+    "completionBio": "Ibyo wivugaho",
+    "completionInterests": "Ibyo ukunda",
+    "completionVoice": "Ijwi rikumenyekanisha",
+    "completionIntent": "Intego y'umubano"
   },
   "tags": {
     "faith": "Ukwemera",
