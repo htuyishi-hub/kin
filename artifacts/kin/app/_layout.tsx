@@ -166,6 +166,7 @@ function RootLayoutNav() {
         <Stack.Screen name="moderation/review" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" />
         <Stack.Screen name="callback" />
+        <Stack.Screen name="profile-preview" options={{ headerShown: false }} />
       </Stack>
     </>
   );
