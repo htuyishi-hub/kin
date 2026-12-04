@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, count, desc, eq, gt, lt, ne, or, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, lt, ne, or, isNull, sql } from "drizzle-orm";
 import {
   db,
   interestsTable,
@@ -22,11 +22,23 @@ const router = Router();
 router.get("/notifications/feed", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const beforeValue = typeof req.query.before === "string" ? req.query.before : undefined;
-  const before = beforeValue ? new Date(beforeValue) : undefined;
-  if (before && Number.isNaN(before.getTime())) {
-    res.status(400).json({ error: "bad_request", message: "Invalid notification cursor" });
-    return;
+  let cursor: { createdAt: Date; id: string } | undefined;
+  if (beforeValue) {
+    try {
+      const decoded = decodeURIComponent(beforeValue);
+      const separator = decoded.indexOf("|");
+      const createdAt = new Date(decoded.slice(0, separator));
+      const id = decoded.slice(separator + 1);
+      if (separator < 1 || Number.isNaN(createdAt.getTime()) || !id || id.length > 200) throw new Error("invalid");
+      cursor = { createdAt, id };
+    } catch {
+      res.status(400).json({ error: "bad_request", message: "Invalid notification cursor" });
+      return;
+    }
   }
+  const afterCursor = (createdAt: any, eventKey: any) => cursor
+    ? or(lt(createdAt, cursor.createdAt), and(eq(createdAt, cursor.createdAt), sql`${eventKey} < ${cursor.id}`))
+    : undefined;
   const rawLimit = Number(req.query.limit ?? 30);
   const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 30;
   const [profile] = await db.select({
@@ -40,19 +52,19 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     const [likes, postLikes, postComments, photoComments, searches] = await Promise.all([
       db.select({ id: interestsTable.id, actorId: profilesTable.id, actorName: profilesTable.fullName, createdAt: interestsTable.createdAt, isGoldenBid: interestsTable.isGoldenBid })
         .from(interestsTable).innerJoin(profilesTable, eq(interestsTable.fromUser, profilesTable.id))
-        .where(and(eq(interestsTable.toUser, userId), ne(interestsTable.fromUser, userId), before ? lt(interestsTable.createdAt, before) : undefined))
+        .where(and(eq(interestsTable.toUser, userId), ne(interestsTable.fromUser, userId), afterCursor(interestsTable.createdAt, sql`'like:' || ${interestsTable.id}`)))
         .orderBy(desc(interestsTable.createdAt)).limit(50),
       db.select({ id: postLikesTable.postId, actorId: postLikesTable.userId, actorName: profilesTable.fullName, createdAt: postLikesTable.createdAt })
         .from(postLikesTable).innerJoin(postsTable, eq(postLikesTable.postId, postsTable.id)).innerJoin(profilesTable, eq(postLikesTable.userId, profilesTable.id))
-        .where(and(eq(postsTable.authorId, userId), ne(postLikesTable.userId, userId), before ? lt(postLikesTable.createdAt, before) : undefined)).orderBy(desc(postLikesTable.createdAt)).limit(50),
+        .where(and(eq(postsTable.authorId, userId), ne(postLikesTable.userId, userId), afterCursor(postLikesTable.createdAt, sql`'post-like:' || ${postsTable.id} || ':' || ${postLikesTable.userId}`))).orderBy(desc(postLikesTable.createdAt)).limit(50),
       db.select({ id: postCommentsTable.id, actorId: postCommentsTable.authorId, actorName: profilesTable.fullName, createdAt: postCommentsTable.createdAt, text: postCommentsTable.text })
         .from(postCommentsTable).innerJoin(postsTable, eq(postCommentsTable.postId, postsTable.id)).innerJoin(profilesTable, eq(postCommentsTable.authorId, profilesTable.id))
-        .where(and(eq(postsTable.authorId, userId), ne(postCommentsTable.authorId, userId), before ? lt(postCommentsTable.createdAt, before) : undefined)).orderBy(desc(postCommentsTable.createdAt)).limit(50),
+        .where(and(eq(postsTable.authorId, userId), ne(postCommentsTable.authorId, userId), afterCursor(postCommentsTable.createdAt, sql`'post-comment:' || ${postCommentsTable.id}`))).orderBy(desc(postCommentsTable.createdAt)).limit(50),
       db.select({ id: photoCommentsTable.id, actorId: photoCommentsTable.senderId, actorName: profilesTable.fullName, createdAt: photoCommentsTable.createdAt, text: photoCommentsTable.commentText })
         .from(photoCommentsTable).innerJoin(profilesTable, eq(photoCommentsTable.senderId, profilesTable.id))
-        .where(and(eq(photoCommentsTable.targetProfileId, userId), ne(photoCommentsTable.senderId, userId), before ? lt(photoCommentsTable.createdAt, before) : undefined)).orderBy(desc(photoCommentsTable.createdAt)).limit(50),
+        .where(and(eq(photoCommentsTable.targetProfileId, userId), ne(photoCommentsTable.senderId, userId), afterCursor(photoCommentsTable.createdAt, sql`'compliment:' || ${photoCommentsTable.id}`))).orderBy(desc(photoCommentsTable.createdAt)).limit(50),
       db.select({ id: nameSearchesTable.id, createdAt: nameSearchesTable.createdAt })
-        .from(nameSearchesTable).where(and(eq(nameSearchesTable.targetProfileId, userId), eq(nameSearchesTable.isAnonymous, false), before ? lt(nameSearchesTable.createdAt, before) : undefined))
+        .from(nameSearchesTable).where(and(eq(nameSearchesTable.targetProfileId, userId), eq(nameSearchesTable.isAnonymous, false), afterCursor(nameSearchesTable.createdAt, sql`'profile-search:' || ${nameSearchesTable.id}`)))
         .orderBy(desc(nameSearchesTable.createdAt)).limit(50),
     ]);
     for (const item of likes) items.push({ id: `like:${item.id}`, type: item.isGoldenBid ? "golden_bid" : "like", title: item.actorName?.trim().split(/\s+/)[0] || "Someone", body: item.isGoldenBid ? "sent you a Golden Bid" : "liked your profile", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
@@ -76,7 +88,7 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
         eq(messagesTable.isSystem, false),
         isNull(messagesTable.deletedAt),
         or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
-        before ? lt(messagesTable.createdAt, before) : undefined,
+        afterCursor(messagesTable.createdAt, sql`'message:' || ${messagesTable.id}`),
       ))
       .orderBy(desc(messagesTable.createdAt)).limit(50);
     for (const item of messageRows) items.push({
@@ -90,13 +102,16 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     });
   }
 
-  const filtered = items
-    
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const filtered = items.sort((a, b) =>
+    b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)
+  );
   const page = filtered.slice(0, limit);
+  const last = page[page.length - 1];
   res.json({
     items: page.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
-    nextCursor: filtered.length > limit ? page[page.length - 1]?.createdAt.toISOString() ?? null : null,
+    nextCursor: filtered.length > limit && last
+      ? encodeURIComponent(`${last.createdAt.toISOString()}|${last.id}`)
+      : null,
   });
 });
 
