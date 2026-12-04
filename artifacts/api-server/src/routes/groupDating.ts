@@ -6,6 +6,9 @@ import {
   datingGroupsTable,
   datingGroupMembersTable,
   datingGroupInvitesTable,
+  datingGroupLikesTable,
+  datingGroupMatchesTable,
+  datingGroupMessagesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
@@ -288,6 +291,174 @@ router.post("/group-dating/invites/:inviteCode/accept", requireAuth, async (req,
     return;
   }
   res.json({ accepted: true, groupId: result.group.id, groupType: result.group.groupType, name: result.group.name });
+});
+
+
+async function getMembership(groupId: string, userId: string) {
+  const [membership] = await db.select().from(datingGroupMembersTable)
+    .where(and(
+      eq(datingGroupMembersTable.groupId, groupId),
+      eq(datingGroupMembersTable.userId, userId),
+      eq(datingGroupMembersTable.status, "active"),
+    )).limit(1);
+  return membership ?? null;
+}
+
+// GET /group-dating/discover — active groups in the member's city, excluding own groups and prior decisions.
+router.get("/group-dating/discover", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const { profile, error } = await getEligibleProfile(userId);
+  if (!profile) { res.status(403).json({ error: "forbidden", code: error }); return; }
+  const city = typeof req.query.city === "string" ? req.query.city.trim().slice(0, 100) : (profile.city ?? "").trim();
+  if (!city) { res.status(400).json({ error: "bad_request", code: "CITY_REQUIRED" }); return; }
+
+  const ownMemberships = await db.select({ groupId: datingGroupMembersTable.groupId })
+    .from(datingGroupMembersTable)
+    .where(and(eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active")));
+  const ownIds = ownMemberships.map((row) => row.groupId);
+  if (!ownIds.length) { res.json({ groups: [] }); return; }
+
+  const priorLikes = await db.select({ toGroupId: datingGroupLikesTable.toGroupId })
+    .from(datingGroupLikesTable)
+    .where(inArray(datingGroupLikesTable.fromGroupId, ownIds));
+  const priorMatches = await db.select({ groupA: datingGroupMatchesTable.groupA, groupB: datingGroupMatchesTable.groupB })
+    .from(datingGroupMatchesTable)
+    .where(and(eq(datingGroupMatchesTable.status, "active"), or(
+      inArray(datingGroupMatchesTable.groupA, ownIds),
+      inArray(datingGroupMatchesTable.groupB, ownIds),
+    )));
+  const excluded = new Set([
+    ...ownIds,
+    ...priorLikes.map((row) => row.toGroupId),
+    ...priorMatches.flatMap((row) => [row.groupA, row.groupB]),
+  ]);
+  const candidates = await db.select().from(datingGroupsTable)
+    .where(and(eq(datingGroupsTable.city, city), eq(datingGroupsTable.status, "active")))
+    .orderBy(desc(datingGroupsTable.updatedAt)).limit(100);
+  const visible = candidates.filter((group) => !excluded.has(group.id));
+  const results = [];
+  for (const group of visible) {
+    const members = await db.select({
+      id: profilesTable.id,
+      name: profilesTable.fullName,
+      city: profilesTable.city,
+    }).from(datingGroupMembersTable)
+      .innerJoin(profilesTable, eq(datingGroupMembersTable.userId, profilesTable.id))
+      .where(and(eq(datingGroupMembersTable.groupId, group.id), eq(datingGroupMembersTable.status, "active")));
+    results.push({
+      id: group.id, name: group.name, groupType: group.groupType,
+      activity: group.activity, activityAt: group.activityAt?.toISOString() ?? null,
+      activityLocation: group.activityLocation, description: group.description,
+      city: group.city, vibe: group.vibe, memberCount: members.length,
+      members: members.map((member) => ({ id: member.id, name: member.name?.trim().split(/\\s+/)[0] || "KINN member" })),
+    });
+  }
+  res.json({ groups: results });
+});
+
+// POST /group-dating/groups/:groupId/like — a like is sent on behalf of an active group member.
+router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const fromGroupId = String(req.params.groupId);
+  const toGroupId = typeof req.body?.toGroupId === "string" ? req.body.toGroupId : "";
+  if (!isUuid(fromGroupId) || !isUuid(toGroupId) || fromGroupId === toGroupId) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_GROUP_PAIR" }); return;
+  }
+  const membership = await getMembership(fromGroupId, userId);
+  if (!membership) { res.status(403).json({ error: "forbidden", code: "GROUP_MEMBERSHIP_REQUIRED" }); return; }
+  const [fromGroup, toGroup] = await Promise.all([
+    db.select().from(datingGroupsTable).where(and(eq(datingGroupsTable.id, fromGroupId), eq(datingGroupsTable.status, "active"))).limit(1),
+    db.select().from(datingGroupsTable).where(and(eq(datingGroupsTable.id, toGroupId), eq(datingGroupsTable.status, "active"))).limit(1),
+  ]);
+  if (!fromGroup[0] || !toGroup[0]) { res.status(404).json({ error: "not_found", code: "GROUP_NOT_FOUND" }); return; }
+  if (fromGroup[0].city.toLowerCase() !== toGroup[0].city.toLowerCase()) {
+    res.status(400).json({ error: "bad_request", code: "GROUPS_MUST_SHARE_CITY" }); return;
+  }
+
+  const result = await db.transaction(async (tx) => {
+    await tx.insert(datingGroupLikesTable).values({ fromGroupId, toGroupId, createdBy: userId }).onConflictDoNothing();
+    const [reciprocal] = await tx.select().from(datingGroupLikesTable)
+      .where(and(eq(datingGroupLikesTable.fromGroupId, toGroupId), eq(datingGroupLikesTable.toGroupId, fromGroupId))).limit(1);
+    if (!reciprocal) return { matched: false as const };
+    const [groupA, groupB] = [fromGroupId, toGroupId].sort();
+    await tx.insert(datingGroupMatchesTable).values({ groupA, groupB, status: "active" }).onConflictDoNothing();
+    const [match] = await tx.select().from(datingGroupMatchesTable)
+      .where(and(eq(datingGroupMatchesTable.groupA, groupA), eq(datingGroupMatchesTable.groupB, groupB))).limit(1);
+    return { matched: true as const, matchId: match.id };
+  });
+  res.status(result.matched ? 200 : 201).json(result);
+});
+
+// GET /group-dating/matches — only matches belonging to one of the member's groups.
+router.get("/group-dating/matches", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const memberships = await db.select({ groupId: datingGroupMembersTable.groupId })
+    .from(datingGroupMembersTable)
+    .where(and(eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active")));
+  const ids = memberships.map((row) => row.groupId);
+  if (!ids.length) { res.json({ matches: [] }); return; }
+  const rows = await db.select().from(datingGroupMatchesTable)
+    .where(and(eq(datingGroupMatchesTable.status, "active"), or(
+      inArray(datingGroupMatchesTable.groupA, ids),
+      inArray(datingGroupMatchesTable.groupB, ids),
+    ))).orderBy(desc(datingGroupMatchesTable.createdAt));
+  res.json({ matches: rows });
+});
+
+// GET /group-dating/matches/:matchId/messages
+router.get("/group-dating/matches/:matchId/messages", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  if (!isUuid(matchId)) { res.status(400).json({ error: "bad_request", code: "INVALID_MATCH_ID" }); return; }
+  const [match] = await db.select().from(datingGroupMatchesTable)
+    .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
+  if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
+  const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
+  if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
+  const rawLimit = Number(req.query.limit ?? 50);
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
+  const rows = await db.select({
+    id: datingGroupMessagesTable.id, senderId: datingGroupMessagesTable.senderId,
+    text: datingGroupMessagesTable.text, createdAt: datingGroupMessagesTable.createdAt,
+  }).from(datingGroupMessagesTable)
+    .where(eq(datingGroupMessagesTable.groupMatchId, matchId))
+    .orderBy(desc(datingGroupMessagesTable.createdAt)).limit(limit);
+  res.json({ messages: rows.reverse().map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })) });
+});
+
+// POST /group-dating/matches/:matchId/messages
+router.post("/group-dating/matches/:matchId/messages", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  const message = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!isUuid(matchId) || !message || message.length > 1000) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_MESSAGE", message: "Enter a message of 1–1000 characters." }); return;
+  }
+  const [match] = await db.select().from(datingGroupMatchesTable)
+    .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
+  if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
+  const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
+  if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
+  const [created] = await db.insert(datingGroupMessagesTable).values({
+    groupMatchId: matchId, senderId: userId, text: message,
+  }).returning();
+  res.status(201).json({ ...created, createdAt: created.createdAt.toISOString() });
+});
+
+// DELETE /group-dating/groups/:groupId/membership — leave a group.
+router.delete("/group-dating/groups/:groupId/membership", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const groupId = String(req.params.groupId);
+  if (!isUuid(groupId)) { res.status(400).json({ error: "bad_request", code: "INVALID_GROUP_ID" }); return; }
+  const [membership] = await db.select().from(datingGroupMembersTable)
+    .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1);
+  if (!membership) { res.status(404).json({ error: "not_found", code: "MEMBERSHIP_NOT_FOUND" }); return; }
+  await db.update(datingGroupMembersTable).set({ status: "left" }).where(eq(datingGroupMembersTable.id, membership.id));
+  const remaining = await getActiveMemberCount(groupId);
+  if (remaining === 0) {
+    await db.update(datingGroupsTable).set({ status: "closed", updatedAt: new Date() }).where(eq(datingGroupsTable.id, groupId));
+  }
+  res.json({ left: true, groupId, groupClosed: remaining === 0 });
 });
 
 export default router;
