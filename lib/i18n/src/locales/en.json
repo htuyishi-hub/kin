@@ -546,7 +546,15 @@
     "morePhotos": "More photos",
     "lockedPhotos": "More photos unlock after a mutual connection",
     "noBio": "Add a short bio so people can get to know you.",
-    "noInterests": "Choose a few interests to show what makes you you."
+    "noInterests": "Choose a few interests to show what makes you you.",
+    "profileStrength": "Profile strength",
+    "profileCompletionHint": "A complete profile helps people connect with you",
+    "completionBasics": "Basic details",
+    "completionPhotos": "At least 2 photos",
+    "completionBio": "Bio",
+    "completionInterests": "Interests",
+    "completionVoice": "Voice introduction",
+    "completionIntent": "Relationship intention"
   },
   "tags": {
     "faith": "Faith",
