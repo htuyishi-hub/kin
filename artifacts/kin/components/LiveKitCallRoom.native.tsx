@@ -57,10 +57,16 @@ function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
 }
 
 export function LiveKitCallRoom({ serverUrl, token, callType }: { serverUrl: string; token: string; callType: "audio" | "video" }) {
+  const [audioReady, setAudioReady] = useState(false);
   useEffect(() => {
-    void AudioSession.startAudioSession();
-    return () => { void AudioSession.stopAudioSession(); };
+    let active = true;
+    void AudioSession.startAudioSession().then(() => { if (active) setAudioReady(true); });
+    return () => {
+      active = false;
+      void AudioSession.stopAudioSession();
+    };
   }, []);
+  if (!audioReady) return <View style={styles.waiting}><Text style={styles.waitingTitle}>Preparing audio…</Text></View>;
   return (
     <LiveKitRoom
       serverUrl={serverUrl}
