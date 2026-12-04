@@ -8,6 +8,7 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -15,13 +16,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
-type Activity = {
+type Preferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };\n\ntype Activity = {
   id: string;
   kind: "like" | "comment" | "compliment";
   title: string;
   detail: string;
   createdAt?: string;
-  destination: "likes" | "social";
+  destination: "likes" | "social" | "profile" | "chat";
+  matchId?: string;
 };
 
 const apiBaseUrl =
@@ -35,8 +37,8 @@ export default function NotificationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [items, setItems] = useState<Activity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Activity[]>([]);\n  const [preferences, setPreferences] = useState<Preferences | null>(null);\n  const [showPreferences, setShowPreferences] = useState(false);\n  const [savingPreference, setSavingPreference] = useState(false);\n  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);\n  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
@@ -50,60 +52,18 @@ export default function NotificationsScreen() {
     setError("");
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const endpoints = [
-        fetch(`${apiBaseUrl}/api/likes/received`, { headers }),
-        fetch(`${apiBaseUrl}/api/posts/notifications`, { headers }),
-        fetch(`${apiBaseUrl}/api/photos/compliments`, { headers }),
-      ];
-      const responses = await Promise.all(endpoints);
-      const failures = responses.filter((response) => !response.ok);
-      if (failures.length === responses.length) throw new Error("Notifications could not be loaded. Please try again.");
-
-      const [likesData, postsData, complimentsData] = await Promise.all(
-        responses.map((response) => response.ok ? response.json() : Promise.resolve(null))
-      );
-      const next: Activity[] = [];
-
-      for (const person of Array.isArray(likesData?.admirers) ? likesData.admirers : []) {
-        next.push({
-          id: `like:${person.id}`,
-          kind: "like",
-          title: person.displayName || person.firstName || "Someone",
-          detail: person.isGoldenBid ? "sent you a Golden Bid" : "liked your profile",
-          createdAt: person.createdAt,
-          destination: "likes",
-        });
-      }
-
-      for (const activity of Array.isArray(postsData) ? postsData : []) {
-        const isComment = activity.type === "comment";
-        next.push({
-          id: `post:${activity.id}`,
-          kind: isComment ? "comment" : "like",
-          title: activity.actorName || "A KINN member",
-          detail: isComment
-            ? `commented: ${String(activity.text || "").slice(0, 100)}`
-            : "liked your post",
-          createdAt: activity.createdAt || new Date().toISOString(),
-          destination: "social",
-        });
-      }
-
-      for (const compliment of Array.isArray(complimentsData) ? complimentsData : []) {
-        next.push({
-          id: `compliment:${compliment.id}`,
-          kind: "compliment",
-          title: compliment.senderFirstName || "Someone",
-          detail: compliment.commentText || "sent you a photo compliment",
-          createdAt: compliment.createdAt,
-          destination: "likes",
-        });
-      }
-
-      next.sort((a, b) => (b.createdAt ? new Date(b.createdAt).getTime() : 0) - (a.createdAt ? new Date(a.createdAt).getTime() : 0));
-      setItems(next);
-      // Mark activity as read only after the activity feed has loaded successfully.
-      await fetch(`${apiBaseUrl}/api/notifications/read`, { method: "POST", headers });
+      const [feedResponse, prefsResponse] = await Promise.all([
+        fetch(`${apiBaseUrl}/api/notifications/feed?limit=30`, { headers }),
+        fetch(`${apiBaseUrl}/api/notifications/preferences`, { headers }),
+      ]);
+      if (!feedResponse.ok) throw new Error("Notifications could not be loaded. Please try again.");
+      const feed = await feedResponse.json();
+      if (!Array.isArray(feed.items)) throw new Error("Invalid notification response.");
+      setItems(feed.items);
+      setNextCursor(typeof feed.nextCursor === "string" ? feed.nextCursor : null);
+      if (prefsResponse.ok) setPreferences(await prefsResponse.json());
+      const readResponse = await fetch(`${apiBaseUrl}/api/notifications/read`, { method: "POST", headers });
+      if (!readResponse.ok) setError("Activity loaded, but unread status could not be updated.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Notifications could not be loaded.");
     } finally {
@@ -113,9 +73,42 @@ export default function NotificationsScreen() {
   }, [token]);
 
   useEffect(() => { void load(); }, [load]);
+  const updatePreference = async (key: keyof Preferences, value: boolean) => {
+    if (!token || !preferences || savingPreference) return;
+    const previous = preferences;
+    setPreferences({ ...previous, [key]: value });
+    setSavingPreference(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/notifications/preferences`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: value }),
+      });
+      if (!response.ok) throw new Error("Could not save notification preference.");
+      setPreferences(await response.json());
+    } catch {
+      setPreferences(previous);
+      setError("A notification preference could not be saved. Please try again.");
+    } finally { setSavingPreference(false); }
+  };
 
-  const formatTime = (value: string) => {
-    if (!value) return "";\n    const date = new Date(value);
+  const loadMore = async () => {
+    if (!token || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/notifications/feed?limit=30&before=${encodeURIComponent(nextCursor)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("Could not load older notifications.");
+      const page = await response.json();
+      if (!Array.isArray(page.items)) throw new Error("Invalid notification response.");
+      setItems(current => [...current, ...page.items.filter((item: Activity) => !current.some(existing => existing.id === item.id))]);
+      setNextCursor(typeof page.nextCursor === "string" ? page.nextCursor : null);
+    } catch { setError("Could not load older notifications. Try again."); }
+    finally { setLoadingMore(false); }
+  };
+
+
+  const formatTime = (value?: string) => {
+    if (!value) return "";\n    if (!value) return "";\n    const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     const delta = Date.now() - date.getTime();
     if (delta < 60_000) return "Just now";
@@ -139,6 +132,21 @@ export default function NotificationsScreen() {
         </Pressable>
       </View>
 
+      {showPreferences && (
+        <View style={[styles.preferences, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.title, { color: colors.foreground }]}>Notification preferences</Text>
+          {preferences ? ([
+            ["messageNotificationsEnabled", "Chat messages"],
+            ["activityNotificationsEnabled", "Likes and Social activity"],
+            ["pushNotificationsEnabled", "Push alerts on this device"],
+          ] as const).map(([key, label]) => (
+            <View key={key} style={styles.preferenceRow}>
+              <Text style={{ color: colors.foreground, flex: 1 }}>{label}</Text>
+              <Switch value={preferences[key]} disabled={savingPreference} onValueChange={value => void updatePreference(key, value)} />
+            </View>
+          )) : <ActivityIndicator color={colors.primary} />}
+        </View>
+      )}
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : error ? (
@@ -152,7 +160,7 @@ export default function NotificationsScreen() {
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id}\n          onEndReached={() => void loadMore()}\n          onEndReachedThreshold={0.4}\n          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.primary} />}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 28, flexGrow: 1 }}
           ListEmptyComponent={
@@ -163,10 +171,10 @@ export default function NotificationsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const icon = item.kind === "comment" ? "message-circle" : item.kind === "compliment" ? "gift" : "heart";
+            const icon = item.kind === "message" ? "message-circle" : item.kind === "comment" ? "message-square" : item.kind === "compliment" ? "gift" : "heart";
             return (
               <Pressable
-                onPress={() => router.push(item.destination === "social" ? "/(tabs)/social" : "/(tabs)/admirers")}
+                onPress={() => item.destination === "chat" && item.matchId ? router.push({ pathname: "/match/[matchId]", params: { matchId: item.matchId } }) : router.push(item.destination === "social" ? "/(tabs)/social" : item.destination === "profile" ? "/(tabs)/profile" : "/(tabs)/admirers")}
                 style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <View style={[styles.icon, { backgroundColor: colors.secondary }]}>
@@ -174,7 +182,7 @@ export default function NotificationsScreen() {
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text>
-                  <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{item.detail}</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{item.body ?? item.detail}</Text>
                 </View>
                 <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{formatTime(item.createdAt)}</Text>
               </Pressable>
@@ -187,7 +195,7 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1 },\n  preferences: { margin: 14, padding: 14, borderRadius: 16, borderWidth: 1 },\n  preferenceRow: { minHeight: 52, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#555" },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingBottom: 14, borderBottomWidth: 1 },
   back: { width: 34, height: 40, justifyContent: "center" },
   heading: { fontSize: 23, fontFamily: "Fraunces_700Bold" },
