@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { and, eq, or, sql } from "drizzle-orm";
 import { sign } from "jsonwebtoken";
-import { db, matchesTable, profilesTable, callSessionsTable, callEntitlementsTable } from "@workspace/db";
+import { db, matchesTable, messagesTable, profilesTable, callSessionsTable, callEntitlementsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { sendPushNotification } from "../lib/notifications.js";
 
@@ -75,6 +75,15 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   const match = await getAuthorizedMatch(matchId, userId);
   if (!match || match.status !== "active") {
     res.status(404).json({ error: "match_unavailable" });
+    return;
+  }
+  const openingRows = await db.select({ senderId: messagesTable.senderId })
+    .from(messagesTable)
+    .where(and(eq(messagesTable.matchId, matchId), eq(messagesTable.promptKey, "opening_message")));
+  const uniqueOpeners = new Set(openingRows.map((row) => row.senderId));
+  const isLegacyChat = Boolean(match.firstMessageSent) && openingRows.length === 0;
+  if (!isLegacyChat && (!match.firstMessageSent || uniqueOpeners.size < 2)) {
+    res.status(409).json({ error: "opening_exchange_required", code: "OPENING_EXCHANGE_REQUIRED" });
     return;
   }
   const [active] = await db.select().from(callSessionsTable).where(and(
