@@ -772,6 +772,9 @@ export default function MatchScreen() {
   });
 
   const phase = match?.conversationPhase ?? 1;
+  const openingMessages = (messages as any[]).filter((message) => message.promptKey === "opening_message");
+  const isOpeningStage = !match?.firstMessageSent || (openingMessages.length > 0 && openingMessages.length < 2);
+  const myOpeningMessageSent = openingMessages.some((message) => message.senderId === userId);
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
     const raw = (textToSend ?? content).trim();
@@ -819,7 +822,7 @@ export default function MatchScreen() {
       content: raw,
       localPlaintext: raw,
       phase,
-      promptKey: null,
+      promptKey: isOpeningStage ? "opening_message" : null,
       isSystem: false,
       readAt: null,
       replyToId: currentReply?.id ?? null,
@@ -854,6 +857,7 @@ export default function MatchScreen() {
         body: JSON.stringify({
           content: encrypted,
           replyToId: currentReply?.id ?? null,
+          ...(isOpeningStage ? { promptKey: "opening_message" } : {}),
         }),
       });
 
@@ -997,7 +1001,7 @@ export default function MatchScreen() {
     );
   }
 
-  const isMyTurnFirst = !match.firstMessageSent && match.assignedFirstUserId !== userId;
+  const isMyTurnFirst = isOpeningStage && myOpeningMessageSent;
   const paddingTop = isWeb ? 0 : insets.top;
   const paddingBottom = isWeb ? 34 : insets.bottom;
 
@@ -1446,6 +1450,18 @@ export default function MatchScreen() {
           </View>
         )}
 
+        {/* Two-sided opening message guidance */}
+        {isOpeningStage && !myOpeningMessageSent && (
+          <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12, marginBottom: 3 }}>
+              {openingMessages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
+            </Text>
+            <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>
+              {openingMessages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
+            </Text>
+          </View>
+        )}
+
         {/* Icebreaker Roulette when no messages */}
         {messages.length === 0 && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 12, paddingBottom: 8 }}>
@@ -1489,7 +1505,7 @@ export default function MatchScreen() {
             <View style={styles.waitRow}>
               <Feather name="clock" size={16} color={colors.mutedForeground} />
               <Text style={[styles.waitText, { color: colors.mutedForeground }]}>
-                {t("matches.waitingFirstMessage")}
+                {t("matches.waitingOpeningReply", { name: match.otherUserName?.split(" ")[0] || "your match" })}
               </Text>
             </View>
           ) : (
@@ -1575,7 +1591,7 @@ export default function MatchScreen() {
                     borderColor: colors.border,
                   },
                 ]}
-                placeholder={t("matches.typeMessage")}
+                placeholder={isOpeningStage ? t("matches.openingMessagePlaceholder") : t("matches.typeMessage")}
                 placeholderTextColor={colors.mutedForeground}
                 value={content}
                 onChangeText={(text) => {
