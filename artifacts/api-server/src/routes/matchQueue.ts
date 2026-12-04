@@ -83,7 +83,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
-        eq(profilesTable.hideFromPeople, false),
+        or(eq(profilesTable.hideFromPeople, false), sql`${profilesTable.hideFromPeople} IS NULL`),
         eq(profilesTable.onboardingComplete, true),
         eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
@@ -94,6 +94,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, profilesTable.id), eq(hiddenProfilesTable.hiddenUserId, userId)))),
         or(
           eq(profilesTable.isIncognito, false),
+          sql`${profilesTable.isIncognito} IS NULL`,
           exists(
             db
               .select()
