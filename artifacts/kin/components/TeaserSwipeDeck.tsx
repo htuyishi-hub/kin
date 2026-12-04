@@ -57,6 +57,7 @@ export type TeaserCandidate = {
   tags?: string[];
   voiceIntroPath?: string | null;
   voiceIntroDurationMs?: number | null;
+  prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
 };
 
 type ReactionType = "campus" | "coffee" | "serious";
@@ -616,6 +617,12 @@ export function TeaserSwipeDeck({
                 <Text style={styles.bioText} numberOfLines={2}>
                   {currentCandidate.bio}
                 </Text>
+              )}
+              {!!currentCandidate.prompts?.[0] && (
+                <View style={{ backgroundColor: "rgba(12,16,20,0.82)", borderLeftWidth: 3, borderLeftColor: Colors.trust, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, gap: 3 }}>
+                  <Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 10 }}>{currentCandidate.prompts[0].promptText}</Text>
+                  <Text style={{ color: Colors.bone, fontFamily: "Inter_500Medium", fontSize: 12 }} numberOfLines={2}>{currentCandidate.prompts[0].answer}</Text>
+                </View>
               )}
             </View>
           </View>
