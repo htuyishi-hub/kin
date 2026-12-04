@@ -43,6 +43,7 @@ import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLangu
 import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
 
 const ALL_TAGS = [
   "faith", "family", "career", "education", "business",
@@ -909,6 +910,8 @@ export default function ProfileScreen() {
             ))}
           </View>
         </View>
+
+        <ProfilePromptsSection token={token ?? null} apiBaseUrl={apiBaseUrl} language={(profile as any)?.language ?? currentLang} />
 
         {/* Photo grid */}
         <View style={styles.section}>
