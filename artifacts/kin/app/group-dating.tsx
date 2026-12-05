@@ -207,7 +207,7 @@ export default function GroupDatingScreen() {
     setBusy(true);
     try {
       const data = await request(`/group-dating/matches/${activeMatch}/messages`, { method: "POST", body: JSON.stringify({ text }) });
-      setMessages((current) => [...current, data]); setMessage("");
+      setMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data]); setMessage("");
     } catch (e) { setError(e instanceof Error ? e.message : "Message could not be sent."); }
     finally { setBusy(false); }
   };
