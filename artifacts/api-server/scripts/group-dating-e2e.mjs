@@ -8,8 +8,6 @@ const required = [
   "KINN_E2E_USER_A2_TOKEN",
   "KINN_E2E_USER_B1_TOKEN",
   "KINN_E2E_USER_B2_TOKEN",
-  "KINN_E2E_USER_B1_ID",
-  "KINN_E2E_USER_B2_ID",
   "KINN_E2E_CITY",
 ];
 for (const name of required) {
@@ -32,6 +30,16 @@ const tokens = {
   b1: process.env.KINN_E2E_USER_B1_TOKEN,
   b2: process.env.KINN_E2E_USER_B2_TOKEN,
 };
+function subjectFromJwt(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    if (typeof payload.sub !== "string") throw new Error("JWT subject is missing");
+    return payload.sub;
+  } catch {
+    throw new Error("Each staging access token must be a valid JWT with a subject claim.");
+  }
+}
+const userIds = { b1: subjectFromJwt(tokens.b1), b2: subjectFromJwt(tokens.b2) };
 const runId = randomUUID().slice(0, 8);
 const city = process.env.KINN_E2E_CITY.trim();
 const results = [];
@@ -111,7 +119,7 @@ await call(tokens.a1, `/group-dating/matches/${matchId}/messages`, {
 const conversation = await call(tokens.b1, `/group-dating/matches/${matchId}/messages`);
 assert.ok(conversation.messages?.some((message) => message.text === messageText), "The other group must receive the group message");
 const people = await call(tokens.a1, `/group-dating/matches/${matchId}/people`);
-assert.ok(people.members?.some((member) => member.id === process.env.KINN_E2E_USER_B1_ID), "The matched group's people list must be available");
+assert.ok(people.members?.some((member) => member.id === userIds.b1), "The matched group's people list must be available");
 record("Group chat messages and matched-group member list work");
 
 const acceptedRequest = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`, {
@@ -132,7 +140,7 @@ record("Private-chat request is delivered and accepted");
 
 const declinedRequest = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`, {
   method: "POST",
-  body: { recipientId: process.env.KINN_E2E_USER_B2_ID },
+  body: { recipientId: userIds.b2 },
 });
 assert.ok(declinedRequest.requestId, "A second private-chat request must be created");
 const incomingForB2 = await call(tokens.b2, `/group-dating/matches/${matchId}/direct-chat-requests`);
