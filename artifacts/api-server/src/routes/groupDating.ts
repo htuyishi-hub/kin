@@ -729,8 +729,17 @@ router.post("/group-dating/matches/:matchId/direct-chat-requests/:requestId/resp
       const [createdMatch] = await tx.insert(matchesTable).values({
         userA, userB, assignedFirstUser: request.requesterId,
         expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000), status: "active",
-      }).returning({ id: matchesTable.id });
-      directMatchId = createdMatch.id;
+      }).onConflictDoNothing().returning({ id: matchesTable.id });
+      directMatchId = createdMatch?.id;
+      if (!directMatchId) {
+        const [concurrentMatch] = await tx.select({ id: matchesTable.id, status: matchesTable.status })
+          .from(matchesTable).where(or(
+            and(eq(matchesTable.userA, request.requesterId), eq(matchesTable.userB, userId)),
+            and(eq(matchesTable.userA, userId), eq(matchesTable.userB, request.requesterId)),
+          )).limit(1);
+        if (!concurrentMatch || concurrentMatch.status !== "active") return { error: "DIRECT_MATCH_ALREADY_EXISTS" as const };
+        directMatchId = concurrentMatch.id;
+      }
     }
     await tx.update(groupDirectChatRequestsTable).set({
       status: "accepted", matchId: directMatchId, respondedAt: new Date(),
