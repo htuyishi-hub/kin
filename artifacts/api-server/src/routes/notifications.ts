@@ -152,7 +152,7 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     for (const item of directRequestRows) items.push({
       id: "group-direct-request:" + item.id,
       type: "group_direct_chat_request",
-      title: item.senderName?.trim().split(/\\s+/)[0] || "Group member",
+      title: item.senderName?.trim().split(/\s+/)[0] || "Group member",
       body: "invited you to chat privately",
       createdAt: item.createdAt ?? new Date(0),
       destination: "group_chat",
