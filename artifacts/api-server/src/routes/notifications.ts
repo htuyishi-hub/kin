@@ -241,7 +241,7 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
     .limit(1);
   const since = profile?.activityReadAt ?? new Date(0);
 
-  const [likes, postLikes, postComments, profileComments, searches, unreadMessages, unreadGroupMessages, unreadDirectChatRequests] = await Promise.all([
+  const [likes, postLikes, postComments, profileComments, searches, unreadMessages, unreadGroupMessages, unreadDirectChatRequests, unreadGroupMatches] = await Promise.all([
     db
       .select({ value: count() })
       .from(interestsTable)
@@ -301,11 +301,20 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
             gt(groupDirectChatRequestsTable.createdAt, since),
           ))
       : Promise.resolve([{ value: 0 }]),
+    profile?.activityNotificationsEnabled !== false
+      ? db.select({ value: count() }).from(datingGroupMatchesTable)
+          .innerJoin(datingGroupMembersTable, and(
+            or(eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupA), eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupB)),
+            eq(datingGroupMembersTable.userId, userId),
+            eq(datingGroupMembersTable.status, "active"),
+          ))
+          .where(and(eq(datingGroupMatchesTable.status, "active"), gt(datingGroupMatchesTable.createdAt, since)))
+      : Promise.resolve([{ value: 0 }]),
   ]);
 
   const activityUnread = profile?.activityNotificationsEnabled === false
     ? 0
-    : [likes, postLikes, postComments, profileComments, searches].reduce((sum, rows) => sum + Number(rows[0]?.value ?? 0), 0);
+    : [likes, postLikes, postComments, profileComments, searches, unreadGroupMatches].reduce((sum, rows) => sum + Number(rows[0]?.value ?? 0), 0);
   const unreadCount = activityUnread + Number(unreadMessages[0]?.value ?? 0) + Number(unreadGroupMessages[0]?.value ?? 0) + Number(unreadDirectChatRequests[0]?.value ?? 0);
   res.json({ unreadCount });
 });
