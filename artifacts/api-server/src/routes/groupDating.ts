@@ -652,21 +652,54 @@ router.post("/group-dating/matches/:matchId/direct-chat-requests", requireAuth, 
     if (existingMatch.status === "active") { res.json({ alreadyMatched: true, matchId: existingMatch.id }); return; }
     res.status(409).json({ error: "conflict", code: "DIRECT_MATCH_ALREADY_EXISTS" }); return;
   }
-  const [existingRequest] = await db.select().from(groupDirectChatRequestsTable)
-    .where(and(
-      eq(groupDirectChatRequestsTable.groupMatchId, matchId),
-      or(
-        and(eq(groupDirectChatRequestsTable.requesterId, userId), eq(groupDirectChatRequestsTable.recipientId, recipientId)),
-        and(eq(groupDirectChatRequestsTable.requesterId, recipientId), eq(groupDirectChatRequestsTable.recipientId, userId)),
-      ),
-    )).limit(1);
-  if (existingRequest) {
-    res.status(409).json({ error: "conflict", code: "DIRECT_CHAT_REQUEST_EXISTS", requestId: existingRequest.id, status: existingRequest.status });
+  const creation = await db.transaction(async (tx) => {
+    // Serialize requests for this match so simultaneous invitations in opposite
+    // directions cannot create duplicate pending conversations.
+    const [lockedMatch] = await tx.select({ id: datingGroupMatchesTable.id })
+      .from(datingGroupMatchesTable)
+      .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active")))
+      .limit(1)
+      .for("update");
+    if (!lockedMatch) return { error: "GROUP_MATCH_NOT_FOUND" as const };
+    const [senderA, senderB, recipientA, recipientB] = await Promise.all([
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, match.groupA), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, match.groupB), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, match.groupA), eq(datingGroupMembersTable.userId, recipientId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, match.groupB), eq(datingGroupMembersTable.userId, recipientId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+    ]);
+    if (!(senderA.length && recipientB.length) && !(senderB.length && recipientA.length)) {
+      return { error: "GROUP_MEMBERSHIP_REQUIRED" as const };
+    }
+    const [existingRequest] = await tx.select().from(groupDirectChatRequestsTable)
+      .where(and(
+        eq(groupDirectChatRequestsTable.groupMatchId, matchId),
+        or(
+          and(eq(groupDirectChatRequestsTable.requesterId, userId), eq(groupDirectChatRequestsTable.recipientId, recipientId)),
+          and(eq(groupDirectChatRequestsTable.requesterId, recipientId), eq(groupDirectChatRequestsTable.recipientId, userId)),
+        ),
+      )).limit(1);
+    if (existingRequest) {
+      return { error: "DIRECT_CHAT_REQUEST_EXISTS" as const, requestId: existingRequest.id, status: existingRequest.status };
+    }
+    const [created] = await tx.insert(groupDirectChatRequestsTable).values({
+      groupMatchId: matchId, requesterId: userId, recipientId,
+    }).returning();
+    return { created };
+  });
+  if ("error" in creation) {
+    const status = creation.error === "GROUP_MATCH_NOT_FOUND" ? 404 : creation.error === "GROUP_MEMBERSHIP_REQUIRED" ? 403 : 409;
+    res.status(status).json({
+      error: "conflict",
+      code: creation.error,
+      ...("requestId" in creation ? { requestId: creation.requestId, status: creation.status } : {}),
+    });
     return;
   }
-  const [created] = await db.insert(groupDirectChatRequestsTable).values({
-    groupMatchId: matchId, requesterId: userId, recipientId,
-  }).returning();
+  const created = creation.created;
   const [recipient] = await db.select({
     language: profilesTable.language,
     pushNotificationToken: profilesTable.pushNotificationToken,
