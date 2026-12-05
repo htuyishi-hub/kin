@@ -302,7 +302,7 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
           ))
       : Promise.resolve([{ value: 0 }]),
     profile?.activityNotificationsEnabled !== false
-      ? db.select({ value: count() }).from(datingGroupMatchesTable)
+      ? db.select({ value: sql<number>`count(DISTINCT ${datingGroupMatchesTable.id})` }).from(datingGroupMatchesTable)
           .innerJoin(datingGroupMembersTable, and(
             or(eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupA), eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupB)),
             eq(datingGroupMembersTable.userId, userId),
