@@ -1,5 +1,6 @@
 import { pgTable, uuid, text, timestamp, unique, index } from "drizzle-orm/pg-core";
 import { profilesTable } from "./profiles";
+import { matchesTable } from "./matching";
 
 export const datingGroupsTable = pgTable("dating_groups", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -72,4 +73,18 @@ export const datingGroupMessagesTable = pgTable("dating_group_messages", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index("idx_dating_group_messages_match").on(table.groupMatchId, table.createdAt),
+]);
+
+export const groupDirectChatRequestsTable = pgTable("group_direct_chat_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupMatchId: uuid("group_match_id").notNull().references(() => datingGroupMatchesTable.id, { onDelete: "cascade" }),
+  requesterId: uuid("requester_id").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
+  recipientId: uuid("recipient_id").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"),
+  matchId: uuid("match_id").references(() => matchesTable.id, { onDelete: "set null" }),
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  unique("unique_group_direct_chat_request").on(table.groupMatchId, table.requesterId, table.recipientId),
+  index("idx_group_direct_chat_requests_recipient").on(table.recipientId, table.status),
 ]);
