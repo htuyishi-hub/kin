@@ -124,7 +124,7 @@ record("Group chat messages and matched-group member list work");
 
 const acceptedRequest = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`, {
   method: "POST",
-  body: { recipientId: process.env.KINN_E2E_USER_B1_ID },
+  body: { recipientId: userIds.b1 },
 });
 assert.ok(acceptedRequest.requestId, "Private-chat request must be created");
 const incomingForB1 = await call(tokens.b1, `/group-dating/matches/${matchId}/direct-chat-requests`);
