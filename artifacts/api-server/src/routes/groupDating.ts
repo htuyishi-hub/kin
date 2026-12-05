@@ -410,6 +410,40 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
     return { matched: true as const, matchId: match.id };
   });
   res.status(result.matched ? 200 : 201).json(result);
+
+  if (result.matched) {
+    // Notify every active member on both sides so the group match is visible even
+    // to members who were not online when the reciprocal like was sent.
+    void (async () => {
+      try {
+        const recipientRows = await db.select({
+          id: profilesTable.id,
+          language: profilesTable.language,
+          pushNotificationToken: profilesTable.pushNotificationToken,
+          pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+          activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+        }).from(datingGroupMembersTable)
+          .innerJoin(profilesTable, eq(datingGroupMembersTable.userId, profilesTable.id))
+          .where(and(
+            inArray(datingGroupMembersTable.groupId, [fromGroupId, toGroupId]),
+            eq(datingGroupMembersTable.status, "active"),
+          ));
+        const recipients = Array.from(new Map(recipientRows.map((row) => [row.id, row])).values());
+        await Promise.all(recipients.filter((row) =>
+          row.pushNotificationToken &&
+          row.pushNotificationsEnabled !== false &&
+          row.activityNotificationsEnabled !== false
+        ).map((row) => sendPushNotification({
+          to: row.pushNotificationToken!,
+          title: row.language === "rw" ? "Amatsinda yanyu yahujwe!" : "Your groups matched!",
+          body: row.language === "rw" ? "Mushobora gutangira kuganira hamwe." : "Your shared group conversation is ready.",
+          data: { groupMatchId: result.matchId, screen: "group_chat" },
+        }).catch(() => undefined)));
+      } catch {
+        // Match creation must remain successful when push delivery is unavailable.
+      }
+    })();
+  }
 });
 
 // GET /group-dating/matches — only matches belonging to one of the member's groups.
