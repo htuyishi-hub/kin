@@ -121,7 +121,7 @@ export default function GroupDatingScreen() {
     finally { setBusy(false); }
   };
 
-  const openMatch = async (matchId: string) => {
+  const openMatch = useCallback(async (matchId: string) => {
     setActiveMatch(matchId);
     setError("");
     try {
@@ -134,7 +134,7 @@ export default function GroupDatingScreen() {
       setMatchPeople(peopleData.members ?? []);
       setDirectChatRequests(requestData.requests ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open group chat."); }
-  };
+  }, [request]);
 
   useEffect(() => {
     if (!params.matchId) return;
