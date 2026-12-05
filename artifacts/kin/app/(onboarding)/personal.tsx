@@ -118,7 +118,7 @@ export default function PersonalScreen() {
   function handleNext() {
     if (!fullName.trim()) { setError(t("onboarding.personal.enterFullName")); return; }
     const cleanSuffix = phoneSuffix.replace(/\s+/g, "").replace(/^0/, "");
-    if (!/^7[2389]\d{7}$/.test(cleanSuffix)) {
+    if (cleanSuffix && !/^7[2389]\d{7}$/.test(cleanSuffix)) {
       setError(t("contacts.phoneRequired"));
       return;
     }
@@ -144,7 +144,7 @@ export default function PersonalScreen() {
     updateMe({
       data: {
         fullName: fullName.trim(),
-        phoneNumber: `+250${cleanSuffix}`,
+        ...(cleanSuffix ? { phoneNumber: `+250${cleanSuffix}` } : {}),
         dateOfBirth,
         gender: gender as UpdateProfileRequestGender,
       } as any,
@@ -183,7 +183,7 @@ export default function PersonalScreen() {
           />
         </Field>
 
-        <Field label={t("auth.phoneLabel", { defaultValue: "Phone" })} colors={colors}>
+        <Field label={t("auth.phoneLabel", { defaultValue: "Phone" }) + " (optional)"} colors={colors}>
           <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card, overflow: "hidden" }}>
             <Text style={{ paddingHorizontal: 12, color: colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>+250</Text>
             <TextInput
@@ -201,6 +201,9 @@ export default function PersonalScreen() {
               }}
             />
           </View>
+          <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18 }}>
+            {t("onboarding.personal.phoneOptional", { defaultValue: "You can skip this and add it later. Email is enough to get started." })}
+          </Text>
         </Field>
 
         <Field label={t("onboarding.personal.dobLabel")} colors={colors}>

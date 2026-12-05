@@ -342,6 +342,7 @@ export default function ProfileScreen() {
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(false);
   const [hideFromPeople, setHideFromPeople] = useState(false);
   const [isIncognito, setIsIncognito] = useState(false);
+  const [isSnoozing, setIsSnoozing] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<string>("unverified");
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyingSelfie, setVerifyingSelfie] = useState(false);
@@ -540,6 +541,46 @@ export default function ProfileScreen() {
     } catch {
       setIsIncognito(!nextVal);
     }
+  };
+
+  const updateDiscoverySnooze = async (durationHours: number | null) => {
+    if (!token || isSnoozing) return;
+    setIsSnoozing(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/snooze`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ durationHours }),
+      });
+      if (!response.ok) throw new Error("Could not update discovery snooze");
+      await refetch();
+    } catch {
+      Alert.alert("Snooze unavailable", "We couldn't update your discovery settings. Please try again.");
+    } finally {
+      setIsSnoozing(false);
+    }
+  };
+
+  const handleSnoozeDiscovery = () => {
+    const active = Boolean(
+      (profile as any)?.discoverySnoozedUntil &&
+      new Date((profile as any).discoverySnoozedUntil).getTime() > Date.now()
+    );
+    const options: any[] = [
+      { text: "24 hours", onPress: () => void updateDiscoverySnooze(24) },
+      { text: "3 days", onPress: () => void updateDiscoverySnooze(72) },
+      { text: "7 days", onPress: () => void updateDiscoverySnooze(168) },
+    ];
+    if (active) options.push({ text: "Turn snooze off", onPress: () => void updateDiscoverySnooze(null) });
+    options.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(
+      "Snooze discovery",
+      "Your profile will be hidden from new discovery for the selected period. Your matches and chats stay available.",
+      options
+    );
   };
 
   const handleVerifySelfie = async () => {
@@ -1212,6 +1253,23 @@ export default function ProfileScreen() {
               <View style={[styles.receiptToggleThumb, isIncognito && styles.receiptToggleThumbActive]} />
             </TouchableOpacity>
           </View>
+
+          {/* Snooze discovery */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={handleSnoozeDiscovery}
+            disabled={isSnoozing}
+            activeOpacity={0.8}
+          >
+            <Feather name="moon" size={18} color={Colors.bone} />
+            <Text style={styles.actionText}>
+              {(profile as any)?.discoverySnoozedUntil &&
+              new Date((profile as any).discoverySnoozedUntil).getTime() > Date.now()
+                ? "Resume discovery"
+                : "Snooze discovery"}
+            </Text>
+            {isSnoozing && <ActivityIndicator size="small" color={Colors.boneDim} />}
+          </TouchableOpacity>
 
           {/* Selfie Verification */}
           <TouchableOpacity
