@@ -742,6 +742,26 @@ router.post("/group-dating/matches/:matchId/direct-chat-requests/:requestId/resp
       : result.error === "RECIPIENT_ONLY" ? 403 : 409;
     res.status(status).json({ error: "direct_chat_not_created", code: result.error }); return;
   }
+  if (result.accepted && result.matchId) {
+    const [requestRow] = await db.select({ requesterId: groupDirectChatRequestsTable.requesterId })
+      .from(groupDirectChatRequestsTable).where(eq(groupDirectChatRequestsTable.id, requestId)).limit(1);
+    if (requestRow) {
+      const [requester] = await db.select({
+        language: profilesTable.language,
+        pushNotificationToken: profilesTable.pushNotificationToken,
+        pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+        messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+      }).from(profilesTable).where(eq(profilesTable.id, requestRow.requesterId)).limit(1);
+      if (requester?.pushNotificationToken && requester.pushNotificationsEnabled !== false && requester.messageNotificationsEnabled !== false) {
+        void sendPushNotification({
+          to: requester.pushNotificationToken,
+          title: requester.language === "rw" ? "Ubutumire bwawe bwemewe" : "Private chat accepted",
+          body: requester.language === "rw" ? "Mushobora gutangira kuganira." : "Your private chat invitation was accepted.",
+          data: { matchId: result.matchId, screen: "chat" },
+        }).catch(() => undefined);
+      }
+    }
+  }
   res.json(result);
 });
 
