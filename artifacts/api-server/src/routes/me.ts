@@ -337,15 +337,19 @@ router.patch("/me", requireAuth, async (req, res) => {
   }
 
   if (updates.onboardingComplete === true) {
-    const rwPhoneRegex = /^(07[2389]\d{7}|\+2507[2389]\d{7})$/;
+    // Phone numbers are optional for email-authenticated accounts. Validate only
+    // when the user has supplied a real phone number (legacy user:<id> placeholders
+    // are not phone numbers and must not block onboarding).
     const candidatePhone = typeof updates.phoneNumber === "string"
       ? updates.phoneNumber
       : (await db.select({ phoneNumber: profilesTable.phoneNumber }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1))[0]?.phoneNumber ?? "";
     const cleanPhone = String(candidatePhone).replace(/\s+/g, "");
-    if (!cleanPhone || !rwPhoneRegex.test(cleanPhone)) {
+    const hasRealPhone = Boolean(cleanPhone) && !cleanPhone.startsWith("user:");
+    const rwPhoneRegex = /^(07[2389]\d{7}|\+2507[2389]\d{7})$/;
+    if (hasRealPhone && !rwPhoneRegex.test(cleanPhone)) {
       res.status(400).json({
-        error: "PHONE_NUMBER_REQUIRED",
-        message: "A valid Rwandan MTN or Airtel phone number (078/079/072/073) is required",
+        error: "INVALID_PHONE_NUMBER",
+        message: "Enter a valid Rwandan MTN or Airtel phone number, or leave it blank.",
       });
       return;
     }
