@@ -136,7 +136,8 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
       groupMatchId: item.groupMatchId,
     });
   }
-  const filtered = items.sort((a, b) =>
+  const uniqueItems = Array.from(new Map(items.map((item) => [item.id, item])).values());
+  const filtered = uniqueItems.sort((a, b) =>
     b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)
   );
   const page = filtered.slice(0, limit);
