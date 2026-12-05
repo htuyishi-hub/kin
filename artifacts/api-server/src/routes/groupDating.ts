@@ -12,6 +12,7 @@ import {
   reportsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { sendPushNotification } from "../lib/notifications.js";
 
 const router = Router();
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -463,6 +464,38 @@ router.post("/group-dating/matches/:matchId/messages", requireAuth, async (req, 
     groupMatchId: matchId, senderId: userId, text: message,
   }).returning();
   res.status(201).json({ ...created, createdAt: created.createdAt.toISOString() });
+
+  // Notify every other active member of the matched groups; never include message text in push previews.
+  try {
+    const recipientRows = await db.select({
+      id: profilesTable.id,
+      fullName: profilesTable.fullName,
+      language: profilesTable.language,
+      pushNotificationToken: profilesTable.pushNotificationToken,
+      pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+      messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+    }).from(datingGroupMembersTable)
+      .innerJoin(profilesTable, eq(datingGroupMembersTable.userId, profilesTable.id))
+      .where(and(
+        inArray(datingGroupMembersTable.groupId, [match.groupA, match.groupB]),
+        eq(datingGroupMembersTable.status, "active"),
+        ne(datingGroupMembersTable.userId, userId),
+      ));
+    const uniqueRecipients = Array.from(new Map(recipientRows.map((row) => [row.id, row])).values());
+    const sender = await db.select({ fullName: profilesTable.fullName })
+      .from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+    const senderName = sender[0]?.fullName?.trim().split(/\\s+/)[0] || "A group member";
+    await Promise.all(uniqueRecipients.filter((row) =>
+      row.pushNotificationToken && row.pushNotificationsEnabled !== false && row.messageNotificationsEnabled !== false
+    ).map((row) => sendPushNotification({
+      to: row.pushNotificationToken!,
+      title: row.language === "rw" ? `Ubutumwa bushya buturutse kuri ${senderName}` : `New message from ${senderName}`,
+      body: row.language === "rw" ? "Ubutumwa bushya mu itsinda" : "New message in your group chat",
+      data: { groupMatchId: matchId, screen: "group_chat" },
+    }).catch(() => undefined)));
+  } catch {
+    // Push delivery is best-effort; saving the group message must not fail because a push provider is unavailable.
+  }
 });
 
 // DELETE /group-dating/groups/:groupId/membership — leave a group.
