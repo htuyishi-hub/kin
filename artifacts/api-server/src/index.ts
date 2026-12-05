@@ -517,10 +517,11 @@ function startKeepAlive() {
 const server = http.createServer(app);
 createWsServer(server);
 
-server.listen(port, () => {
-  logger.info({ port }, "Server listening");
-  startKeepAlive();
-  ensureDatabaseSchema().catch((err) => {
-    logger.warn({ err: err?.message }, "Failed to run ensureDatabaseSchema");
+// Complete the idempotent schema bootstrap before accepting requests. This avoids
+// a startup race where the API is reachable before group-dating tables exist.
+void ensureDatabaseSchema().finally(() => {
+  server.listen(port, () => {
+    logger.info({ port }, "Server listening");
+    startKeepAlive();
   });
 });
