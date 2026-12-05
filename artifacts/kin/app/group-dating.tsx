@@ -126,8 +126,12 @@ export default function GroupDatingScreen() {
   };
 
   useEffect(() => {
-    if (params.matchId) void openMatch(params.matchId);
-  }, [params.matchId]);
+    if (!params.matchId) return;
+    setActiveMatch(params.matchId);
+    void request(`/group-dating/matches/${params.matchId}/messages`)
+      .then((data) => setMessages(data.messages ?? []))
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not open group chat."));
+  }, [params.matchId, request]);
 
   useEffect(() => {
     if (!activeMatch) return;
