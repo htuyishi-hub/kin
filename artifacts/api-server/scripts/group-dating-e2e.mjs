@@ -8,6 +8,8 @@ const required = [
   "KINN_E2E_USER_A2_TOKEN",
   "KINN_E2E_USER_B1_TOKEN",
   "KINN_E2E_USER_B2_TOKEN",
+  "KINN_E2E_USER_B1_ID",
+  "KINN_E2E_USER_B2_ID",
   "KINN_E2E_CITY",
 ];
 for (const name of required) {
