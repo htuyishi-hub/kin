@@ -324,6 +324,9 @@ export default function GroupDatingScreen() {
                 const incoming = directChatRequests.find((item) => item.otherUserId === person.id && item.direction === "incoming" && item.status === "pending");
                 return <View key={person.id} style={styles.directChatRow}>
                   <Text style={{ color: colors.foreground, flex: 1 }}>{person.name}</Text>
+                  <Pressable onPress={() => reportMember(person.id)} accessibilityRole="button" accessibilityLabel={`Report ${person.name}`}>
+                    <Text style={{ color: "#E08080", fontSize: 12 }}>Report</Text>
+                  </Pressable>
                   {incoming ? <View style={styles.inline}>
                     <Pressable onPress={() => void respondDirectChat(incoming.id, true)}><Text style={{ color: colors.primary, fontWeight: "800" }}>Accept</Text></Pressable>
                     <Pressable onPress={() => void respondDirectChat(incoming.id, false)}><Text style={{ color: "#E08080" }}>Decline</Text></Pressable>
