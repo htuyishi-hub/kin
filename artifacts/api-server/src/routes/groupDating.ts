@@ -488,6 +488,13 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
   }
 
   const result = await db.transaction(async (tx) => {
+    // Lock both group rows in a stable order. Reciprocal likes submitted at the
+    // same time must serialize so the second transaction sees the first like.
+    const lockedGroups = await tx.select({ id: datingGroupsTable.id }).from(datingGroupsTable)
+      .where(inArray(datingGroupsTable.id, [fromGroupId, toGroupId]))
+      .orderBy(datingGroupsTable.id)
+      .for("update");
+    if (lockedGroups.length !== 2) return { error: "GROUP_NOT_FOUND" as const };
     await tx.insert(datingGroupLikesTable).values({ fromGroupId, toGroupId, createdBy: userId }).onConflictDoNothing();
     const [reciprocal] = await tx.select().from(datingGroupLikesTable)
       .where(and(eq(datingGroupLikesTable.fromGroupId, toGroupId), eq(datingGroupLikesTable.toGroupId, fromGroupId))).limit(1);
@@ -501,6 +508,10 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
       .where(and(eq(datingGroupMatchesTable.groupA, groupA), eq(datingGroupMatchesTable.groupB, groupB))).limit(1);
     return { matched: true as const, matchId: match.id, newlyMatched: Boolean(createdMatch) };
   });
+  if ("error" in result) {
+    res.status(404).json({ error: "not_found", code: result.error });
+    return;
+  }
   res.status(result.matched ? 200 : 201).json(result);
 
   if (result.matched && result.newlyMatched) {
