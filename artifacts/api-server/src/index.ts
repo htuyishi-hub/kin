@@ -66,7 +66,7 @@ async function ensureDatabaseSchema() {
         ADD COLUMN IF NOT EXISTS activity_location TEXT;
     `);
     await pool.query(`
-      DO $
+      DO $$
       BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dating_groups_group_type_check') THEN
           ALTER TABLE dating_groups ADD CONSTRAINT dating_groups_group_type_check CHECK (group_type IN ('pair', 'hangout'));
@@ -74,7 +74,7 @@ async function ensureDatabaseSchema() {
         IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dating_groups_hangout_details_check') THEN
           ALTER TABLE dating_groups ADD CONSTRAINT dating_groups_hangout_details_check CHECK (group_type <> 'hangout' OR (activity IS NOT NULL AND activity_at IS NOT NULL));
         END IF;
-      END $;
+      END $$;
     `);
     await pool.query("CREATE INDEX IF NOT EXISTS idx_dating_groups_city_status ON dating_groups(city, status);");
     await pool.query(`
