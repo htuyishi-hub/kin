@@ -14,6 +14,7 @@ import {
   datingGroupMessagesTable,
   datingGroupMatchesTable,
   datingGroupMembersTable,
+  groupDirectChatRequestsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
@@ -135,6 +136,28 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
       destination: "group_chat",
       groupMatchId: item.groupMatchId,
     });
+    const directRequestRows = await db.select({
+      id: groupDirectChatRequestsTable.id,
+      groupMatchId: groupDirectChatRequestsTable.groupMatchId,
+      senderName: profilesTable.fullName,
+      createdAt: groupDirectChatRequestsTable.createdAt,
+    }).from(groupDirectChatRequestsTable)
+      .innerJoin(profilesTable, eq(groupDirectChatRequestsTable.requesterId, profilesTable.id))
+      .where(and(
+        eq(groupDirectChatRequestsTable.recipientId, userId),
+        eq(groupDirectChatRequestsTable.status, "pending"),
+        afterCursor(groupDirectChatRequestsTable.createdAt, sql`'group-direct-request:' || ${groupDirectChatRequestsTable.id}`),
+      ))
+      .orderBy(desc(groupDirectChatRequestsTable.createdAt)).limit(50);
+    for (const item of directRequestRows) items.push({
+      id: "group-direct-request:" + item.id,
+      type: "group_direct_chat_request",
+      title: item.senderName?.trim().split(/\\s+/)[0] || "Group member",
+      body: "invited you to chat privately",
+      createdAt: item.createdAt ?? new Date(0),
+      destination: "group_chat",
+      groupMatchId: item.groupMatchId,
+    });
   }
   const uniqueItems = Array.from(new Map(items.map((item) => [item.id, item])).values());
   const filtered = uniqueItems.sort((a, b) =>
@@ -195,7 +218,7 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
     .limit(1);
   const since = profile?.activityReadAt ?? new Date(0);
 
-  const [likes, postLikes, postComments, profileComments, searches, unreadMessages, unreadGroupMessages] = await Promise.all([
+  const [likes, postLikes, postComments, profileComments, searches, unreadMessages, unreadGroupMessages, unreadDirectChatRequests] = await Promise.all([
     db
       .select({ value: count() })
       .from(interestsTable)
@@ -247,12 +270,20 @@ router.get("/notifications/unread-count", requireAuth, async (req, res) => {
             gt(datingGroupMessagesTable.createdAt, since),
           ))
       : Promise.resolve([{ value: 0 }]),
+    profile?.messageNotificationsEnabled !== false
+      ? db.select({ value: count() }).from(groupDirectChatRequestsTable)
+          .where(and(
+            eq(groupDirectChatRequestsTable.recipientId, userId),
+            eq(groupDirectChatRequestsTable.status, "pending"),
+            gt(groupDirectChatRequestsTable.createdAt, since),
+          ))
+      : Promise.resolve([{ value: 0 }]),
   ]);
 
   const activityUnread = profile?.activityNotificationsEnabled === false
     ? 0
     : [likes, postLikes, postComments, profileComments, searches].reduce((sum, rows) => sum + Number(rows[0]?.value ?? 0), 0);
-  const unreadCount = activityUnread + Number(unreadMessages[0]?.value ?? 0) + Number(unreadGroupMessages[0]?.value ?? 0);
+  const unreadCount = activityUnread + Number(unreadMessages[0]?.value ?? 0) + Number(unreadGroupMessages[0]?.value ?? 0) + Number(unreadDirectChatRequests[0]?.value ?? 0);
   res.json({ unreadCount });
 });
 
