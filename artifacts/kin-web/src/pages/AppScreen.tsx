@@ -4979,7 +4979,7 @@ export default function AppScreen() {
 
                   <div className="rounded-3xl border border-[#303030] bg-[#1D1D1D] p-5 flex items-center gap-4">
                     <div className="w-28 h-28 shrink-0 rounded-full bg-[#292929] border-2 border-[#FFC629] overflow-hidden flex items-center justify-center text-3xl font-bold text-[#F7F5EF]">
-                      {orderedManagedPhotos[0]?.previewUrl ? <img src={orderedManagedPhotos[0].previewUrl} alt="Your primary profile" className="w-full h-full object-cover" /> : String(marriageProfile?.fullName || user?.user_metadata?.full_name || user?.email || 'K').split(/\\s+/).map((part: string) => part[0]).join('').slice(0, 2).toUpperCase()}
+                      {orderedManagedPhotos[0]?.previewUrl ? <img src={orderedManagedPhotos[0].previewUrl} alt="Your primary profile" className="w-full h-full object-cover" /> : String(marriageProfile?.fullName || user?.user_metadata?.full_name || user?.email || 'K').split(/\s+/).map((part: string) => part[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="font-serif text-2xl font-bold leading-tight text-[#F7F5EF] break-words">{marriageProfile?.fullName || user?.user_metadata?.full_name || 'Your profile'}{marriageProfile?.age ? `, ${marriageProfile.age}` : ''}</h3>
