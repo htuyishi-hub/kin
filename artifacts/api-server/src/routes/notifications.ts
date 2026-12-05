@@ -76,6 +76,29 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     for (const item of postComments) items.push({ id: `post-comment:${item.id}`, type: "comment", title: item.actorName?.trim().split(/\s+/)[0] || "A KINN member", body: `commented: ${item.text.slice(0, 100)}`, createdAt: item.createdAt, destination: "social" });
     for (const item of photoComments) items.push({ id: `photo-comment:${item.id}`, type: "compliment", title: item.actorName?.trim().split(/\s+/)[0] || "Someone", body: item.text || "commented on your photo", createdAt: item.createdAt ?? new Date(0), destination: "likes" });
     for (const item of searches) items.push({ id: `profile-search:${item.id}`, type: "profile_search", title: "Someone", body: "searched for your profile", createdAt: item.createdAt ?? new Date(0), destination: "profile" });
+    const groupMatchRows = await db.select({
+      id: datingGroupMatchesTable.id,
+      createdAt: datingGroupMatchesTable.createdAt,
+    }).from(datingGroupMatchesTable)
+      .innerJoin(datingGroupMembersTable, and(
+        or(eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupA), eq(datingGroupMembersTable.groupId, datingGroupMatchesTable.groupB)),
+        eq(datingGroupMembersTable.userId, userId),
+        eq(datingGroupMembersTable.status, "active"),
+      ))
+      .where(and(
+        eq(datingGroupMatchesTable.status, "active"),
+        afterCursor(datingGroupMatchesTable.createdAt, sql`'group-match:' || ${datingGroupMatchesTable.id}`),
+      ))
+      .orderBy(desc(datingGroupMatchesTable.createdAt)).limit(50);
+    for (const item of groupMatchRows) items.push({
+      id: `group-match:${item.id}`,
+      type: "group_match",
+      title: "Your group matched!",
+      body: "Your group has a new shared conversation.",
+      createdAt: item.createdAt ?? new Date(0),
+      destination: "group_chat",
+      groupMatchId: item.id,
+    });
   }
 
   if (profile?.messageNotificationsEnabled !== false) {
