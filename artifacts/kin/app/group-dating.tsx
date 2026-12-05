@@ -150,6 +150,23 @@ export default function GroupDatingScreen() {
     finally { setBusy(false); }
   };
 
+  const reportMember = (reportedId: string) => Alert.alert(
+    "Report this member?",
+    "A report will be sent to KINN moderation for review.",
+    [
+      { text: "Cancel", style: "cancel" },
+      { text: "Report", style: "destructive", onPress: async () => {
+        try {
+          await request(`/group-dating/matches/${activeMatch}/report`, {
+            method: "POST",
+            body: JSON.stringify({ reportedId, reason: "Inappropriate behavior" }),
+          });
+          Alert.alert("Report submitted", "Thank you for helping keep KINN safe.");
+        } catch (e) { setError(e instanceof Error ? e.message : "Could not submit report."); }
+      } },
+    ],
+  );
+
   const leaveGroup = (groupId: string) => Alert.alert("Leave this group?", "You will no longer be able to use this group's matches or invitations.", [
     { text: "Cancel", style: "cancel" },
     { text: "Leave group", style: "destructive", onPress: async () => {
@@ -227,7 +244,7 @@ export default function GroupDatingScreen() {
 
           {activeMatch ? <View style={[styles.panel, card]}>
             <View style={styles.inline}><Text style={[styles.section, { color: colors.foreground, flex: 1 }]}>Group chat</Text><Pressable onPress={() => setActiveMatch("")}><Text style={{ color: colors.primary }}>Close</Text></Pressable></View>
-            {messages.map((item) => <View key={item.id} style={[styles.message, { backgroundColor: item.senderId === userId ? colors.secondary : colors.background, alignSelf: item.senderId === userId ? "flex-end" : "flex-start" }]}><Text style={{ color: colors.foreground }}>{item.text}</Text><Text style={{ color: colors.mutedForeground, fontSize: 10 }}>{new Date(item.createdAt).toLocaleTimeString()}</Text></View>)}
+            {messages.map((item) => <View key={item.id} style={[styles.message, { backgroundColor: item.senderId === userId ? colors.secondary : colors.background, alignSelf: item.senderId === userId ? "flex-end" : "flex-start" }]}><Text style={{ color: colors.foreground }}>{item.text}</Text><Text style={{ color: colors.mutedForeground, fontSize: 10 }}>{new Date(item.createdAt).toLocaleTimeString()}</Text>{item.senderId !== userId ? <Pressable onPress={() => reportMember(item.senderId)}><Text style={{ color: "#E08080", fontSize: 11 }}>Report</Text></Pressable> : null}</View>)}
             <View style={styles.inline}><TextInput value={message} onChangeText={setMessage} placeholder="Write a message" placeholderTextColor={colors.mutedForeground} style={[styles.input, input, { flex: 1 }]}/>{action("Send", () => void sendMessage(), !message.trim())}</View>
           </View> : null}
         </>}
