@@ -1,10 +1,11 @@
 import type { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { verifyTokenAsync } from "./jwt.js";
-import { db, messagesTable } from "@workspace/db";
+import { db, messagesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
 import { eq, and, ne, isNull } from "drizzle-orm";
 
 const rooms = new Map<string, Set<WebSocket>>();
+const groupRooms = new Map<string, Set<WebSocket>>();
 
 interface ExtWebSocket extends WebSocket {
   isAlive?: boolean;
@@ -36,6 +37,7 @@ export function createWsServer(httpServer: Server) {
     });
 
     let subscribedMatchId: string | null = null;
+    let subscribedGroupMatchId: string | null = null;
     let authedUserId: string | null = null;
 
     ws.on("message", async (raw) => {
@@ -65,6 +67,41 @@ export function createWsServer(httpServer: Server) {
           if (!rooms.has(subscribedMatchId)) rooms.set(subscribedMatchId, new Set());
           rooms.get(subscribedMatchId)!.add(ws);
           ws.send(JSON.stringify({ type: "subscribed", matchId: subscribedMatchId }));
+          return;
+        }
+
+
+        if (msg["type"] === "subscribe_group" && typeof msg["groupMatchId"] === "string") {
+          if (!authedUserId) {
+            ws.send(JSON.stringify({ type: "error", message: "Not authenticated" }));
+            return;
+          }
+          const groupMatchId = msg["groupMatchId"];
+          const [groupMatch] = await db.select().from(datingGroupMatchesTable)
+            .where(and(eq(datingGroupMatchesTable.id, groupMatchId), eq(datingGroupMatchesTable.status, "active")))
+            .limit(1);
+          if (!groupMatch) {
+            ws.send(JSON.stringify({ type: "error", code: "GROUP_MATCH_NOT_FOUND" }));
+            return;
+          }
+          const [memberA, memberB] = await Promise.all([
+            db.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+              .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.userId, authedUserId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+            db.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+              .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupB), eq(datingGroupMembersTable.userId, authedUserId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+          ]);
+          if (!memberA.length && !memberB.length) {
+            ws.send(JSON.stringify({ type: "error", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }));
+            return;
+          }
+          if (subscribedGroupMatchId) {
+            groupRooms.get(subscribedGroupMatchId)?.delete(ws);
+            if (groupRooms.get(subscribedGroupMatchId)?.size === 0) groupRooms.delete(subscribedGroupMatchId);
+          }
+          subscribedGroupMatchId = groupMatchId;
+          if (!groupRooms.has(groupMatchId)) groupRooms.set(groupMatchId, new Set());
+          groupRooms.get(groupMatchId)!.add(ws);
+          ws.send(JSON.stringify({ type: "subscribed_group", groupMatchId }));
           return;
         }
 
@@ -109,10 +146,15 @@ export function createWsServer(httpServer: Server) {
         rooms.get(subscribedMatchId)?.delete(ws);
         if (rooms.get(subscribedMatchId)?.size === 0) rooms.delete(subscribedMatchId);
       }
+      if (subscribedGroupMatchId) {
+        groupRooms.get(subscribedGroupMatchId)?.delete(ws);
+        if (groupRooms.get(subscribedGroupMatchId)?.size === 0) groupRooms.delete(subscribedGroupMatchId);
+      }
     });
 
     ws.on("error", () => {
       if (subscribedMatchId) rooms.get(subscribedMatchId)?.delete(ws);
+      if (subscribedGroupMatchId) groupRooms.get(subscribedGroupMatchId)?.delete(ws);
     });
   });
 
@@ -127,5 +169,14 @@ export function broadcastToMatch(matchId: string, payload: object, excludeWs?: W
     if (ws !== excludeWs && ws.readyState === WebSocket.OPEN) {
       ws.send(data);
     }
+  }
+}
+
+export function broadcastToGroupMatch(groupMatchId: string, payload: object) {
+  const clients = groupRooms.get(groupMatchId);
+  if (!clients || clients.size === 0) return;
+  const data = JSON.stringify(payload);
+  for (const ws of clients) {
+    if (ws.readyState === WebSocket.OPEN) ws.send(data);
   }
 }

@@ -26,10 +26,15 @@ on:
       - 'lib/**'
       - '.github/workflows/build-android-apk.yml'
 
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
 
@@ -77,8 +82,8 @@ jobs:
         working-directory: artifacts/kin/android
         run: |
           chmod +x gradlew
-          # Prioritize release APK (with debug keystore signing) for optimized ~35MB package size
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a || ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a,armeabi-v7a || ./gradlew assembleDebug
+          # Build the release variant directly; do not mask release failures with a debug fallback.
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
 
       - name: Locate APK

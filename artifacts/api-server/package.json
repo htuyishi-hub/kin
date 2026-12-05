@@ -8,7 +8,8 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "start:dev": "node --env-file=.env --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:e2e:group-dating": "node scripts/group-dating-e2e.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

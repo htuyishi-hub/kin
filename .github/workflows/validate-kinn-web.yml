@@ -35,7 +35,11 @@ jobs:
         run: pnpm install --frozen-lockfile=false
       - name: Build workspace library declarations
         run: pnpm run typecheck:libs
+      - name: Typecheck API server
+        run: pnpm --filter @workspace/api-server run typecheck
       - name: Build API server
         run: pnpm --filter @workspace/api-server run build
+      - name: Validate group dating E2E script syntax
+        run: node --check artifacts/api-server/scripts/group-dating-e2e.mjs
       - name: Build KINN web
         run: pnpm --filter @workspace/kin-web run build

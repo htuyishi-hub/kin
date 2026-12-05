@@ -4964,40 +4964,67 @@ export default function AppScreen() {
 
               {profileSection === 'overview' && (
                 <section className="flex flex-col gap-5">
-                  <div className="rounded-3xl border border-[#30363D] bg-gradient-to-br from-[#25151C] via-[#161B22] to-[#111827] p-5 flex flex-col gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 shrink-0 rounded-full bg-[#E94057]/15 border-2 border-[#E94057]/60 flex items-center justify-center text-2xl font-bold text-white">
-                        {orderedManagedPhotos[0]?.previewUrl ? <img src={orderedManagedPhotos[0].previewUrl} alt="Your primary profile" className="w-full h-full rounded-full object-cover" /> : String(marriageProfile?.fullName || user?.user_metadata?.full_name || user?.email || 'K').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-lg text-[#F7F5EF] truncate">{marriageProfile?.fullName || user?.user_metadata?.full_name || 'Your profile'}</h3>
-                        <p className="text-xs text-[#B7B4AC] truncate">{[marriageProfile?.city, marriageProfile?.district].filter(Boolean).join(', ') || user?.email || 'Make your profile yours'}</p>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {isSelfieVerified ? <span className="rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-1 text-[10px] font-bold">Verified</span> : <button type="button" onClick={() => { setProfileSection('verification'); }} className="rounded-full bg-[#E94057] text-white px-2 py-1 text-[10px] font-bold">Get verified</button>}
-                          <span className="rounded-full bg-white/10 text-[#D1D5DB] px-2 py-1 text-[10px]">KINN member</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setProfileSection('preview')} className="flex-1 rounded-xl bg-white/10 border border-white/10 py-2.5 text-xs font-semibold text-white">Preview profile</button>
-                      <button type="button" onClick={() => setProfileSection('edit')} className="flex-1 rounded-xl bg-[#E94057] py-2.5 text-xs font-bold text-white">Edit profile</button>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 flex flex-col gap-3">
-                    <div className="flex justify-between items-center"><div><h3 className="text-sm font-bold">Profile strength</h3><p className="text-[11px] text-[#B7B4AC]">{completedProfileItems} of {profileCompletionItems.length} details completed</p></div><span className="text-xl font-bold text-[#E94057]">{profileCompletionPercent}%</span></div>
-                    <div className="h-2 rounded-full bg-[#30363D] overflow-hidden"><div className="h-full rounded-full bg-[#E94057]" style={{ width: `${profileCompletionPercent}%` }} /></div>
-                    <div className="grid grid-cols-2 gap-2">{profileCompletionItems.map((item) => <div key={item.label} className="flex gap-1.5 items-center text-[10px]"><span className={item.complete ? 'text-emerald-400' : 'text-[#8B949E]'}>{item.complete ? '✓' : '○'}</span><span className={item.complete ? 'text-[#B7B4AC]' : 'text-[#F7F5EF]'}>{item.label}</span></div>)}</div>
-                    <button type="button" onClick={() => setProfileSection('edit')} className="w-full rounded-xl border border-[#3B424C] py-2.5 text-xs font-semibold">Complete your profile</button>
-                  </div>
-                  <ProfilePrompts token={token} language={currentLang} />
                   <div className="grid grid-cols-2 gap-3">
-                    <button type="button" onClick={() => { setProfileSection('media'); void refreshManagedPhotos(); }} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><Camera className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Photos & videos</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Manage your profile media</span></button>
-                    <button type="button" onClick={() => setProfileSection('discovery')} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><EyeOff className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Discovery controls</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Control who can find you</span></button>
-                    <button type="button" onClick={() => setProfileSection('privacy')} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><Shield className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Privacy & safety</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Hidden people and safety</span></button>
-                    <button type="button" onClick={() => setProfileSection('verification')} className="rounded-2xl border border-[#30363D] bg-[#161B22] p-4 text-left"><ShieldCheck className="w-5 h-5 text-[#E94057] mb-3"/><span className="block text-sm font-bold">Verification</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Build trust on KINN</span></button>
+                    <button type="button" onClick={() => setProfileSection('edit')} className="min-h-12 rounded-2xl border border-[#353535] bg-[#252525] px-3 py-3 flex items-center justify-center gap-2 text-sm font-semibold text-[#F7F5EF] hover:border-[#FFC629]/60">
+                      <Edit2 className="w-4 h-4 text-[#FFC629]" /> Edit details
+                    </button>
+                    <button type="button" onClick={() => setActiveTab('serious')} className="min-h-12 rounded-2xl border border-[#353535] bg-[#252525] px-3 py-3 flex items-center justify-center gap-2 text-sm font-semibold text-[#F7F5EF] hover:border-[#FFC629]/60">
+                      <Heart className="w-4 h-4 text-[#FFC629]" /> {t('marriage.title')}
+                    </button>
                   </div>
-                  <button type="button" onClick={() => setProfileSection('settings')} className="w-full rounded-2xl border border-[#30363D] bg-[#161B22] p-4 flex items-center justify-between text-left"><span><span className="block text-sm font-bold">All settings</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Preferences, notifications, account and more</span></span><span className="text-[#E94057] text-lg">›</span></button>
-                  <button type="button" onClick={() => setActiveTab('serious')} className="w-full rounded-xl bg-[#1D1D1D] border border-[#FFC629]/30 py-3 text-sm font-semibold text-[#FFC629]"><Heart className="inline w-4 h-4 mr-2"/> {t('marriage.title')}</button>
+
+                  <button type="button" onClick={() => setProfileSection('preview')} className="w-full min-h-12 rounded-2xl border border-[#FFC629]/70 bg-[#1D1D1D] px-4 py-3 flex items-center justify-center gap-2 text-sm font-semibold text-[#F7F5EF] hover:bg-[#FFC629]/10">
+                    <EyeOff className="w-4 h-4 text-[#FFC629]" /> Preview public profile
+                  </button>
+
+                  <div className="rounded-3xl border border-[#303030] bg-[#1D1D1D] p-5 flex items-center gap-4">
+                    <div className="w-28 h-28 shrink-0 rounded-full bg-[#292929] border-2 border-[#FFC629] overflow-hidden flex items-center justify-center text-3xl font-bold text-[#F7F5EF]">
+                      {orderedManagedPhotos[0]?.previewUrl ? <img src={orderedManagedPhotos[0].previewUrl} alt="Your primary profile" className="w-full h-full object-cover" /> : String(marriageProfile?.fullName || user?.user_metadata?.full_name || user?.email || 'K').split(/\s+/).map((part: string) => part[0]).join('').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-serif text-2xl font-bold leading-tight text-[#F7F5EF] break-words">{marriageProfile?.fullName || user?.user_metadata?.full_name || 'Your profile'}{marriageProfile?.age ? `, ${marriageProfile.age}` : ''}</h3>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#FFC629]">
+                          <span className="w-2 h-2 rounded-full bg-[#FFC629]" /> {isSelfieVerified ? 'Verified member' : 'KINN member'}
+                        </span>
+                        {marriageProfile?.campusName && <span className="text-xs text-[#B7B4AC]">{marriageProfile.campusName}</span>}
+                      </div>
+                      {(marriageProfile?.city || marriageProfile?.district) && <p className="mt-1 text-xs text-[#B7B4AC]">{[marriageProfile.city, marriageProfile.district].filter(Boolean).join(', ')}</p>}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div><h3 className="text-sm font-bold text-[#F7F5EF]">Profile strength</h3><p className="mt-1 text-[11px] text-[#B7B4AC]">A complete profile helps people connect with you</p></div>
+                      <span className="font-serif text-3xl font-bold text-[#FFC629]">{profileCompletionPercent}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#303030] overflow-hidden"><div className="h-full rounded-full bg-[#FFC629] transition-all" style={{ width: `${profileCompletionPercent}%` }} /></div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                      {profileCompletionItems.map((item) => <div key={item.label} className="flex gap-2 items-center text-[11px] min-w-0"><span className={item.complete ? 'text-[#FFC629]' : 'text-[#8B949E]'}>{item.complete ? '✓' : '○'}</span><span className={item.complete ? 'text-[#F7F5EF]' : 'text-[#B7B4AC]'}>{item.label}</span></div>)}
+                    </div>
+                    <button type="button" onClick={() => setProfileSection('edit')} className="w-full rounded-xl border border-[#FFC629]/40 py-3 text-xs font-semibold text-[#FFC629] hover:bg-[#FFC629]/10">Complete your profile</button>
+                  </div>
+
+                  <ProfilePrompts token={token} language={currentLang} />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button type="button" onClick={() => { setProfileSection('media'); void refreshManagedPhotos(); }} className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 text-left hover:border-[#FFC629]/50">
+                      <Camera className="w-5 h-5 text-[#FFC629] mb-3"/><span className="block text-sm font-bold text-[#F7F5EF]">Photos</span><span className="block text-[11px] text-[#B7B4AC] mt-1">{managedPhotos.length || orderedManagedPhotos.length} of 6 photos · manage and reorder</span>
+                    </button>
+                    <button type="button" onClick={() => setProfileSection('discovery')} className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 text-left hover:border-[#FFC629]/50">
+                      <EyeOff className="w-5 h-5 text-[#FFC629] mb-3"/><span className="block text-sm font-bold text-[#F7F5EF]">Discovery controls</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Availability, pause and passport</span>
+                    </button>
+                    <button type="button" onClick={() => setProfileSection('privacy')} className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 text-left hover:border-[#FFC629]/50">
+                      <Shield className="w-5 h-5 text-[#FFC629] mb-3"/><span className="block text-sm font-bold text-[#F7F5EF]">Privacy & safety</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Incognito, hidden and blocked people</span>
+                    </button>
+                    <button type="button" onClick={() => setProfileSection('verification')} className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 text-left hover:border-[#FFC629]/50">
+                      <ShieldCheck className="w-5 h-5 text-[#FFC629] mb-3"/><span className="block text-sm font-bold text-[#F7F5EF]">Get verified</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Build trust on KINN</span>
+                    </button>
+                  </div>
+
+                  <button type="button" onClick={() => setProfileSection('settings')} className="w-full rounded-2xl border border-[#353535] bg-[#1D1D1D] p-4 flex items-center justify-between text-left hover:border-[#FFC629]/50">
+                    <span><span className="block text-sm font-bold text-[#F7F5EF]">All settings</span><span className="block text-[11px] text-[#B7B4AC] mt-1">Language, read receipts, account and more</span></span><span className="text-[#FFC629] text-xl">›</span>
+                  </button>
                 </section>
               )}
               {profileSection === 'media' && (

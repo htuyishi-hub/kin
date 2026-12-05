@@ -60,10 +60,13 @@ export default function MatchesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop, paddingHorizontal: 24 }]}>
-        <View style={{ gap: 3 }}>
+        <View style={{ gap: 3, flex: 1 }}>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>Chats</Text>
           <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Your connections and conversations</Text>
         </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open notifications" onPress={() => router.push("/notifications" as any)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+          <Feather name="bell" size={19} color={colors.foreground} />
+        </TouchableOpacity>
       </View>
 
       <FlatList

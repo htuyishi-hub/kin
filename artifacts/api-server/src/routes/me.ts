@@ -635,7 +635,7 @@ router.post("/me/snooze", requireAuth, async (req, res) => {
   const [updated] = await db.update(profilesTable)
     .set({ discoverySnoozedUntil: until })
     .where(eq(profilesTable.id, userId)).returning();
-  if (!updated) return res.status(404).json({ error: "not_found" });
+  if (!updated) { res.status(404).json({ error: "not_found" }); return; }
   res.json({ snoozed: Boolean(until), discoverySnoozedUntil: until?.toISOString() ?? null });
 });
 
@@ -643,9 +643,9 @@ router.post("/me/snooze", requireAuth, async (req, res) => {
 router.post("/me/hide", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const targetUserId = typeof req.body?.targetUserId === "string" ? req.body.targetUserId : "";
-  if (!targetUserId || targetUserId === userId) return res.status(400).json({ error: "bad_request", code: "INVALID_TARGET" });
+  if (!targetUserId || targetUserId === userId) { res.status(400).json({ error: "bad_request", code: "INVALID_TARGET" }); return; }
   const [target] = await db.select({ id: profilesTable.id }).from(profilesTable).where(eq(profilesTable.id, targetUserId)).limit(1);
-  if (!target) return res.status(404).json({ error: "not_found" });
+  if (!target) { res.status(404).json({ error: "not_found" }); return; }
   await db.insert(hiddenProfilesTable).values({ userId, hiddenUserId: targetUserId }).onConflictDoNothing();
   res.json({ success: true, hiddenUserId: targetUserId });
 });

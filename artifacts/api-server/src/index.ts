@@ -44,6 +44,109 @@ async function ensureDatabaseSchema() {
         ADD COLUMN IF NOT EXISTS profile_paused BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS onboarding_complete BOOLEAN NOT NULL DEFAULT FALSE;
     `);
+    // Group dating is bootstrapped here as well as tracked in Drizzle SQL files:
+    // this API currently deploys without running drizzle-kit migrate/push.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_groups (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT NOT NULL,
+        group_type TEXT NOT NULL DEFAULT 'pair', activity TEXT, activity_at TIMESTAMPTZ,
+        activity_location TEXT, description TEXT NOT NULL DEFAULT '', city TEXT NOT NULL,
+        vibe TEXT NOT NULL DEFAULT 'friends-first', status TEXT NOT NULL DEFAULT 'active',
+        created_by UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT dating_groups_group_type_check CHECK (group_type IN ('pair', 'hangout')),
+        CONSTRAINT dating_groups_hangout_details_check CHECK (group_type <> 'hangout' OR (activity IS NOT NULL AND activity_at IS NOT NULL))
+      );
+    `);
+    await pool.query(`
+      ALTER TABLE dating_groups
+        ADD COLUMN IF NOT EXISTS group_type TEXT NOT NULL DEFAULT 'pair',
+        ADD COLUMN IF NOT EXISTS activity TEXT,
+        ADD COLUMN IF NOT EXISTS activity_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS activity_location TEXT;
+    `);
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dating_groups_group_type_check') THEN
+          ALTER TABLE dating_groups ADD CONSTRAINT dating_groups_group_type_check CHECK (group_type IN ('pair', 'hangout'));
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dating_groups_hangout_details_check') THEN
+          ALTER TABLE dating_groups ADD CONSTRAINT dating_groups_hangout_details_check CHECK (group_type <> 'hangout' OR (activity IS NOT NULL AND activity_at IS NOT NULL));
+        END IF;
+      END $$;
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_dating_groups_city_status ON dating_groups(city, status);");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_group_members (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        group_id UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
+        joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_dating_group_member UNIQUE (group_id, user_id)
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_dating_group_members_user ON dating_group_members(user_id, status);");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_group_invites (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        group_id UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        invite_code UUID NOT NULL DEFAULT gen_random_uuid(),
+        invited_by UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        expires_at TIMESTAMPTZ NOT NULL, accepted_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_dating_group_invite_code UNIQUE (invite_code)
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_dating_group_invites_group ON dating_group_invites(group_id, expires_at);");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_group_likes (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        from_group_id UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        to_group_id UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        created_by UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_dating_group_like_pair UNIQUE (from_group_id, to_group_id),
+        CONSTRAINT dating_group_like_not_self CHECK (from_group_id <> to_group_id)
+      );
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_group_matches (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        group_a UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        group_b UUID NOT NULL REFERENCES dating_groups(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'active', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_dating_group_match_pair UNIQUE (group_a, group_b),
+        CONSTRAINT dating_group_match_not_self CHECK (group_a <> group_b)
+      );
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS dating_group_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        group_match_id UUID NOT NULL REFERENCES dating_group_matches(id) ON DELETE CASCADE,
+        sender_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_dating_group_messages_match ON dating_group_messages(group_match_id, created_at);");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS group_direct_chat_requests (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        group_match_id UUID NOT NULL REFERENCES dating_group_matches(id) ON DELETE CASCADE,
+        requester_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        recipient_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'pending',
+        match_id UUID REFERENCES matches(id) ON DELETE SET NULL,
+        responded_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT unique_group_direct_chat_request UNIQUE (group_match_id, requester_id, recipient_id),
+        CONSTRAINT group_direct_chat_request_not_self CHECK (requester_id <> recipient_id),
+        CONSTRAINT group_direct_chat_request_status_check CHECK (status IN ('pending', 'accepted', 'declined'))
+      );
+    `);
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_group_direct_chat_requests_recipient ON group_direct_chat_requests(recipient_id, status);");
+    await pool.query("CREATE INDEX IF NOT EXISTS idx_group_direct_chat_requests_match ON group_direct_chat_requests(group_match_id, created_at);");
+
     await pool.query("ALTER TABLE profiles ALTER COLUMN phone_number DROP NOT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_today INTEGER DEFAULT 0;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_date TEXT;");
@@ -414,10 +517,11 @@ function startKeepAlive() {
 const server = http.createServer(app);
 createWsServer(server);
 
-server.listen(port, () => {
-  logger.info({ port }, "Server listening");
-  startKeepAlive();
-  ensureDatabaseSchema().catch((err) => {
-    logger.warn({ err: err?.message }, "Failed to run ensureDatabaseSchema");
+// Complete the idempotent schema bootstrap before accepting requests. This avoids
+// a startup race where the API is reachable before group-dating tables exist.
+void ensureDatabaseSchema().finally(() => {
+  server.listen(port, () => {
+    logger.info({ port }, "Server listening");
+    startKeepAlive();
   });
 });

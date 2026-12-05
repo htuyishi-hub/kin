@@ -356,7 +356,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
   try {
     const [sender, recipient] = await Promise.all([
       db.select({ fullName: profilesTable.fullName }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
-      db.select({ pushNotificationToken: profilesTable.pushNotificationToken, language: profilesTable.language }).from(profilesTable).where(eq(profilesTable.id, recipientId)).limit(1),
+      db.select({ pushNotificationToken: profilesTable.pushNotificationToken, language: profilesTable.language, pushNotificationsEnabled: profilesTable.pushNotificationsEnabled, messageNotificationsEnabled: profilesTable.messageNotificationsEnabled }).from(profilesTable).where(eq(profilesTable.id, recipientId)).limit(1),
     ]);
 
     const recipientLang = recipient[0]?.language ?? "en";
@@ -371,7 +371,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       ? "Ubutumwa bushya"
       : "New message";
 
-    await sendPushNotification({
+    if (recipient[0]?.pushNotificationsEnabled !== false && recipient[0]?.messageNotificationsEnabled !== false && token) await sendPushNotification({
       to: token,
       title: notificationTitle,
       body: notificationBody,
