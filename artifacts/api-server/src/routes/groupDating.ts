@@ -13,6 +13,8 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { sendPushNotification } from "../lib/notifications.js";
+import { broadcastToGroupMatch } from "../lib/ws-manager.js";
+import { containsExternalLink } from "../lib/contentPolicy.js";
 
 const router = Router();
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -455,6 +457,9 @@ router.post("/group-dating/matches/:matchId/messages", requireAuth, async (req, 
   if (!isUuid(matchId) || !message || message.length > 1000) {
     res.status(400).json({ error: "bad_request", code: "INVALID_MESSAGE", message: "Enter a message of 1–1000 characters." }); return;
   }
+  if (containsExternalLink(message)) {
+    res.status(400).json({ error: "bad_request", code: "LINKS_NOT_ALLOWED", message: "External links cannot be sent in group chat." }); return;
+  }
   const [match] = await db.select().from(datingGroupMatchesTable)
     .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
   if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
@@ -463,7 +468,9 @@ router.post("/group-dating/matches/:matchId/messages", requireAuth, async (req, 
   const [created] = await db.insert(datingGroupMessagesTable).values({
     groupMatchId: matchId, senderId: userId, text: message,
   }).returning();
-  res.status(201).json({ ...created, createdAt: created.createdAt.toISOString() });
+  const mappedMessage = { ...created, createdAt: created.createdAt.toISOString() };
+  res.status(201).json(mappedMessage);
+  broadcastToGroupMatch(matchId, { type: "new_group_message", groupMatchId: matchId, message: mappedMessage });
 
   // Notify every other active member of the matched groups; never include message text in push previews.
   try {
