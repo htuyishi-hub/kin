@@ -1,0 +1,44 @@
+name: Repair pnpm lockfile
+
+on:
+  push:
+    branches:
+      - fix/vercel-pnpm-lockfile
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/vercel-pnpm-lockfile
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up pnpm 10.33.2
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Regenerate workspace lockfile
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+
+      - name: Commit updated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Lockfile already matches package manifests."
+            exit 0
+          fi
+          git commit -m "fix: synchronize pnpm lockfile with workspace dependencies"
+          git push origin HEAD:fix/vercel-pnpm-lockfile
