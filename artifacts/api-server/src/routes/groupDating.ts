@@ -122,6 +122,89 @@ router.get("/group-dating/groups", requireAuth, async (req, res) => {
   })));
 });
 
+// GET /group-dating/groups/:groupId/people — active members of a group the caller belongs to.
+router.get("/group-dating/groups/:groupId/people", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const groupId = String(req.params.groupId);
+  if (!isUuid(groupId)) { res.status(400).json({ error: "bad_request", code: "INVALID_GROUP_ID" }); return; }
+  const membership = await getMembership(groupId, userId);
+  if (!membership) { res.status(403).json({ error: "forbidden", code: "GROUP_MEMBERSHIP_REQUIRED" }); return; }
+  const members = await db.select({
+    id: profilesTable.id,
+    name: profilesTable.fullName,
+    role: datingGroupMembersTable.role,
+    joinedAt: datingGroupMembersTable.joinedAt,
+  }).from(datingGroupMembersTable)
+    .innerJoin(profilesTable, eq(datingGroupMembersTable.userId, profilesTable.id))
+    .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.status, "active")))
+    .orderBy(datingGroupMembersTable.joinedAt);
+  res.json({ members: members.map((member) => ({
+    id: member.id,
+    name: member.name?.trim().split(/\\s+/)[0] || "KINN member",
+    role: member.role,
+    joinedAt: member.joinedAt.toISOString(),
+  })) });
+});
+
+// DELETE /group-dating/groups/:groupId/members/:memberId — owner removes a member.
+router.delete("/group-dating/groups/:groupId/members/:memberId", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const groupId = String(req.params.groupId);
+  const memberId = String(req.params.memberId);
+  if (!isUuid(groupId) || !isUuid(memberId)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_GROUP_MEMBER" });
+    return;
+  }
+  if (memberId === userId) {
+    res.status(400).json({ error: "bad_request", code: "USE_LEAVE_GROUP" });
+    return;
+  }
+  const result = await db.transaction(async (tx) => {
+    const [group] = await tx.select({ id: datingGroupsTable.id })
+      .from(datingGroupsTable)
+      .where(and(eq(datingGroupsTable.id, groupId), eq(datingGroupsTable.status, "active")))
+      .limit(1)
+      .for("update");
+    if (!group) return { error: "GROUP_NOT_FOUND" as const };
+    const [owner] = await tx.select().from(datingGroupMembersTable)
+      .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active")))
+      .limit(1);
+    if (!owner || owner.role !== "owner") return { error: "GROUP_OWNER_REQUIRED" as const };
+    const [target] = await tx.select().from(datingGroupMembersTable)
+      .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.userId, memberId), eq(datingGroupMembersTable.status, "active")))
+      .limit(1);
+    if (!target) return { error: "MEMBER_NOT_FOUND" as const };
+    await tx.update(datingGroupMembersTable).set({ status: "removed" })
+      .where(eq(datingGroupMembersTable.id, target.id));
+    // Revoke outstanding group-wide invite codes after a membership change.
+    await tx.update(datingGroupInvitesTable).set({ expiresAt: new Date() })
+      .where(and(eq(datingGroupInvitesTable.groupId, groupId), gt(datingGroupInvitesTable.expiresAt, new Date())));
+    await tx.update(datingGroupsTable).set({ updatedAt: new Date() })
+      .where(eq(datingGroupsTable.id, groupId));
+    return { removed: true as const };
+  });
+  if ("error" in result) {
+    const status = result.error === "GROUP_NOT_FOUND" || result.error === "MEMBER_NOT_FOUND" ? 404 : 403;
+    res.status(status).json({ error: "member_not_removed", code: result.error });
+    return;
+  }
+  const [removedMember] = await db.select({
+    language: profilesTable.language,
+    pushNotificationToken: profilesTable.pushNotificationToken,
+    pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+    activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+  }).from(profilesTable).where(eq(profilesTable.id, memberId)).limit(1);
+  if (removedMember?.pushNotificationToken && removedMember.pushNotificationsEnabled !== false && removedMember.activityNotificationsEnabled !== false) {
+    void sendPushNotification({
+      to: removedMember.pushNotificationToken,
+      title: removedMember.language === "rw" ? "Wakuwe mu itsinda" : "Group membership updated",
+      body: removedMember.language === "rw" ? "Ntukiri mu itsinda rya KINN." : "You are no longer a member of this KINN group.",
+      data: { screen: "group_dating", groupId },
+    }).catch(() => undefined);
+  }
+  res.json({ removed: true, groupId, memberId });
+});
+
 // POST /group-dating/groups — create a Double Date pair or a Group Hangout.
 router.post("/group-dating/groups", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
