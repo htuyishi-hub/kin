@@ -48,7 +48,7 @@ async function getAccessToken(config: MoMoConfig): Promise<string> {
     body: "{}",
     signal: AbortSignal.timeout(15000),
   });
-  const data = await response.json().catch(() => ({}));
+  const data: Record<string, unknown> = await response.json().catch((): Record<string, unknown> => ({}));
   if (!response.ok || typeof data.access_token !== "string") {
     throw new Error(`MOMO_AUTH_FAILED_${response.status}`);
   }
