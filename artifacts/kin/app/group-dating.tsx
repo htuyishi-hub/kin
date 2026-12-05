@@ -12,6 +12,8 @@ type Group = { id: string; name: string; groupType: "pair" | "hangout"; city: st
 type Candidate = { id: string; name: string; groupType: "pair" | "hangout"; city: string; activity?: string | null; activityAt?: string | null; description?: string; memberCount: number; members: { id: string; name: string }[] };
 type Match = { id: string; groupA: string; groupB: string; createdAt: string };
 type Message = { id: string; senderId: string; text: string; createdAt: string };
+type GroupPerson = { id: string; name: string };
+type DirectChatRequest = { id: string; status: string; direction: "incoming" | "outgoing"; otherUserId: string; otherUserName: string; matchId?: string | null };
 
 export default function GroupDatingScreen() {
   const colors = useColors();
@@ -24,6 +26,8 @@ export default function GroupDatingScreen() {
   const [activeGroup, setActiveGroup] = useState("");
   const [activeMatch, setActiveMatch] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [matchPeople, setMatchPeople] = useState<GroupPerson[]>([]);
+  const [directChatRequests, setDirectChatRequests] = useState<DirectChatRequest[]>([]);
   const [message, setMessage] = useState("");
   const [groupType, setGroupType] = useState<"pair" | "hangout">("pair");
   const [groupName, setGroupName] = useState("");
@@ -119,19 +123,23 @@ export default function GroupDatingScreen() {
 
   const openMatch = async (matchId: string) => {
     setActiveMatch(matchId);
+    setError("");
     try {
-      const data = await request(`/group-dating/matches/${matchId}/messages`);
-      setMessages(data.messages ?? []);
+      const [messageData, peopleData, requestData] = await Promise.all([
+        request(`/group-dating/matches/${matchId}/messages`),
+        request(`/group-dating/matches/${matchId}/people`),
+        request(`/group-dating/matches/${matchId}/direct-chat-requests`),
+      ]);
+      setMessages(messageData.messages ?? []);
+      setMatchPeople(peopleData.members ?? []);
+      setDirectChatRequests(requestData.requests ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open group chat."); }
   };
 
   useEffect(() => {
     if (!params.matchId) return;
-    setActiveMatch(params.matchId);
-    void request(`/group-dating/matches/${params.matchId}/messages`)
-      .then((data) => setMessages(data.messages ?? []))
-      .catch((e) => setError(e instanceof Error ? e.message : "Could not open group chat."));
-  }, [params.matchId, request]);
+    void openMatch(params.matchId);
+  }, [params.matchId, openMatch]);
 
   useEffect(() => {
     if (!activeMatch || !token) return;
@@ -173,6 +181,43 @@ export default function GroupDatingScreen() {
       const data = await request(`/group-dating/matches/${activeMatch}/messages`, { method: "POST", body: JSON.stringify({ text }) });
       setMessages((current) => [...current, data]); setMessage("");
     } catch (e) { setError(e instanceof Error ? e.message : "Message could not be sent."); }
+    finally { setBusy(false); }
+  };
+
+  const requestDirectChat = async (recipientId: string) => {
+    if (!activeMatch || busy) return;
+    setBusy(true);
+    try {
+      await request(`/group-dating/matches/${activeMatch}/direct-chat-requests`, {
+        method: "POST",
+        body: JSON.stringify({ recipientId }),
+      });
+      const data = await request(`/group-dating/matches/${activeMatch}/direct-chat-requests`);
+      setDirectChatRequests(data.requests ?? []);
+      Alert.alert("Request sent", "They can accept or decline your private chat invitation.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send private chat request.");
+      try {
+        const data = await request(`/group-dating/matches/${activeMatch}/direct-chat-requests`);
+        setDirectChatRequests(data.requests ?? []);
+      } catch {}
+    } finally { setBusy(false); }
+  };
+
+  const respondDirectChat = async (requestId: string, accept: boolean) => {
+    if (!activeMatch || busy) return;
+    setBusy(true);
+    try {
+      const result = await request(`/group-dating/matches/${activeMatch}/direct-chat-requests/${requestId}/respond`, {
+        method: "POST",
+        body: JSON.stringify({ accept }),
+      });
+      const data = await request(`/group-dating/matches/${activeMatch}/direct-chat-requests`);
+      setDirectChatRequests(data.requests ?? []);
+      if (result.accepted && result.matchId) {
+        router.push({ pathname: "/match/[matchId]", params: { matchId: result.matchId } });
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not respond to private chat request."); }
     finally { setBusy(false); }
   };
 
@@ -271,6 +316,21 @@ export default function GroupDatingScreen() {
           {activeMatch ? <View style={[styles.panel, card]}>
             <View style={styles.inline}><Text style={[styles.section, { color: colors.foreground, flex: 1 }]}>Group chat</Text><Pressable onPress={() => setActiveMatch("")}><Text style={{ color: colors.primary }}>Close</Text></Pressable></View>
             {messages.map((item) => <View key={item.id} style={[styles.message, { backgroundColor: item.senderId === userId ? colors.secondary : colors.background, alignSelf: item.senderId === userId ? "flex-end" : "flex-start" }]}><Text style={{ color: colors.foreground }}>{item.text}</Text><Text style={{ color: colors.mutedForeground, fontSize: 10 }}>{new Date(item.createdAt).toLocaleTimeString()}</Text>{item.senderId !== userId ? <Pressable onPress={() => reportMember(item.senderId)}><Text style={{ color: "#E08080", fontSize: 11 }}>Report</Text></Pressable> : null}</View>)}
+            <View style={[styles.directChats, { borderTopColor: colors.border }]}>
+              <Text style={{ color: colors.foreground, fontWeight: "800" }}>Start a private conversation</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Send an invitation to someone in the other group. A private chat opens only if they accept.</Text>
+              {matchPeople.map((person) => {
+                const existing = directChatRequests.find((item) => item.otherUserId === person.id && item.direction === "outgoing" && item.status === "pending");
+                const incoming = directChatRequests.find((item) => item.otherUserId === person.id && item.direction === "incoming" && item.status === "pending");
+                return <View key={person.id} style={styles.directChatRow}>
+                  <Text style={{ color: colors.foreground, flex: 1 }}>{person.name}</Text>
+                  {incoming ? <View style={styles.inline}>
+                    <Pressable onPress={() => void respondDirectChat(incoming.id, true)}><Text style={{ color: colors.primary, fontWeight: "800" }}>Accept</Text></Pressable>
+                    <Pressable onPress={() => void respondDirectChat(incoming.id, false)}><Text style={{ color: "#E08080" }}>Decline</Text></Pressable>
+                  </View> : existing ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Request sent</Text> : <Pressable onPress={() => void requestDirectChat(person.id)} disabled={busy}><Text style={{ color: colors.primary, fontWeight: "800" }}>Ask to chat</Text></Pressable>}
+                </View>;
+              })}
+            </View>
             <View style={styles.inline}><TextInput value={message} onChangeText={setMessage} placeholder="Write a message" placeholderTextColor={colors.mutedForeground} style={[styles.input, input, { flex: 1 }]}/>{action("Send", () => void sendMessage(), !message.trim())}</View>
           </View> : null}
         </>}
@@ -294,4 +354,6 @@ const styles = StyleSheet.create({
   candidate: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   notice: { borderWidth: 1, borderRadius: 12, padding: 12, flexDirection: "row", alignItems: "center" },
   message: { maxWidth: "88%", borderRadius: 12, padding: 10, gap: 4, marginVertical: 4 },
+  directChats: { borderTopWidth: 1, paddingTop: 12, marginTop: 8, gap: 10 },
+  directChatRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
 });
