@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, timestamp, unique, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, uuid, text, timestamp, unique, index, check } from "drizzle-orm/pg-core";
 import { profilesTable } from "./profiles";
 import { matchesTable } from "./matching";
 
@@ -87,4 +88,7 @@ export const groupDirectChatRequestsTable = pgTable("group_direct_chat_requests"
 }, (table) => [
   unique("unique_group_direct_chat_request").on(table.groupMatchId, table.requesterId, table.recipientId),
   index("idx_group_direct_chat_requests_recipient").on(table.recipientId, table.status),
+  index("idx_group_direct_chat_requests_match").on(table.groupMatchId, table.createdAt),
+  check("group_direct_chat_request_not_self", sql`${table.requesterId} <> ${table.recipientId}`),
+  check("group_direct_chat_request_status_check", sql`${table.status} in ('pending', 'accepted', 'declined')`),
 ]);
