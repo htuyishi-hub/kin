@@ -136,7 +136,11 @@ const accepted = await call(tokens.b1, `/group-dating/matches/${matchId}/direct-
 });
 assert.equal(accepted.accepted, true, "Recipient acceptance must create a private match");
 assert.ok(accepted.matchId, "Accepted request must return the private match ID");
-record("Private-chat request is delivered and accepted");
+const acceptedVisibleToRequester = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`);
+const acceptedForA1 = acceptedVisibleToRequester.requests?.find((item) => item.id === acceptedRequest.requestId);
+assert.equal(acceptedForA1?.status, "accepted");
+assert.equal(acceptedForA1?.matchId, accepted.matchId);
+record("Private-chat request is delivered, accepted, and linked to the new private match");
 
 const declinedRequest = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`, {
   method: "POST",
@@ -150,6 +154,7 @@ const declined = await call(tokens.b2, `/group-dating/matches/${matchId}/direct-
   body: { accept: false },
 });
 assert.equal(declined.accepted, false, "Recipient decline must not create a private match");
+assert.equal(declined.matchId, undefined, "Declined requests must not return a private match ID");
 const finalRequests = await call(tokens.a1, `/group-dating/matches/${matchId}/direct-chat-requests`);
 assert.equal(finalRequests.requests?.find((item) => item.id === declinedRequest.requestId)?.status, "declined");
 record("Private-chat request is declined without creating a private match");
