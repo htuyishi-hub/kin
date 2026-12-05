@@ -134,6 +134,28 @@ export default function GroupDatingScreen() {
   }, [params.matchId, request]);
 
   useEffect(() => {
+    if (!activeMatch || !token) return;
+    const socketUrl = API.replace(/^https:/, "wss:").replace(/^http:/, "ws:").replace(/\\/$/, "") + "/ws";
+    const socket = new WebSocket(socketUrl);
+    socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token }));
+    socket.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(String(event.data));
+        if (payload.type === "authed") {
+          socket.send(JSON.stringify({ type: "subscribe_group", groupMatchId: activeMatch }));
+        } else if (payload.type === "new_group_message" && payload.groupMatchId === activeMatch && payload.message) {
+          setMessages((current) => current.some((item) => item.id === payload.message.id)
+            ? current
+            : [...current, payload.message]);
+        }
+      } catch {
+        // Ignore malformed socket events; the authenticated polling fallback remains active.
+      }
+    };
+    return () => socket.close();
+  }, [activeMatch, token]);
+
+  useEffect(() => {
     if (!activeMatch) return;
     const interval = setInterval(() => {
       void request(`/group-dating/matches/${activeMatch}/messages`)
