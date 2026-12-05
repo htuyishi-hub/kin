@@ -922,7 +922,7 @@ export function TeaserSwipeDeck({
             <TouchableOpacity
               style={[styles.goldenToggle, useGoldenBid && styles.goldenToggleActive, goldenBidsRemaining <= 0 && { opacity: 0.45 }]}
               disabled={goldenBidsRemaining <= 0}
-              onPress={() => {}
+              onPress={() => {
                 Haptics.selectionAsync?.();
                 setUseGoldenBid(!useGoldenBid);
               }}
