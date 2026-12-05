@@ -387,6 +387,10 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
   }
   const membership = await getMembership(fromGroupId, userId);
   if (!membership) { res.status(403).json({ error: "forbidden", code: "GROUP_MEMBERSHIP_REQUIRED" }); return; }
+  if (await getMembership(toGroupId, userId)) {
+    res.status(409).json({ error: "conflict", code: "GROUPS_CANNOT_MATCH_WITH_SELF", message: "Your group cannot match with another group you belong to." });
+    return;
+  }
   const [fromGroup, toGroup] = await Promise.all([
     db.select().from(datingGroupsTable).where(and(eq(datingGroupsTable.id, fromGroupId), eq(datingGroupsTable.status, "active"))).limit(1),
     db.select().from(datingGroupsTable).where(and(eq(datingGroupsTable.id, toGroupId), eq(datingGroupsTable.status, "active"))).limit(1),
@@ -698,21 +702,23 @@ router.post("/group-dating/matches/:matchId/direct-chat-requests/:requestId/resp
     const [groupMatch] = await tx.select().from(datingGroupMatchesTable)
       .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
     if (!groupMatch) return { error: "GROUP_MATCH_NOT_FOUND" as const };
-    const [requesterMember, recipientMember] = await Promise.all([
+    const [requesterInA, requesterInB, recipientInA, recipientInB] = await Promise.all([
       tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
-        .where(and(
-          or(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.groupId, groupMatch.groupB)),
-          eq(datingGroupMembersTable.userId, request.requesterId),
-          eq(datingGroupMembersTable.status, "active"),
-        )).limit(1),
+        .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.userId, request.requesterId), eq(datingGroupMembersTable.status, "active"))).limit(1),
       tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
-        .where(and(
-          or(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.groupId, groupMatch.groupB)),
-          eq(datingGroupMembersTable.userId, userId),
-          eq(datingGroupMembersTable.status, "active"),
-        )).limit(1),
+        .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupB), eq(datingGroupMembersTable.userId, request.requesterId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(eq(datingGroupMembersTable.groupId, groupMatch.groupB), eq(datingGroupMembersTable.userId, userId), eq(datingGroupMembersTable.status, "active"))).limit(1),
     ]);
-    if (!requesterMember.length || !recipientMember.length) return { error: "GROUP_MEMBERSHIP_REQUIRED" as const };
+    const requesterOnA = requesterInA.length > 0;
+    const requesterOnB = requesterInB.length > 0;
+    const recipientOnA = recipientInA.length > 0;
+    const recipientOnB = recipientInB.length > 0;
+    if (!(requesterOnA && recipientOnB) && !(requesterOnB && recipientOnA)) {
+      return { error: "GROUP_MEMBERSHIP_REQUIRED" as const };
+    }
     if (!accept) {
       await tx.update(groupDirectChatRequestsTable).set({ status: "declined", respondedAt: new Date() })
         .where(eq(groupDirectChatRequestsTable.id, requestId));
