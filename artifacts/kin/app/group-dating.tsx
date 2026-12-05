@@ -135,7 +135,7 @@ export default function GroupDatingScreen() {
 
   useEffect(() => {
     if (!activeMatch || !token) return;
-    const socketUrl = API.replace(/^https:/, "wss:").replace(/^http:/, "ws:").replace(/\\/$/, "") + "/ws";
+    const socketUrl = API.replace(/^https:/, "wss:").replace(/^http:/, "ws:").replace(/\/$/, "") + "/ws";
     const socket = new WebSocket(socketUrl);
     socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token }));
     socket.onmessage = (event) => {
