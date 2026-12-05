@@ -830,9 +830,15 @@ router.post("/group-dating/matches/:matchId/report", requireAuth, async (req, re
   if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
   const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
   if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
-  const otherGroupId = memberA ? match.groupB : match.groupA;
-  const targetMembership = await getMembership(otherGroupId, reportedId);
-  if (!targetMembership) { res.status(400).json({ error: "bad_request", code: "REPORT_TARGET_NOT_IN_MATCH" }); return; }
+  if (reportedId === userId) { res.status(400).json({ error: "bad_request", code: "CANNOT_REPORT_SELF" }); return; }
+  const [targetInA, targetInB] = await Promise.all([
+    getMembership(match.groupA, reportedId),
+    getMembership(match.groupB, reportedId),
+  ]);
+  if (!targetInA && !targetInB) {
+    res.status(400).json({ error: "bad_request", code: "REPORT_TARGET_NOT_IN_MATCH" });
+    return;
+  }
   await db.insert(reportsTable).values({ reporterId: userId, reportedId, reason, details: details || null });
   res.status(201).json({ submitted: true });
 });
