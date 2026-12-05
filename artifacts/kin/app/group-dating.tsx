@@ -12,7 +12,7 @@ type Group = { id: string; name: string; groupType: "pair" | "hangout"; city: st
 type Candidate = { id: string; name: string; groupType: "pair" | "hangout"; city: string; activity?: string | null; activityAt?: string | null; description?: string; memberCount: number; members: { id: string; name: string }[] };
 type Match = { id: string; groupA: string; groupB: string; createdAt: string };
 type Message = { id: string; senderId: string; text: string; createdAt: string };
-type GroupPerson = { id: string; name: string };
+type GroupPerson = { id: string; name: string; role?: string };
 type DirectChatRequest = { id: string; status: string; direction: "incoming" | "outgoing"; otherUserId: string; otherUserName: string; matchId?: string | null };
 
 export default function GroupDatingScreen() {
@@ -21,6 +21,7 @@ export default function GroupDatingScreen() {
   const { token, userId } = useAuth();
   const params = useLocalSearchParams<{ matchId?: string }>();
   const [groups, setGroups] = useState<Group[]>([]);
+  const [groupMembers, setGroupMembers] = useState<GroupPerson[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [activeGroup, setActiveGroup] = useState("");
@@ -67,6 +68,33 @@ export default function GroupDatingScreen() {
   }, [request]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const refreshGroupMembers = useCallback(async (groupId: string) => {
+    if (!groupId) { setGroupMembers([]); return; }
+    const data = await request(`/group-dating/groups/${groupId}/people`);
+    setGroupMembers(data.members ?? []);
+  }, [request]);
+
+  useEffect(() => {
+    if (!activeGroup) { setGroupMembers([]); return; }
+    void refreshGroupMembers(activeGroup).catch((e) => {
+      setError(e instanceof Error ? e.message : "Could not load group members.");
+    });
+  }, [activeGroup, refreshGroupMembers]);
+
+  const removeGroupMember = (memberId: string, memberName: string) => {
+    if (!activeGroup) return;
+    Alert.alert("Remove group member?", `${memberName} will leave this group and its pending invite codes will be revoked.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: async () => {
+        try {
+          await request(`/group-dating/groups/${activeGroup}/members/${memberId}`, { method: "DELETE" });
+          await refreshGroupMembers(activeGroup);
+          await refresh();
+        } catch (e) { setError(e instanceof Error ? e.message : "Could not remove group member."); }
+      } },
+    ]);
+  };
 
   const createGroup = async () => {
     if (busy) return;
@@ -273,6 +301,18 @@ export default function GroupDatingScreen() {
               </Pressable>
             ))}
             {groups.length > 0 && activeGroup ? <View style={styles.inline}>{action("Invite a friend", () => void createInvite(activeGroup))}<Pressable onPress={() => leaveGroup(activeGroup)}><Text style={{ color: "#E08080", padding: 12 }}>Leave</Text></Pressable></View> : null}
+            {activeGroup ? <View style={{ gap: 8 }}>
+              <Text style={{ color: colors.foreground, fontWeight: "800" }}>Group members</Text>
+              {groupMembers.map((member) => <View key={member.id} style={styles.directChatRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.foreground, fontWeight: "600" }}>{member.name}{member.id === userId ? " (you)" : ""}</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{member.role === "owner" ? "Group owner" : "Member"}</Text>
+                </View>
+                {groups.find((group) => group.id === activeGroup)?.myRole === "owner" && member.id !== userId
+                  ? <Pressable onPress={() => removeGroupMember(member.id, member.name)}><Text style={{ color: "#E08080", fontSize: 12 }}>Remove</Text></Pressable>
+                  : null}
+              </View>)}
+            </View> : null}
             {createdInvite ? <View style={[styles.inviteBox, { backgroundColor: colors.secondary }]}><Text style={{ color: colors.foreground, fontWeight: "700" }}>Invite code</Text><Text selectable style={{ color: colors.primary, fontSize: 18, fontWeight: "800", letterSpacing: 1 }}>{createdInvite}</Text><Pressable onPress={() => Share.share({ message: `Join my KINN group with invite code: ${createdInvite}` })}><Text style={{ color: colors.foreground }}>Share invite</Text></Pressable></View> : null}
           </View>
 
