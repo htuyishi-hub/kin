@@ -129,7 +129,7 @@ router.get("/notifications/feed", requireAuth, async (req, res) => {
     for (const item of groupMessageRows) items.push({
       id: "group-chat:" + item.id,
       type: "group_message",
-      title: item.senderName?.trim().split(/\\s+/)[0] || "Group member",
+      title: item.senderName?.trim().split(/\s+/)[0] || "Group member",
       body: "sent a message in your group chat",
       createdAt: item.createdAt ?? new Date(0),
       destination: "group_chat",
