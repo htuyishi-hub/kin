@@ -140,7 +140,7 @@ router.get("/group-dating/groups/:groupId/people", requireAuth, async (req, res)
     .orderBy(datingGroupMembersTable.joinedAt);
   res.json({ members: members.map((member) => ({
     id: member.id,
-    name: member.name?.trim().split(/\\s+/)[0] || "KINN member",
+    name: member.name?.trim().split(/\s+/)[0] || "KINN member",
     role: member.role,
     joinedAt: member.joinedAt.toISOString(),
   })) });
@@ -454,7 +454,7 @@ router.get("/group-dating/discover", requireAuth, async (req, res) => {
       activity: group.activity, activityAt: group.activityAt?.toISOString() ?? null,
       activityLocation: group.activityLocation, description: group.description,
       city: group.city, vibe: group.vibe, memberCount: members.length,
-      members: members.map((member) => ({ id: member.id, name: member.name?.trim().split(/\\s+/)[0] || "KINN member" })),
+      members: members.map((member) => ({ id: member.id, name: member.name?.trim().split(/\s+/)[0] || "KINN member" })),
     });
   }
   res.json({ groups: results });
@@ -617,7 +617,7 @@ router.post("/group-dating/matches/:matchId/messages", requireAuth, async (req, 
     const uniqueRecipients = Array.from(new Map(recipientRows.map((row) => [row.id, row])).values());
     const sender = await db.select({ fullName: profilesTable.fullName })
       .from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-    const senderName = sender[0]?.fullName?.trim().split(/\\s+/)[0] || "A group member";
+    const senderName = sender[0]?.fullName?.trim().split(/\s+/)[0] || "A group member";
     await Promise.all(uniqueRecipients.filter((row) =>
       row.pushNotificationToken && row.pushNotificationsEnabled !== false && row.messageNotificationsEnabled !== false
     ).map((row) => sendPushNotification({
@@ -682,7 +682,7 @@ router.get("/group-dating/matches/:matchId/people", requireAuth, async (req, res
     .where(and(eq(datingGroupMembersTable.groupId, otherGroupId), eq(datingGroupMembersTable.status, "active")));
   res.json({ members: people.filter((person) => person.id !== userId).map((person) => ({
     id: person.id,
-    name: person.name?.trim().split(/\\s+/)[0] || "KINN member",
+    name: person.name?.trim().split(/\s+/)[0] || "KINN member",
   })) });
 });
 
@@ -703,7 +703,7 @@ router.get("/group-dating/matches/:matchId/direct-chat-requests", requireAuth, a
   const profiles = otherIds.length
     ? await db.select({ id: profilesTable.id, name: profilesTable.fullName }).from(profilesTable).where(inArray(profilesTable.id, otherIds))
     : [];
-  const names = new Map(profiles.map((profile) => [profile.id, profile.name?.trim().split(/\\s+/)[0] || "KINN member"]));
+  const names = new Map(profiles.map((profile) => [profile.id, profile.name?.trim().split(/\s+/)[0] || "KINN member"]));
   res.json({ requests: requests.map((item) => ({
     id: item.id,
     status: item.status,
