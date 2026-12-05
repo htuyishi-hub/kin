@@ -410,14 +410,17 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
       .where(and(eq(datingGroupLikesTable.fromGroupId, toGroupId), eq(datingGroupLikesTable.toGroupId, fromGroupId))).limit(1);
     if (!reciprocal) return { matched: false as const };
     const [groupA, groupB] = [fromGroupId, toGroupId].sort();
-    await tx.insert(datingGroupMatchesTable).values({ groupA, groupB, status: "active" }).onConflictDoNothing();
+    const [createdMatch] = await tx.insert(datingGroupMatchesTable)
+      .values({ groupA, groupB, status: "active" })
+      .onConflictDoNothing()
+      .returning({ id: datingGroupMatchesTable.id });
     const [match] = await tx.select().from(datingGroupMatchesTable)
       .where(and(eq(datingGroupMatchesTable.groupA, groupA), eq(datingGroupMatchesTable.groupB, groupB))).limit(1);
-    return { matched: true as const, matchId: match.id };
+    return { matched: true as const, matchId: match.id, newlyMatched: Boolean(createdMatch) };
   });
   res.status(result.matched ? 200 : 201).json(result);
 
-  if (result.matched) {
+  if (result.matched && result.newlyMatched) {
     // Notify every active member on both sides so the group match is visible even
     // to members who were not online when the reciprocal like was sent.
     void (async () => {
