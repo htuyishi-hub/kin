@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.night,
   },
-  groupDatingButton: { backgroundColor: Colors.primary, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9 },
+  groupDatingButton: { backgroundColor: Colors.trust, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9 },
   groupDatingText: { color: "#111", fontWeight: "700", fontSize: 12 },
   header: {
     paddingHorizontal: 18,
