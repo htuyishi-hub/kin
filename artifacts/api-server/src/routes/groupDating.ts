@@ -652,6 +652,9 @@ router.delete("/group-dating/groups/:groupId/membership", requireAuth, async (re
   if (!membership) { res.status(404).json({ error: "not_found", code: "MEMBERSHIP_NOT_FOUND" }); return; }
   await db.transaction(async (tx) => {
     await tx.update(datingGroupMembersTable).set({ status: "left" }).where(eq(datingGroupMembersTable.id, membership.id));
+    // Membership changes invalidate outstanding group-wide invite codes.
+    await tx.update(datingGroupInvitesTable).set({ expiresAt: new Date() })
+      .where(and(eq(datingGroupInvitesTable.groupId, groupId), gt(datingGroupInvitesTable.expiresAt, new Date())));
     const remaining = await tx.select({ id: datingGroupMembersTable.id, role: datingGroupMembersTable.role })
       .from(datingGroupMembersTable)
       .where(and(eq(datingGroupMembersTable.groupId, groupId), eq(datingGroupMembersTable.status, "active")))
