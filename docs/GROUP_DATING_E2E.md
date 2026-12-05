@@ -12,7 +12,9 @@ The API-level journey test is in `artifacts/api-server/scripts/group-dating-e2e.
 
 ## Run
 
-From the repository root:
+For a repeatable GitHub-hosted run, add these repository Actions secrets: `KINN_E2E_API_URL`, `KINN_E2E_CITY`, `KINN_E2E_USER_A1_TOKEN`, `KINN_E2E_USER_A2_TOKEN`, `KINN_E2E_USER_B1_TOKEN`, and `KINN_E2E_USER_B2_TOKEN`. Then open **Actions → Group Dating Staging E2E → Run workflow**, select the `feat/kinn-marketing-experience` branch, and run it. Do not paste access tokens into chat, issues, or commits.
+
+From the repository root, the same script can also be run locally:
 
 ```bash
 KINN_E2E_API_URL=https://YOUR-STAGING-API.example \
