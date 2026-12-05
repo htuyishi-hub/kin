@@ -9,6 +9,8 @@ import {
   datingGroupLikesTable,
   datingGroupMatchesTable,
   datingGroupMessagesTable,
+  groupDirectChatRequestsTable,
+  matchesTable,
   reportsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
@@ -563,6 +565,185 @@ router.delete("/group-dating/groups/:groupId/membership", requireAuth, async (re
   res.json({ left: true, groupId, groupClosed: remainingCount === 0 });
 });
 
+
+
+async function getActiveGroupMatch(matchId: string) {
+  const [match] = await db.select().from(datingGroupMatchesTable)
+    .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
+  return match ?? null;
+}
+
+// Members of the other group can be invited to start a private conversation.
+// A private KINN match is only created after the recipient explicitly accepts.
+router.get("/group-dating/matches/:matchId/people", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  if (!isUuid(matchId)) { res.status(400).json({ error: "bad_request", code: "INVALID_MATCH_ID" }); return; }
+  const match = await getActiveGroupMatch(matchId);
+  if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
+  const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
+  if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
+  const otherGroupId = memberA ? match.groupB : match.groupA;
+  const people = await db.select({
+    id: profilesTable.id,
+    name: profilesTable.fullName,
+  }).from(datingGroupMembersTable)
+    .innerJoin(profilesTable, eq(datingGroupMembersTable.userId, profilesTable.id))
+    .where(and(eq(datingGroupMembersTable.groupId, otherGroupId), eq(datingGroupMembersTable.status, "active")));
+  res.json({ members: people.filter((person) => person.id !== userId).map((person) => ({
+    id: person.id,
+    name: person.name?.trim().split(/\\s+/)[0] || "KINN member",
+  })) });
+});
+
+router.get("/group-dating/matches/:matchId/direct-chat-requests", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  if (!isUuid(matchId)) { res.status(400).json({ error: "bad_request", code: "INVALID_MATCH_ID" }); return; }
+  const match = await getActiveGroupMatch(matchId);
+  if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
+  const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
+  if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
+  const requests = await db.select().from(groupDirectChatRequestsTable)
+    .where(and(
+      eq(groupDirectChatRequestsTable.groupMatchId, matchId),
+      or(eq(groupDirectChatRequestsTable.requesterId, userId), eq(groupDirectChatRequestsTable.recipientId, userId)),
+    )).orderBy(desc(groupDirectChatRequestsTable.createdAt));
+  const otherIds = Array.from(new Set(requests.map((item) => item.requesterId === userId ? item.recipientId : item.requesterId)));
+  const profiles = otherIds.length
+    ? await db.select({ id: profilesTable.id, name: profilesTable.fullName }).from(profilesTable).where(inArray(profilesTable.id, otherIds))
+    : [];
+  const names = new Map(profiles.map((profile) => [profile.id, profile.name?.trim().split(/\\s+/)[0] || "KINN member"]));
+  res.json({ requests: requests.map((item) => ({
+    id: item.id,
+    status: item.status,
+    direction: item.requesterId === userId ? "outgoing" : "incoming",
+    otherUserId: item.requesterId === userId ? item.recipientId : item.requesterId,
+    otherUserName: names.get(item.requesterId === userId ? item.recipientId : item.requesterId) || "KINN member",
+    matchId: item.matchId,
+    createdAt: item.createdAt.toISOString(),
+  })) });
+});
+
+router.post("/group-dating/matches/:matchId/direct-chat-requests", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  const recipientId = typeof req.body?.recipientId === "string" ? req.body.recipientId : "";
+  if (!isUuid(matchId) || !isUuid(recipientId) || recipientId === userId) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_DIRECT_CHAT_RECIPIENT" }); return;
+  }
+  const match = await getActiveGroupMatch(matchId);
+  if (!match) { res.status(404).json({ error: "not_found", code: "GROUP_MATCH_NOT_FOUND" }); return; }
+  const [memberA, memberB] = await Promise.all([getMembership(match.groupA, userId), getMembership(match.groupB, userId)]);
+  if (!memberA && !memberB) { res.status(403).json({ error: "forbidden", code: "GROUP_MATCH_MEMBERSHIP_REQUIRED" }); return; }
+  const otherGroupId = memberA ? match.groupB : match.groupA;
+  if (!await getMembership(otherGroupId, recipientId)) {
+    res.status(403).json({ error: "forbidden", code: "RECIPIENT_NOT_IN_OTHER_GROUP" }); return;
+  }
+  const [existingMatch] = await db.select().from(matchesTable).where(or(
+    and(eq(matchesTable.userA, userId), eq(matchesTable.userB, recipientId)),
+    and(eq(matchesTable.userA, recipientId), eq(matchesTable.userB, userId)),
+  )).limit(1);
+  if (existingMatch) {
+    if (existingMatch.status === "active") { res.json({ alreadyMatched: true, matchId: existingMatch.id }); return; }
+    res.status(409).json({ error: "conflict", code: "DIRECT_MATCH_ALREADY_EXISTS" }); return;
+  }
+  const [existingRequest] = await db.select().from(groupDirectChatRequestsTable)
+    .where(and(
+      eq(groupDirectChatRequestsTable.groupMatchId, matchId),
+      or(
+        and(eq(groupDirectChatRequestsTable.requesterId, userId), eq(groupDirectChatRequestsTable.recipientId, recipientId)),
+        and(eq(groupDirectChatRequestsTable.requesterId, recipientId), eq(groupDirectChatRequestsTable.recipientId, userId)),
+      ),
+    )).limit(1);
+  if (existingRequest) {
+    res.status(409).json({ error: "conflict", code: "DIRECT_CHAT_REQUEST_EXISTS", requestId: existingRequest.id, status: existingRequest.status });
+    return;
+  }
+  const [created] = await db.insert(groupDirectChatRequestsTable).values({
+    groupMatchId: matchId, requesterId: userId, recipientId,
+  }).returning();
+  const [recipient] = await db.select({
+    language: profilesTable.language,
+    pushNotificationToken: profilesTable.pushNotificationToken,
+    pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+    messageNotificationsEnabled: profilesTable.messageNotificationsEnabled,
+  }).from(profilesTable).where(eq(profilesTable.id, recipientId)).limit(1);
+  if (recipient?.pushNotificationToken && recipient.pushNotificationsEnabled !== false && recipient.messageNotificationsEnabled !== false) {
+    void sendPushNotification({
+      to: recipient.pushNotificationToken,
+      title: recipient.language === "rw" ? "Ubutumire bwo kuganira" : "Private chat invitation",
+      body: recipient.language === "rw" ? "Umunyamuryango wo mu itsinda arashaka kuganira nawe." : "A member of your matched group would like to chat privately.",
+      data: { groupMatchId: matchId, screen: "group_chat" },
+    }).catch(() => undefined);
+  }
+  res.status(201).json({ requestId: created.id, status: created.status });
+});
+
+router.post("/group-dating/matches/:matchId/direct-chat-requests/:requestId/respond", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = String(req.params.matchId);
+  const requestId = String(req.params.requestId);
+  const accept = req.body?.accept === true;
+  if (!isUuid(matchId) || !isUuid(requestId) || typeof req.body?.accept !== "boolean") {
+    res.status(400).json({ error: "bad_request", code: "INVALID_DIRECT_CHAT_RESPONSE" }); return;
+  }
+  const result = await db.transaction(async (tx) => {
+    const [request] = await tx.select().from(groupDirectChatRequestsTable)
+      .where(and(eq(groupDirectChatRequestsTable.id, requestId), eq(groupDirectChatRequestsTable.groupMatchId, matchId)))
+      .limit(1).for("update");
+    if (!request) return { error: "REQUEST_NOT_FOUND" as const };
+    if (request.recipientId !== userId) return { error: "RECIPIENT_ONLY" as const };
+    if (request.status !== "pending") return { error: "REQUEST_ALREADY_HANDLED" as const };
+    const [groupMatch] = await tx.select().from(datingGroupMatchesTable)
+      .where(and(eq(datingGroupMatchesTable.id, matchId), eq(datingGroupMatchesTable.status, "active"))).limit(1);
+    if (!groupMatch) return { error: "GROUP_MATCH_NOT_FOUND" as const };
+    const [requesterMember, recipientMember] = await Promise.all([
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(
+          or(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.groupId, groupMatch.groupB)),
+          eq(datingGroupMembersTable.userId, request.requesterId),
+          eq(datingGroupMembersTable.status, "active"),
+        )).limit(1),
+      tx.select({ id: datingGroupMembersTable.id }).from(datingGroupMembersTable)
+        .where(and(
+          or(eq(datingGroupMembersTable.groupId, groupMatch.groupA), eq(datingGroupMembersTable.groupId, groupMatch.groupB)),
+          eq(datingGroupMembersTable.userId, userId),
+          eq(datingGroupMembersTable.status, "active"),
+        )).limit(1),
+    ]);
+    if (!requesterMember.length || !recipientMember.length) return { error: "GROUP_MEMBERSHIP_REQUIRED" as const };
+    if (!accept) {
+      await tx.update(groupDirectChatRequestsTable).set({ status: "declined", respondedAt: new Date() })
+        .where(eq(groupDirectChatRequestsTable.id, requestId));
+      return { accepted: false as const };
+    }
+    const [existingMatch] = await tx.select().from(matchesTable).where(or(
+      and(eq(matchesTable.userA, request.requesterId), eq(matchesTable.userB, userId)),
+      and(eq(matchesTable.userA, userId), eq(matchesTable.userB, request.requesterId)),
+    )).limit(1);
+    if (existingMatch && existingMatch.status !== "active") return { error: "DIRECT_MATCH_ALREADY_EXISTS" as const };
+    let directMatchId = existingMatch?.id;
+    if (!directMatchId) {
+      const [userA, userB] = [request.requesterId, userId].sort();
+      const [createdMatch] = await tx.insert(matchesTable).values({
+        userA, userB, assignedFirstUser: request.requesterId,
+        expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000), status: "active",
+      }).returning({ id: matchesTable.id });
+      directMatchId = createdMatch.id;
+    }
+    await tx.update(groupDirectChatRequestsTable).set({
+      status: "accepted", matchId: directMatchId, respondedAt: new Date(),
+    }).where(eq(groupDirectChatRequestsTable.id, requestId));
+    return { accepted: true as const, matchId: directMatchId };
+  });
+  if ("error" in result) {
+    const status = result.error === "REQUEST_NOT_FOUND" || result.error === "GROUP_MATCH_NOT_FOUND" ? 404
+      : result.error === "RECIPIENT_ONLY" ? 403 : 409;
+    res.status(status).json({ error: "direct_chat_not_created", code: result.error }); return;
+  }
+  res.json(result);
+});
 
 router.post("/group-dating/matches/:matchId/report", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
