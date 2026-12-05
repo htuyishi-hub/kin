@@ -20,7 +20,7 @@ type Preferences = { messageNotificationsEnabled: boolean; activityNotifications
 
 type Activity = {
   id: string;
-  type: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search" | "group_message" | "group_direct_chat_request";
+  type: "like" | "comment" | "compliment" | "message" | "golden_bid" | "post_like" | "profile_search" | "group_message" | "group_direct_chat_request" | "group_match";
   title: string;
   detail?: string;
   body?: string;
@@ -189,7 +189,7 @@ export default function NotificationsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const icon = (item.type === "group_message" || item.type === "group_direct_chat_request") ? "users" : item.type === "message" ? "message-circle" : item.type === "comment" ? "message-square" : item.type === "compliment" ? "gift" : "heart";
+            const icon = (item.type === "group_message" || item.type === "group_direct_chat_request" || item.type === "group_match") ? "users" : item.type === "message" ? "message-circle" : item.type === "comment" ? "message-square" : item.type === "compliment" ? "gift" : "heart";
             return (
               <Pressable
                 onPress={() => item.destination === "chat" && item.matchId ? router.push({ pathname: "/match/[matchId]", params: { matchId: item.matchId } }) : item.destination === "group_chat" && item.groupMatchId ? router.push({ pathname: "/group-dating", params: { matchId: item.groupMatchId } }) : router.push(item.destination === "social" ? "/(tabs)/social" : item.destination === "profile" ? "/(tabs)/profile" : "/(tabs)/admirers")}
