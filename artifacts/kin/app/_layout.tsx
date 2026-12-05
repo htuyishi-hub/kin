@@ -124,6 +124,8 @@ function PushRegistrar() {
         router.push({ pathname: "/group-dating", params: { matchId: data.groupMatchId } } as any);
       } else if (data.screen === "chat" && typeof data.matchId === "string") {
         router.push({ pathname: "/match/[matchId]", params: { matchId: data.matchId } } as any);
+      } else if (data.screen === "group_dating") {
+        router.push("/group-dating" as any);
       }
     });
     return () => responseSubscription?.remove?.();
