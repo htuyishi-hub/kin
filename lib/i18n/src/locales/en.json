@@ -577,7 +577,16 @@
     "completionBio": "Bio",
     "completionInterests": "Interests",
     "completionVoice": "Voice introduction",
-    "completionIntent": "Relationship intention"
+    "completionIntent": "Relationship intention",
+    "educationTitle": "Education",
+    "optional": "OPTIONAL",
+    "institution": "School or institution",
+    "institutionPlaceholder": "e.g. University of Rwanda",
+    "fieldOfStudy": "Faculty or field of study",
+    "fieldOfStudyPlaceholder": "e.g. Law, Computer Science",
+    "yearOfStudy": "Year of study",
+    "yearOfStudyPlaceholder": "e.g. 2",
+    "educationYearInvalid": "Enter a valid year of study (1–10)."
   },
   "tags": {
     "faith": "Faith",
