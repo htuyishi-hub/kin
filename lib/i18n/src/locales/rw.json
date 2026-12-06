@@ -585,7 +585,8 @@
     "fieldOfStudyPlaceholder": "Urugero: Amategeko, Ikoranabuhanga",
     "yearOfStudy": "Umwaka w'amashuri",
     "yearOfStudyPlaceholder": "Urugero: 2",
-    "educationYearInvalid": "Andika umwaka w'amashuri wemewe (1–10)."
+    "educationYearInvalid": "Andika umwaka w'amashuri wemewe (1–10).",
+    "yearShort": "Umwaka wa {{year}}"
   },
   "tags": {
     "faith": "Ukwemera",
