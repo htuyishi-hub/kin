@@ -12,10 +12,6 @@ const ROUTES = [
     glow: "rgba(37,99,235,0.85)",
     delay: 0,
     dur: 2.9,
-    label: "Musanze",
-    labelAnchor: "middle" as const,
-    labelX: 338,
-    labelY: 143,
   },
   {
     id: "huye",
@@ -25,10 +21,6 @@ const ROUTES = [
     glow: "rgba(201,168,76,0.85)",
     delay: 0.38,
     dur: 2.6,
-    label: "Huye",
-    labelAnchor: "middle" as const,
-    labelX: 420,
-    labelY: 596,
   },
   {
     id: "rubavu",
@@ -38,10 +30,6 @@ const ROUTES = [
     glow: "rgba(29,158,117,0.75)",
     delay: 0.7,
     dur: 2.4,
-    label: "Rubavu",
-    labelAnchor: "end" as const,
-    labelX: 140,
-    labelY: 252,
   },
 ];
 
@@ -251,24 +239,6 @@ export function RwandaMapAnimation() {
         );
       })}
 
-      {/* City labels */}
-      {showLabels &&
-        ROUTES.map((route) => (
-          <text
-            key={`label-${route.id}`}
-            x={route.labelX}
-            y={route.labelY}
-            textAnchor={route.labelAnchor}
-            fill="#6B7280"
-            fontSize="11"
-            fontFamily="Inter, sans-serif"
-            letterSpacing="0.05em"
-            style={{ opacity: arrived ? 0 : 1, transition: "opacity 0.4s ease" }}
-          >
-            {route.label}
-          </text>
-        ))}
-
       {/* Static city markers (appear phase) */}
       {phase === "appear" &&
         ROUTES.map((route) => (
@@ -293,20 +263,6 @@ export function RwandaMapAnimation() {
         </>
       )}
 
-      {/* Kigali label */}
-      {arrived && (
-        <text
-          x={KIGALI[0] + 20}
-          y={KIGALI[1] + 5}
-          fill="#A8A49E"
-          fontSize="13"
-          fontFamily="Inter, sans-serif"
-          letterSpacing="0.06em"
-          className="kin-fade-in"
-        >
-          Kigali
-        </text>
-      )}
     </svg>
   );
 }
