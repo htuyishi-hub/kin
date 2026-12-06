@@ -3,7 +3,7 @@ import { Link, useRoute } from "wouter";
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Bell, Compass, Crown, Eye,
   Flame, Heart, Lock, MessageCircle, Mic, ShieldCheck, Sparkles,
-  Users, Video, WandSparkles, type LucideIcon,
+  Users, Video, WandSparkles, PauseCircle, type LucideIcon,
 } from "lucide-react";
 
 type Feature = {
@@ -32,42 +32,74 @@ const features: Feature[] = [
   { slug: "secret-crush", eyebrow: "SECRET CRUSH", title: "A little hint. A possible spark.", lead: "Let someone know they have caught your attention without turning a private feeling into a public announcement.", icon: Eye, accent: "from-pink-300/20 to-violet-500/5", highlights: ["A discreet way to express interest", "A reveal only when interest is mutual", "A gentle path from curiosity to connection"], steps: ["Choose someone you are interested in", "Send a private signal", "Discover a mutual spark if they respond too"], promise: "A brave little move, with privacy built in." },
   { slug: "verification", eyebrow: "VERIFICATION", title: "Real people deserve a better place to meet.", lead: "Trust starts with clear signals. KINN brings verification and relationship context into the experience, alongside tools to report and manage unwanted interactions.", icon: BadgeCheck, accent: "from-cyan-300/20 to-emerald-500/5", highlights: ["Verified profile indicators", "Relationship and intention context", "Reporting and moderation pathways"], steps: ["Complete the available verification checks", "Show relevant trust signals on your profile", "Use safety tools whenever something feels wrong"], promise: "More context. More confidence. Better boundaries." },
   { slug: "privacy-safety", eyebrow: "PRIVACY & SAFETY", title: "Your boundaries belong in the product.", lead: "Control who can find you, how you appear and what happens when you need support. Safety is part of the experience, not a footnote.", icon: ShieldCheck, accent: "from-emerald-300/20 to-cyan-500/5", highlights: ["Profile visibility and incognito controls", "Hide, block, report and account controls", "Privacy-aware matching and moderation"], steps: ["Choose the visibility that feels right", "Manage unwanted contact with clear controls", "Report concerns and use support pathways"], promise: "Meet people while staying in control." },
-  { slug: "match-controls", eyebrow: "MATCH CONTROLS", title: "Give a good connection room to continue.", lead: "Life gets busy. KINN's match controls help people manage timing, keep conversations open and make deliberate decisions about extending or reviving a connection.", icon: Bell, accent: "from-indigo-300/20 to-amber-400/5", highlights: ["Opening-message windows", "One-time match extension controls", "Revival options for eligible expired matches"], steps: ["See the state of your match", "Choose an available extension or revival", "Continue when both people are ready"], promise: "More thoughtful timing, fewer missed opportunities." },
+  { slug: "match-controls", eyebrow: "SNOOZE & MATCH CONTROLS", title: "Pause the noise. Keep your peace.", lead: "Life moves in seasons. Snooze gives you room to step back from discovery when you need a breather, while match controls help you manage timing and keep promising conversations moving.", icon: PauseCircle, accent: "from-indigo-300/20 to-amber-400/5", highlights: ["Snooze discovery when you want a break", "Manage opening-message windows", "Use available match extensions and revival options"], steps: ["Choose a pause when life gets busy", "Return to discovery when it feels right", "Manage active matches with clear timing controls"], promise: "Your pace is part of the experience." },
 ];
 
-function FeatureCard({ feature }: { feature: Feature }) {
+const featurePhotos: Record<string, string> = {
+  discover: '/images/couple1.jpg', profiles: '/images/couple2.jpg', likes: '/images/couple3.jpg',
+  chat: '/images/couple4.jpg', 'voice-video-calls': '/images/couple5.jpg', social: '/images/couple2.jpg',
+  'group-dating': '/images/couple6.jpg', rush: '/images/couple3.jpg', 'marriage-room': '/images/couple1.jpg',
+  'golden-bid': '/images/couple4.jpg', 'secret-crush': '/images/couple5.jpg',
+  verification: '/images/couple6.jpg', 'privacy-safety': '/images/couple2.jpg', 'match-controls': '/images/couple3.jpg',
+};
+
+function FeatureCard({ feature, index }: { feature: Feature; index: number }) {
   const Icon = feature.icon;
+  const featured = ["social", "privacy-safety", "match-controls", "golden-bid"].includes(feature.slug);
   return (
-    <Link href={`/features/${feature.slug}`} className="group rounded-3xl border border-divider bg-ink/70 p-6 hover:border-gold/50 hover:-translate-y-1 transition-all duration-300">
-      <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feature.accent} border border-white/10 flex items-center justify-center mb-5`}>
-        <Icon className="w-5 h-5 text-gold" />
+    <Link href={`/features/${feature.slug}`} className={`kinn-scroll-reveal kinn-feature-tile group relative isolate flex min-h-[390px] flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2b2027] p-6 shadow-[0_18px_55px_rgba(0,0,0,.22)] transition duration-500 hover:-translate-y-2 hover:border-white/25 hover:shadow-[0_30px_75px_rgba(0,0,0,.32)] md:p-7 ${featured ? "kinn-feature-tile-featured" : ""}`}>
+      <div className={`kinn-feature-glow absolute inset-0 -z-10 bg-gradient-to-br ${feature.accent} opacity-90`} />
+      <div className="absolute -right-12 -top-14 -z-10 h-64 w-64 rounded-full border border-white/10 transition duration-700 group-hover:scale-125 group-hover:rotate-12" />
+      <div className="flex items-center justify-between gap-3">
+        <span className="rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-[11px] font-black tracking-[.16em] text-white">{String(index + 1).padStart(2, "0")} / {feature.eyebrow}</span>
+        <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-lg backdrop-blur transition duration-300 group-hover:rotate-[-9deg] group-hover:scale-110"><Icon className="h-6 w-6"/></span>
       </div>
-      <p className="text-[10px] tracking-[.2em] uppercase font-bold text-gold mb-2">{feature.eyebrow}</p>
-      <h3 className="text-xl font-semibold text-bone mb-2">{feature.title}</h3>
-      <p className="text-sm leading-6 text-bone-dim mb-5">{feature.lead}</p>
-      <span className="inline-flex items-center gap-2 text-sm font-semibold text-bone group-hover:text-gold">Explore feature <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" /></span>
+      <div className="relative my-7 flex min-h-[132px] flex-1 items-center justify-center">
+        <div className="kinn-feature-orbit absolute h-36 w-36 rounded-full border border-white/20"/>
+        <div className="kinn-feature-orbit kinn-feature-orbit-two absolute h-48 w-48 rounded-full border border-white/10"/>
+        <div className="relative grid h-28 w-28 place-items-center rounded-[2rem] border border-white/30 bg-white/15 text-white shadow-[0_18px_45px_rgba(0,0,0,.2)] backdrop-blur-xl transition duration-500 group-hover:scale-110 group-hover:-rotate-6">
+          <Icon className="h-14 w-14" strokeWidth={1.35}/>
+        </div>
+        <span className="absolute left-[8%] top-2 rounded-full border border-white/20 bg-black/20 px-3 py-2 text-[11px] font-bold leading-snug text-white backdrop-blur">{feature.highlights[0]}</span>
+        <span className="absolute bottom-1 right-[3%] max-w-[65%] rounded-full border border-white/20 bg-black/25 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur">{feature.highlights[1] || "Made for meaningful connection"}</span>
+      </div>
+      <div className="mt-auto">
+        <h3 className="max-w-xl font-serif text-3xl font-semibold leading-[1.04] tracking-tight text-white md:text-[2rem]">{feature.title}</h3>
+        <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-6 text-white/90">{feature.lead}</p>
+        <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-extrabold text-white transition group-hover:bg-white group-hover:text-[#211e27]">Explore this experience <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/></span>
+      </div>
     </Link>
   );
 }
 
 function FeatureOverview() {
+  const groups = [
+    { title: "The KINN moves worth discovering first", description: "Stand out, take a breath, protect your space and make your next move feel intentional.", slugs: ["golden-bid", "match-controls", "privacy-safety", "secret-crush", "rush"] },
+    { title: "Find people who feel like your people", description: "Discover profiles with more context, and see who is already interested.", slugs: ["discover", "profiles", "likes", "marriage-room"] },
+    { title: "Turn a spark into something real", description: "From a better first message to shared experiences and face-to-face moments.", slugs: ["chat", "social", "voice-video-calls", "group-dating"] },
+    { title: "Confidence comes standard", description: "Trust signals and support tools are here when you need them.", slugs: ["verification"] },
+  ];
   return (
-    <main className="min-h-screen bg-night text-bone pt-28 pb-24">
-      <section className="container mx-auto px-4 lg:px-8 max-w-7xl">
-        <div className="max-w-3xl mb-14">
-          <p className="text-xs tracking-[.22em] font-bold text-gold uppercase mb-5">The KINN experience</p>
-          <h1 className="text-5xl md:text-7xl leading-[1.02] font-bold tracking-tight mb-6">More ways to meet.<br/><span className="text-gold italic">More room to connect.</span></h1>
-          <p className="text-lg md:text-xl text-bone-dim leading-relaxed">Explore every part of KINN, from discovering compatible people to building friendships, dating with intention and meeting as a group.</p>
+    <main className="kinn-feature-overview min-h-screen bg-[#fff9f3] pb-24 pt-28 text-[#302526]">
+      <section className="container mx-auto max-w-7xl px-4 lg:px-8">
+        <div className="relative mb-16 overflow-hidden rounded-[2.5rem] bg-[#302526] px-7 py-14 text-white shadow-[0_30px_80px_rgba(48,37,38,.22)] md:px-14 md:py-20">
+          <div className="absolute -right-20 -top-28 h-96 w-96 rounded-full border border-white/10"/><div className="absolute -right-4 -top-12 h-64 w-64 rounded-full border border-white/10"/>
+          <p className="relative text-xs font-black uppercase tracking-[.24em] text-[#ffb4a8]">THE KINN EXPERIENCE · 13 WAYS TO CONNECT</p>
+          <h1 className="relative mt-5 max-w-4xl font-serif text-5xl font-semibold leading-[.98] tracking-tight md:text-7xl">A connection for every kind of <em className="text-[#ffb4a8]">you.</em></h1>
+          <p className="relative mt-6 max-w-2xl text-base leading-7 text-white/75 md:text-lg">Explore every part of KINN—from the first discovery to deeper conversations, bold moves, shared experiences and the freedom to choose your own pace.</p>
+          <a href="https://app.kinn.ink" className="relative mt-8 inline-flex items-center gap-3 rounded-full bg-[#f15d50] px-7 py-4 font-extrabold text-white shadow-xl shadow-black/20 transition hover:-translate-y-1 hover:bg-[#df4c42]">Step inside KINN <ArrowUpRight className="h-5 w-5"/></a>
         </div>
-        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-          {features.map((feature) => <FeatureCard key={feature.slug} feature={feature} />)}
-        </div>
-      </section>
-      <section className="container mx-auto px-4 lg:px-8 max-w-7xl mt-20">
-        <div className="rounded-[2rem] bg-gold text-night p-8 md:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
-          <div><p className="text-xs uppercase tracking-[.2em] font-bold mb-3">Ready when you are</p><h2 className="text-3xl md:text-4xl font-bold max-w-xl">Your next connection can start here.</h2></div>
-          <a href="https://app.kinn.ink" className="inline-flex items-center justify-center gap-2 rounded-full bg-night text-bone px-7 py-4 font-bold">Open KINN <ArrowUpRight className="w-4 h-4"/></a>
-        </div>
+        {groups.map((group) => (
+          <section key={group.title} className="kinn-scroll-reveal mb-16">
+            <div className="mb-7 flex flex-col gap-2 md:flex-row md:items-end md:justify-between"><div><p className="text-[10px] font-black uppercase tracking-[.22em] text-[#d65c50]">EXPLORE THE POSSIBILITIES</p><h2 className="mt-2 font-serif text-3xl font-semibold md:text-4xl">{group.title}</h2></div><p className="max-w-md text-sm font-medium leading-6 text-[#554648]">{group.description}</p></div>
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{group.slugs.map((slug) => { const feature = features.find((item) => item.slug === slug); return feature ? <FeatureCard key={feature.slug} feature={feature} index={features.indexOf(feature)}/> : null; })}</div>
+          </section>
+        ))}
+        <section className="container mx-auto max-w-7xl">
+          <div className="kinn-feature-final relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#ef6255] via-[#d95462] to-[#7959ac] p-8 text-white shadow-[0_28px_70px_rgba(217,84,98,.24)] md:p-14">
+            <div className="absolute -right-12 -top-24 h-80 w-80 rounded-full border border-white/20"/><div className="relative max-w-3xl"><p className="text-xs font-black uppercase tracking-[.22em] text-white/75">YOUR NEXT CHAPTER</p><h2 className="mt-4 font-serif text-4xl font-semibold leading-tight md:text-6xl">Don't just scroll past connection. Step into it.</h2><p className="mt-5 max-w-xl leading-7 text-white/80">Discover the tools, meet the community and find the kind of connection that feels like yours.</p><a href="https://app.kinn.ink" className="mt-8 inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 font-extrabold text-[#d95462] shadow-xl transition hover:-translate-y-1">Explore KINN now <ArrowUpRight/></a></div>
+          </div>
+        </section>
       </section>
     </main>
   );
@@ -78,7 +110,7 @@ function FeatureDetail({ feature }: { feature: Feature }) {
   useEffect(() => { document.title = `${feature.eyebrow} | KINN`; }, [feature]);
   return (
     <main className="min-h-screen bg-night text-bone pt-24">
-      <section className="relative overflow-hidden border-b border-divider">
+      <section className="kinn-detail-hero relative overflow-hidden border-b border-divider">
         <div className={`absolute inset-0 bg-gradient-to-br ${feature.accent} opacity-80`} />
         <div className="absolute -right-24 -top-20 w-[34rem] h-[34rem] rounded-full border border-white/10" />
         <div className="absolute -right-8 top-0 w-[22rem] h-[22rem] rounded-full border border-white/10" />
@@ -94,21 +126,22 @@ function FeatureDetail({ feature }: { feature: Feature }) {
                 <Link href="/support" className="inline-flex items-center gap-2 rounded-full border border-divider bg-ink/70 px-7 py-4 font-semibold hover:border-gold/50">Get support <ArrowUpRight className="w-4 h-4"/></Link>
               </div>
             </div>
-            <div className="relative min-h-[340px] flex items-center justify-center">
-              <div className="absolute w-72 h-72 md:w-96 md:h-96 rounded-full bg-gold/10 blur-3xl"/>
-              <div className="relative w-64 h-80 md:w-72 md:h-[25rem] rounded-[2.5rem] border border-white/15 bg-[#1B1B1B]/90 shadow-2xl p-5 rotate-[-4deg]">
-                <div className="flex items-center justify-between mb-8"><span className="font-serif text-xl font-bold">kinn</span><span className="text-[10px] text-gold tracking-widest">KINN CONNECTIONS</span></div>
-                <div className={`h-36 md:h-44 rounded-[1.7rem] bg-gradient-to-br ${feature.accent} border border-white/10 flex items-center justify-center mb-5`}><Icon className="w-16 h-16 text-gold" strokeWidth={1.2}/></div>
-                <p className="text-[10px] uppercase tracking-[.2em] text-gold font-bold mb-2">{feature.eyebrow}</p>
-                <h2 className="text-2xl font-bold leading-tight">{feature.promise}</h2>
-                <div className="flex gap-2 mt-6"><span className="h-1.5 rounded-full bg-gold w-10"/><span className="h-1.5 rounded-full bg-white/15 w-7"/><span className="h-1.5 rounded-full bg-white/15 w-7"/></div>
+            <div className="kinn-scroll-reveal relative">
+              <div className="kinn-detail-photo-wrap">
+                <img src={featurePhotos[feature.slug] || '/images/couple1.jpg'} alt="Black African couple sharing a genuine moment" className="kinn-detail-photo"/>
+                <div className="kinn-detail-photo-caption"><span>{feature.eyebrow}</span><strong>{feature.promise}</strong></div>
               </div>
-              <div className="absolute bottom-4 right-0 md:right-8 rounded-2xl border border-divider bg-ink px-5 py-4 shadow-xl"><div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="w-4 h-4 text-emerald-400"/> Built around your boundaries</div></div>
+              <div className="kinn-detail-photo-stamp"><Icon className="h-5 w-5"/><span>THE KINN EXPERIENCE</span></div>
             </div>
           </div>
         </div>
       </section>
-      {feature.slug === "group-dating" && <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-16 grid md:grid-cols-2 gap-6">
+      {feature.slug === "social" && <section className="kinn-scroll-reveal container mx-auto grid max-w-7xl gap-6 px-4 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8">
+        <div className="overflow-hidden rounded-[2rem] border border-divider bg-ink p-5 shadow-xl"><img src="/images/couple2.jpg" alt="Friends sharing a moment" className="h-64 w-full rounded-[1.5rem] object-cover"/><div className="flex items-center justify-between py-5"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-500">KINN STORIES</p><h2 className="mt-2 font-serif text-3xl font-bold">A moment can start a conversation.</h2></div><Heart className="h-7 w-7 text-gold"/></div><div className="rounded-2xl bg-night p-5"><p className="text-xs font-bold uppercase tracking-widest text-gold">COMMUNITY QUESTION</p><p className="mt-2 font-serif text-2xl">What is one thing you wish more people knew about your city?</p><p className="mt-3 text-sm text-bone-dim">Join the conversation. Share a point of view. Find common ground.</p></div></div>
+        <div className="flex flex-col justify-center rounded-[2rem] border border-divider bg-ink p-8"><p className="text-xs font-bold uppercase tracking-[.2em] text-gold">MORE THAN A MATCH</p><h2 className="mt-4 font-serif text-4xl font-bold leading-tight">A community that gives connection room to grow.</h2><p className="mt-5 leading-7 text-bone-dim">KINN Social is where people can share moments, follow conversations and discover common interests. Not every introduction needs to begin with a swipe or a match.</p><div className="mt-7 space-y-3">{["Stories and everyday moments","Community posts and reactions","Shared interests and new conversations"].map((item) => <div key={item} className="rounded-xl border border-divider bg-night p-4 font-semibold">{item}</div>)}</div></div>
+      </section>}
+      {feature.slug === "match-controls" && <section className="kinn-scroll-reveal container mx-auto grid max-w-7xl gap-6 px-4 py-16 md:grid-cols-2 lg:px-8"><div className="rounded-[2rem] border border-divider bg-ink p-8"><PauseCircle className="h-10 w-10 text-gold"/><p className="mt-5 text-xs font-bold uppercase tracking-widest text-gold">SNOOZE</p><h2 className="mt-3 font-serif text-3xl font-bold">Take a breather. Come back on your terms.</h2><p className="mt-4 leading-7 text-bone-dim">When you need a little space, Snooze gives you a way to pause discovery instead of feeling like you have to keep showing up every day.</p></div><div className="rounded-[2rem] border border-divider bg-ink p-8"><Bell className="h-10 w-10 text-gold"/><p className="mt-5 text-xs font-bold uppercase tracking-widest text-gold">MATCH CONTROLS</p><h2 className="mt-3 font-serif text-3xl font-bold">Keep a good conversation moving.</h2><p className="mt-4 leading-7 text-bone-dim">Manage opening windows, extensions and eligible revival options with clearer timing and fewer missed moments.</p></div></section>}
+      {feature.slug === "group-dating" && <section className="kinn-scroll-reveal container mx-auto px-4 lg:px-8 max-w-7xl py-16 grid md:grid-cols-2 gap-6">
         <div className="rounded-3xl border border-gold/30 bg-ink p-8">
           <p className="text-xs tracking-[.2em] text-gold font-bold mb-3">DOUBLE DATE</p>
           <h2 className="text-3xl font-bold mb-4">You + your friend. Them + their friend.</h2>
@@ -122,17 +155,17 @@ function FeatureDetail({ feature }: { feature: Feature }) {
           <div className="flex flex-wrap gap-2">{["Karaoke","Mini-golf","A night out","Coffee & games"].map((item) => <span key={item} className="px-3 py-2 rounded-full bg-night border border-divider text-sm">{item}</span>)}</div>
         </div>
       </section>}
-      <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-20 md:py-28 grid lg:grid-cols-2 gap-14">
+      <section className="kinn-scroll-reveal container mx-auto px-4 lg:px-8 max-w-7xl py-20 md:py-28 grid lg:grid-cols-2 gap-14">
         <div><p className="text-xs tracking-[.2em] uppercase text-gold font-bold mb-4">Why it matters</p><h2 className="text-3xl md:text-5xl font-bold leading-tight mb-7">Designed around the way people actually connect.</h2><p className="text-bone-dim leading-7">{feature.promise} KINN brings the right tools together in one considered experience, so you can spend less time navigating and more time connecting.</p></div>
         <div className="space-y-4">{feature.highlights.map((item, index) => <div key={item} className="flex gap-4 rounded-2xl border border-divider bg-ink/60 p-5"><span className="w-9 h-9 shrink-0 rounded-xl bg-gold/10 text-gold flex items-center justify-center font-bold">0{index+1}</span><p className="text-base md:text-lg font-medium leading-7">{item}</p></div>)}</div>
       </section>
-      <section className="bg-ink border-y border-divider py-20 md:py-24">
+      <section className="kinn-scroll-reveal bg-ink border-y border-divider py-20 md:py-24">
         <div className="container mx-auto px-4 lg:px-8 max-w-7xl">
           <div className="max-w-2xl mb-12"><p className="text-xs tracking-[.2em] uppercase text-gold font-bold mb-4">How it comes together</p><h2 className="text-3xl md:text-5xl font-bold">Three simple moves.</h2></div>
           <div className="grid md:grid-cols-3 gap-5">{feature.steps.map((step, index) => <div key={step} className="rounded-3xl border border-divider bg-night p-7"><span className="text-4xl font-serif text-gold/70">0{index+1}</span><p className="text-lg font-semibold mt-8 leading-7">{step}</p></div>)}</div>
         </div>
       </section>
-      <section className="bg-ink border-y border-divider py-20">
+      <section className="kinn-scroll-reveal bg-ink border-y border-divider py-20">
         <div className="container mx-auto px-4 lg:px-8 max-w-3xl">
           <p className="text-xs tracking-[.2em] uppercase text-gold font-bold mb-4 text-center">Need to know</p>
           <h2 className="text-3xl md:text-5xl font-bold text-center mb-10">Frequently asked questions</h2>
@@ -143,7 +176,7 @@ function FeatureDetail({ feature }: { feature: Feature }) {
           </div>
         </div>
       </section>
-      <section className="container mx-auto px-4 lg:px-8 max-w-7xl py-20">
+      <section className="kinn-scroll-reveal container mx-auto px-4 lg:px-8 max-w-7xl py-20">
         <div className="rounded-[2rem] border border-gold/25 bg-gradient-to-br from-gold/10 to-transparent p-8 md:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
           <div><p className="text-xs uppercase tracking-[.2em] text-gold font-bold mb-3">The KINN difference</p><h2 className="text-3xl md:text-4xl font-bold max-w-2xl">{feature.promise}</h2></div>
           <a href="https://app.kinn.ink" className="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-gold text-night px-7 py-4 font-bold">Get started <ArrowUpRight className="w-4 h-4"/></a>
