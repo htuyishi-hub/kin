@@ -38,6 +38,7 @@ function mapProfile(p: typeof profilesTable.$inferSelect) {
     dateOfBirth: p.dateOfBirth ?? null,
     campusName: p.campusName ?? null,
     faculty: p.faculty ?? null,
+    fieldOfStudy: (p as any).fieldOfStudy ?? null,
     yearOfStudy: p.yearOfStudy ?? null,
     hostelName: p.hostelName ?? null,
     city: p.city ?? null,
@@ -285,7 +286,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   const userName = authed.userName;
   const body = req.body as Record<string, unknown>;
 
-  const allowed = ["fullName", "phoneNumber", "gender", "dateOfBirth", "campusName", "campusZone", "faculty", "yearOfStudy", "hostelName", "city", "district", "proximityConsent", "language", "primaryIntent", "readReceiptsEnabled", "hideFromPeople", "onboardingComplete", "preferredGender", "preferredMinAge", "preferredMaxAge", "preferredDistanceKm"];
+  const allowed = ["fullName", "phoneNumber", "gender", "dateOfBirth", "campusName", "campusZone", "faculty", "fieldOfStudy", "yearOfStudy", "hostelName", "city", "district", "proximityConsent", "language", "primaryIntent", "readReceiptsEnabled", "hideFromPeople", "onboardingComplete", "preferredGender", "preferredMinAge", "preferredMaxAge", "preferredDistanceKm"];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
