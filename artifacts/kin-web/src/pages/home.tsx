@@ -1,9 +1,9 @@
 import React from "react";
 import { Link } from "wouter";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Bell, EyeOff, Flame, Heart,
+  ArrowRight, ArrowUpRight, EyeOff, Flame, Heart,
   LockKeyhole, MessageCircle, Mic, PauseCircle, ShieldCheck, Sparkles,
-  Users, Video, WandSparkles, Crown, Compass, Smartphone,
+  Users, Video, Compass, Smartphone,
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/pwa-install-button";
 import { useTranslation } from "react-i18next";
