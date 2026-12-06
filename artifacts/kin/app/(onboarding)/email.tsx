@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -55,9 +55,6 @@ export default function EmailScreen() {
   const { t } = useTranslation();
   const { setSession, signIn } = useAuth();
 
-  const { role } = useLocalSearchParams<{ role?: "student" | "personal" }>();
-  const isStudent = role === "student";
-
   const passwordRef = useRef<TextInput>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,7 +90,7 @@ export default function EmailScreen() {
     setIsPending(true);
 
     try {
-      const res = await signUpWithPassword(cleanedEmail, cleanedPassword, role);
+      const res = await signUpWithPassword(cleanedEmail, cleanedPassword);
       if (!res.success || !res.user) {
         setError(res.error || t("auth.email.signUpFailed"));
         return;
@@ -171,20 +168,8 @@ export default function EmailScreen() {
             <Text style={styles.backButtonText}>← {t("common.back")}</Text>
           </TouchableOpacity>
 
-          <View style={styles.badgeRow}>
-            {isStudent ? (
-              <View style={styles.urBadge}>
-                <Text style={styles.urBadgeText}>{t("discover.urStudentBadge")}</Text>
-              </View>
-            ) : (
-              <View style={styles.inviteBadge}>
-                <Text style={styles.inviteBadgeText}>{t("welcome.inviteBadge")}</Text>
-              </View>
-            )}
-          </View>
-
           <Text style={styles.title}>
-            {isStudent ? t("auth.email.studentTitle") : t("auth.email.personalTitle")}
+            {t("auth.email.createAccount")}
           </Text>
         </View>
 
@@ -316,34 +301,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     fontSize: 14,
     color: Colors.coral,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    marginBottom: 4,
-  },
-  urBadge: {
-    backgroundColor: Colors.trust,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-  },
-  urBadgeText: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    color: Colors.bone,
-    letterSpacing: 0.5,
-  },
-  inviteBadge: {
-    backgroundColor: Colors.inkRaised,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-  },
-  inviteBadgeText: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    color: Colors.gold,
-    letterSpacing: 0.5,
   },
   title: {
     fontFamily: "Fraunces_700Bold",
