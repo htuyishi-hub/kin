@@ -120,39 +120,16 @@ export default function WelcomeScreen() {
       <Animated.View
         style={[styles.buttonContainer, { paddingBottom: insets.bottom + 40 }, buttonStyle]}
       >
-        {/* Button 1: University Students */}
         <Pressable
           style={({ pressed }) => [
             styles.socialButton,
             pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
           ]}
-          onPress={() => router.push({ pathname: '/(onboarding)/email', params: { role: 'student', mode: 'signup' } })}
-          accessibilityLabel={t('welcome.studentSignUp')}
+          onPress={() => router.push('/(onboarding)/email')}
+          accessibilityLabel={t('auth.email.createAccount')}
           accessibilityRole="button"
         >
-          <UrBadge />
-          <Text style={styles.socialButtonText}>{t('welcome.studentSignUp')}</Text>
-        </Pressable>
-
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>{t('welcome.orDivider')}</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Button 2: Personal Account */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.personalButton,
-            pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
-          ]}
-          onPress={() => router.push({ pathname: '/(onboarding)/email', params: { role: 'personal', mode: 'signup' } })}
-          accessibilityLabel={t('welcome.personalSignUp')}
-          accessibilityRole="button"
-        >
-          <InviteBadge />
-          <Text style={styles.personalButtonText}>{t('welcome.personalSignUp')}</Text>
+          <Text style={styles.socialButtonText}>{t('auth.email.createAccount')}</Text>
         </Pressable>
 
         <Pressable
@@ -165,22 +142,6 @@ export default function WelcomeScreen() {
           <Text style={styles.signInAction}> {t('welcome.signInAction')}</Text>
         </Pressable>
       </Animated.View>
-    </View>
-  );
-}
-
-function UrBadge() {
-  return (
-    <View style={styles.urBadge}>
-      <Text style={styles.urText}>UR</Text>
-    </View>
-  );
-}
-
-function InviteBadge() {
-  return (
-    <View style={styles.inviteBadge}>
-      <Text style={styles.inviteText}>INVITE</Text>
     </View>
   );
 }
@@ -228,71 +189,10 @@ const styles = StyleSheet.create({
     justifyContent:  'center',
     gap:             10,
   },
-  urBadge: {
-    paddingHorizontal: 7,
-    paddingVertical:   3,
-    borderRadius:      6,
-    backgroundColor:   Colors.trust,
-    alignItems:        'center',
-    justifyContent:    'center',
-  },
-  urText: {
-    fontFamily: 'Inter_700Bold',
-    fontSize:   11,
-    color:      Colors.bone,
-    letterSpacing: 0.5,
-  },
   socialButtonText: {
     fontFamily: 'Inter_600SemiBold',
     fontSize:   15,
     color:      Colors.night,
-  },
-  dividerRow: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    width:             '100%',
-    gap:               10,
-    paddingHorizontal: 4,
-  },
-  dividerLine: {
-    flex:            1,
-    height:          1,
-    backgroundColor: Colors.divider,
-  },
-  dividerText: {
-    fontFamily: 'Inter_400Regular',
-    fontSize:   12,
-    color:      Colors.boneDim,
-  },
-  personalButton: {
-    width:           '100%',
-    height:          54,
-    borderRadius:    Radius.full,
-    borderWidth:     1.5,
-    borderColor:     Colors.divider,
-    flexDirection:   'row',
-    alignItems:      'center',
-    justifyContent:  'center',
-    gap:             10,
-  },
-  inviteBadge: {
-    paddingHorizontal: 6,
-    paddingVertical:   2,
-    borderRadius:      6,
-    backgroundColor:   Colors.inkRaised,
-    alignItems:        'center',
-    justifyContent:    'center',
-  },
-  inviteText: {
-    fontFamily: 'Inter_700Bold',
-    fontSize:   9,
-    color:      Colors.gold,
-    letterSpacing: 0.5,
-  },
-  personalButtonText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize:   14,
-    color:      Colors.bone,
   },
   signInLink: {
     flexDirection: 'row',
