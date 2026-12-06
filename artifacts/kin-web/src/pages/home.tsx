@@ -65,132 +65,80 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-night text-bone overflow-hidden">
-      {/* HERO SECTION */}
-      <section className="relative min-h-[94vh] flex items-center justify-center pt-20 pb-48 overflow-hidden">
-        {/* Layer 1 — Rwanda map */}
-        <div className="absolute inset-0 z-[1] flex items-center justify-center">
-          <div className="w-full h-full max-w-5xl mx-auto relative">
-            <RwandaMapAnimation />
-          </div>
-        </div>
-
-        {/* Layer 2 — radial vignette */}
-        <div
-          className="absolute inset-0 z-[2] pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 72% 60% at 50% 45%, transparent 0%, rgba(13,17,23,0.85) 70%, #0D1117 100%)",
-          }}
-        />
-
-        {/* Layer 3 — hero text + CTAs */}
-        <div className="relative z-[3] container mx-auto px-4 lg:px-8 flex flex-col items-center text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 mb-6 border border-gold/35 rounded-full text-gold text-xs font-semibold tracking-[0.16em] uppercase backdrop-blur-md bg-night/50">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>{isRw ? "🇷🇼 Mu Rwanda Hose · Kigali · Huye · Rubavu" : "🇷🇼 Live Across Rwanda · Kigali · Huye · Rubavu"}</span>
-          </div>
-
-          <h1
-            className="font-serif text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-bone mb-6 leading-[1.03] max-w-4xl tracking-tight"
-            style={{ textShadow: "0 2px 40px rgba(0,0,0,0.9)" }}
-          >
-            {isRw ? (
-              <>
-                Abantu bawe <br />
-                <span className="italic text-gold">bari hano.</span>
-              </>
-            ) : (
-              <>
-                Meet Real People <br />
-                <span className="italic text-gold">Across Rwanda.</span>
-              </>
-            )}
-          </h1>
-
-          <p
-            className="text-base sm:text-lg md:text-xl text-bone-dim max-w-2xl mb-10 font-medium leading-relaxed"
-            style={{ textShadow: "0 1px 16px rgba(0,0,0,0.95)" }}
-          >
-            {isRw
-              ? "Urubuga rwo guhura n'abantu bemejwe mu Rwanda."
-              : "A verified dating platform for people across Rwanda."}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
-            <a
-              href="https://app.kinn.ink"
-              className="bg-gold text-night hover:bg-gold/90 font-bold px-8 py-4 text-base rounded-full inline-flex items-center justify-center gap-2 transition-all shadow-xl shadow-gold/20 hover:scale-[1.02] w-full sm:w-auto"
-            >
-              <span>{isRw ? "Fungura Web App" : "Open Web App"}</span>
-              <ArrowUpRight className="w-5 h-5" />
-            </a>
-            <Link
-              href="/download"
-              className="bg-ink-raised border border-divider text-bone hover:border-gold/50 font-semibold px-7 py-4 text-base rounded-full inline-flex items-center justify-center gap-2 transition-colors backdrop-blur-sm w-full sm:w-auto"
-            >
-              <Download className="w-5 h-5 text-gold" />
-              <span>{isRw ? "Kuramo Android APK" : "Download Android APK"}</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Layer 4 — seamless photo strip */}
-        <div className="absolute bottom-0 left-0 right-0 z-[4]" style={{ height: "190px" }}>
-          <div
-            className="absolute inset-x-0 top-0 h-20 pointer-events-none z-10"
-            style={{ background: "linear-gradient(to bottom, #0D1117, transparent)" }}
-          />
-          <div
-            className="absolute inset-x-0 bottom-0 h-20 pointer-events-none z-10"
-            style={{ background: "linear-gradient(to top, #0D1117, transparent)" }}
-          />
-          <div className="photo-strip h-full overflow-hidden">
-            <div className="photo-strip-inner h-full flex">
-              {[...images, ...images, ...images, ...images].map((src, i) => (
-                <div key={i} className="flex-shrink-0 h-full" style={{ width: "260px" }}>
-                  <img
-                    src={src}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-full h-full object-cover"
-                    style={{ filter: "brightness(0.5) saturate(0.85)" }}
-                  />
+      {/* KINN EDITORIAL HERO */}
+      <section className="relative overflow-hidden bg-[#FFF1E8] text-[#241C1D] pt-24 pb-12 md:pt-28 md:pb-16">
+        <div className="absolute -top-32 -left-24 h-96 w-96 rounded-full bg-[#F3B7A7]/45 blur-3xl" />
+        <div className="absolute -bottom-36 right-0 h-[28rem] w-[28rem] rounded-full bg-[#B8A8DC]/35 blur-3xl" />
+        <div className="relative z-10 container mx-auto px-4 lg:px-8 max-w-7xl">
+          <div className="grid items-center gap-10 lg:grid-cols-[.92fr_1.08fr] lg:gap-14">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#E95E4F]/25 bg-white/75 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#B7473D] shadow-sm">
+                <span className="h-2 w-2 rounded-full bg-[#168C83]" />
+                {isRw ? "Aho abantu bahurira" : "A place for real connection"}
+              </div>
+              <h1 className="mt-7 font-serif text-5xl font-semibold leading-[1.02] tracking-[-.045em] text-[#241C1D] sm:text-6xl md:text-7xl">
+                {isRw ? <>Hura. Menyana. <span className="italic text-[#D94F43]">Uhuze.</span></> : <>Connection, with <span className="italic text-[#D94F43]">more meaning.</span></>}
+              </h1>
+              <p className="mt-6 max-w-xl text-base leading-8 text-[#655758] md:text-lg">
+                {isRw
+                  ? "KINN ni ahantu ho guhura n'abantu bashya, kuganira no kubaka umubano w'ukuri."
+                  : "Meet people with intention, start conversations that feel natural, and find your people—whether that becomes friendship, romance or community."}
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <a href="https://app.kinn.ink" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#E95E4F] px-7 py-4 text-sm font-bold text-white shadow-xl shadow-[#E95E4F]/20 transition hover:-translate-y-0.5 hover:bg-[#D94F43]">
+                  {isRw ? "Injira muri KINN" : "Explore KINN"} <ArrowUpRight className="h-4 w-4" />
+                </a>
+                <Link href="/features" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D8C6BE] bg-white/80 px-7 py-4 text-sm font-bold text-[#302526] transition hover:border-[#E95E4F] hover:bg-white">
+                  {isRw ? "Menya uko ikora" : "See how it works"} <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-bold uppercase tracking-[.16em] text-[#8A7778]">
+                <span>Discover</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
+                <span>Conversations</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
+                <span>Community</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
+                <span>Trust</span>
+              </div>
+            </div>
+            <div className="relative mx-auto w-full max-w-[680px]">
+              <div className="absolute -inset-4 rotate-[-3deg] rounded-[2.4rem] bg-[#F2C6A7]" />
+              <div className="kinn-photo relative aspect-[4/4.2] overflow-hidden rounded-[2rem] border-[7px] border-white shadow-2xl shadow-[#6D4140]/15 sm:aspect-[5/4.2]">
+                <img src={images[0]} alt="KINN connection photography" className="h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#211819]/55 via-transparent to-transparent" />
+                <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-white">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/75">KINN / CONNECTION</p>
+                    <p className="mt-1 font-serif text-2xl leading-tight sm:text-3xl">{isRw ? "Inkuru nshya itangirira hano." : "Every connection has a beginning."}</p>
+                  </div>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-[#D94F43] shadow-lg"><Heart className="h-5 w-5 fill-current" /></span>
                 </div>
-              ))}
+              </div>
+              <div className="absolute -bottom-5 -left-2 rounded-2xl border border-white/80 bg-white/95 px-4 py-3 shadow-xl sm:-left-7">
+                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#9A7774]">Made for connection</p>
+                <p className="mt-1 font-serif text-lg font-semibold text-[#302526]">Real people. Real possibilities.</p>
+              </div>
+              <div className="absolute -right-2 -top-5 grid h-16 w-16 rotate-12 place-items-center rounded-2xl bg-[#F4C84A] text-[#382B25] shadow-lg sm:-right-5">
+                <Sparkles className="h-7 w-7" />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ENTERPRISE TRUST & METRICS BAR */}
-      <section className="bg-ink border-y border-divider py-10">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
-            <div className="p-4 rounded-2xl bg-night/50 border border-divider/60">
-              <div className="text-2xl md:text-3xl font-serif font-bold text-gold mb-1">100% RW</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-bone-dim">
-                {isRw ? "GPS yo mu Rwanda gusa" : "Hardware GPS Geofence"}
-              </div>
+      {/* BRAND PILLARS */}
+      <section className="border-y border-[#EADBD3] bg-white py-8 md:py-10">
+        <div className="container mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 text-center md:grid-cols-4 lg:px-8">
+          {[
+            { icon: <Heart className="h-5 w-5" />, title: isRw ? "Umubano" : "Meaningful connection", note: isRw ? "Guhuza abantu" : "Start with what matters", color: "text-[#E95E4F]", bg: "bg-[#FCE5DF]" },
+            { icon: <Users className="h-5 w-5" />, title: isRw ? "Umuryango" : "A wider community", note: isRw ? "Inshuti n'abantu bashya" : "More ways to meet", color: "text-[#168C83]", bg: "bg-[#DDF2EC]" },
+            { icon: <Mic className="h-5 w-5" />, title: isRw ? "Ibiganiro" : "Better conversations", note: isRw ? "Tangira ikiganiro" : "Find your natural rhythm", color: "text-[#7356A8]", bg: "bg-[#EEE7F8]" },
+            { icon: <ShieldCheck className="h-5 w-5" />, title: isRw ? "Igenzura" : "Your choices matter", note: isRw ? "Wowe ugena imipaka" : "Privacy and personal control", color: "text-[#B47A16]", bg: "bg-[#FBF0D8]" },
+          ].map((item) => (
+            <div key={item.title} className="flex flex-col items-center gap-2">
+              <span className={`grid h-11 w-11 place-items-center rounded-2xl ${item.bg} ${item.color}`}>{item.icon}</span>
+              <p className="text-sm font-bold text-[#302526]">{item.title}</p>
+              <p className="text-xs text-[#8A7778]">{item.note}</p>
             </div>
-            <div className="p-4 rounded-2xl bg-night/50 border border-divider/60">
-              <div className="text-2xl md:text-3xl font-serif font-bold text-emerald-400 mb-1">✓ Verified</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-bone-dim">
-                {isRw ? "Kwemeza isura na kamera" : "Live Selfie & UR Badges"}
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-night/50 border border-divider/60">
-              <div className="text-2xl md:text-3xl font-serif font-bold text-bone mb-1">4,000 RWF</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-bone-dim">
-                {isRw ? "Icyumba cyo gushyingirwa" : "Marriage Room · 2 months"}
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-night/50 border border-divider/60">
-              <div className="text-2xl md:text-3xl font-serif font-bold text-sky-400 mb-1">8:00 PM</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-bone-dim">
-                {isRw ? "Rush Blind Speed Date" : "Live 3-Min Blind Rush"}
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
