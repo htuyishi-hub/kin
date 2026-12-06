@@ -47,11 +47,11 @@ function FeatureCard({ feature, index }: { feature: Feature; index: number }) {
   const Icon = feature.icon;
   const featured = ["social", "privacy-safety", "match-controls", "golden-bid"].includes(feature.slug);
   return (
-    <Link href={`/features/${feature.slug}`} className={`kinn-scroll-reveal kinn-feature-tile group relative isolate flex min-h-[390px] flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#211e27] p-6 shadow-[0_18px_55px_rgba(0,0,0,.18)] transition duration-500 hover:-translate-y-2 hover:border-white/25 hover:shadow-[0_30px_75px_rgba(0,0,0,.32)] md:p-7 ${featured ? "kinn-feature-tile-featured" : ""}`}>
+    <Link href={`/features/${feature.slug}`} className={`kinn-scroll-reveal kinn-feature-tile group relative isolate flex min-h-[390px] flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2b2027] p-6 shadow-[0_18px_55px_rgba(0,0,0,.22)] transition duration-500 hover:-translate-y-2 hover:border-white/25 hover:shadow-[0_30px_75px_rgba(0,0,0,.32)] md:p-7 ${featured ? "kinn-feature-tile-featured" : ""}`}>
       <div className={`kinn-feature-glow absolute inset-0 -z-10 bg-gradient-to-br ${feature.accent} opacity-90`} />
       <div className="absolute -right-12 -top-14 -z-10 h-64 w-64 rounded-full border border-white/10 transition duration-700 group-hover:scale-125 group-hover:rotate-12" />
       <div className="flex items-center justify-between gap-3">
-        <span className="rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-[10px] font-black tracking-[.18em] text-white/85">{String(index + 1).padStart(2, "0")} / {feature.eyebrow}</span>
+        <span className="rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-[11px] font-black tracking-[.16em] text-white">{String(index + 1).padStart(2, "0")} / {feature.eyebrow}</span>
         <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-lg backdrop-blur transition duration-300 group-hover:rotate-[-9deg] group-hover:scale-110"><Icon className="h-6 w-6"/></span>
       </div>
       <div className="relative my-7 flex min-h-[132px] flex-1 items-center justify-center">
@@ -60,12 +60,12 @@ function FeatureCard({ feature, index }: { feature: Feature; index: number }) {
         <div className="relative grid h-28 w-28 place-items-center rounded-[2rem] border border-white/30 bg-white/15 text-white shadow-[0_18px_45px_rgba(0,0,0,.2)] backdrop-blur-xl transition duration-500 group-hover:scale-110 group-hover:-rotate-6">
           <Icon className="h-14 w-14" strokeWidth={1.35}/>
         </div>
-        <span className="absolute left-[8%] top-2 rounded-full border border-white/20 bg-black/20 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur">{feature.highlights[0]}</span>
+        <span className="absolute left-[8%] top-2 rounded-full border border-white/20 bg-black/20 px-3 py-2 text-[11px] font-bold leading-snug text-white backdrop-blur">{feature.highlights[0]}</span>
         <span className="absolute bottom-1 right-[3%] max-w-[65%] rounded-full border border-white/20 bg-black/25 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur">{feature.highlights[1] || "Made for meaningful connection"}</span>
       </div>
       <div className="mt-auto">
         <h3 className="max-w-xl font-serif text-3xl font-semibold leading-[1.04] tracking-tight text-white md:text-[2rem]">{feature.title}</h3>
-        <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-6 text-white/75">{feature.lead}</p>
+        <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-6 text-white/90">{feature.lead}</p>
         <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-extrabold text-white transition group-hover:bg-white group-hover:text-[#211e27]">Explore this experience <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/></span>
       </div>
     </Link>
@@ -74,10 +74,10 @@ function FeatureCard({ feature, index }: { feature: Feature; index: number }) {
 
 function FeatureOverview() {
   const groups = [
-    { title: "Meet people your way", description: "Start with the kind of connection you want.", slugs: ["discover", "profiles", "likes", "secret-crush"] },
-    { title: "Make every conversation count", description: "From the first message to a face-to-face moment.", slugs: ["chat", "voice-video-calls", "social"] },
-    { title: "Make a moment of it", description: "Distinctive ways to meet, make a move and find your people.", slugs: ["group-dating", "rush", "marriage-room", "golden-bid"] },
-    { title: "Stay in control", description: "Trust, privacy and a pace that feels right.", slugs: ["verification", "privacy-safety", "match-controls"] },
+    { title: "The KINN moves worth discovering first", description: "Stand out, take a breath, protect your space and make your next move feel intentional.", slugs: ["golden-bid", "match-controls", "privacy-safety", "secret-crush", "rush"] },
+    { title: "Find people who feel like your people", description: "Discover profiles with more context, and see who is already interested.", slugs: ["discover", "profiles", "likes", "marriage-room"] },
+    { title: "Turn a spark into something real", description: "From a better first message to shared experiences and face-to-face moments.", slugs: ["chat", "social", "voice-video-calls", "group-dating"] },
+    { title: "Confidence comes standard", description: "Trust signals and support tools are here when you need them.", slugs: ["verification"] },
   ];
   return (
     <main className="kinn-feature-overview min-h-screen bg-[#fff9f3] pb-24 pt-28 text-[#302526]">
@@ -91,7 +91,7 @@ function FeatureOverview() {
         </div>
         {groups.map((group) => (
           <section key={group.title} className="kinn-scroll-reveal mb-16">
-            <div className="mb-7 flex flex-col gap-2 md:flex-row md:items-end md:justify-between"><div><p className="text-[10px] font-black uppercase tracking-[.22em] text-[#d65c50]">EXPLORE THE POSSIBILITIES</p><h2 className="mt-2 font-serif text-3xl font-semibold md:text-4xl">{group.title}</h2></div><p className="max-w-md text-sm leading-6 text-[#76686a]">{group.description}</p></div>
+            <div className="mb-7 flex flex-col gap-2 md:flex-row md:items-end md:justify-between"><div><p className="text-[10px] font-black uppercase tracking-[.22em] text-[#d65c50]">EXPLORE THE POSSIBILITIES</p><h2 className="mt-2 font-serif text-3xl font-semibold md:text-4xl">{group.title}</h2></div><p className="max-w-md text-sm font-medium leading-6 text-[#554648]">{group.description}</p></div>
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{group.slugs.map((slug) => { const feature = features.find((item) => item.slug === slug); return feature ? <FeatureCard key={feature.slug} feature={feature} index={features.indexOf(feature)}/> : null; })}</div>
           </section>
         ))}
