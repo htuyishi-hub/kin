@@ -347,7 +347,7 @@ export default function ProfileScreen() {
     if (!token || isSavingEducation) return;
     const year = educationYear.trim() ? Number(educationYear.trim()) : null;
     if (year !== null && (!Number.isInteger(year) || year < 1 || year > 10)) {
-      setEducationMessage(t("profile.educationYearInvalid", { defaultValue: "Enter a valid year of study (1–10)." }));
+      setEducationMessage(t("profile.educationYearInvalid"));
       return;
     }
     setIsSavingEducation(true);
@@ -987,25 +987,22 @@ export default function ProfileScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Feather name="book-open" size={17} color={Colors.trust} />
             <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>
-              {t("profile.educationTitle", { defaultValue: "Education" })}
+              {t("profile.educationTitle")}
             </Text>
             <View style={{ marginLeft: "auto", borderRadius: 20, backgroundColor: Colors.inkRaised, paddingHorizontal: 9, paddingVertical: 4 }}>
               <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 10 }}>
-                {t("profile.optional", { defaultValue: "OPTIONAL" })}
+                {t("profile.optional")}
               </Text>
             </View>
           </View>
-          <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 }}>
-            {t("profile.educationHint", { defaultValue: "Add your school details whenever you want. You can edit or remove them later." })}
-          </Text>
           <View style={{ gap: 6 }}>
             <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
-              {t("profile.institution", { defaultValue: "School or institution" })}
+              {t("profile.institution")}
             </Text>
             <TextInput
               value={educationInstitution}
               onChangeText={(value) => { setEducationInstitution(value); setEducationMessage(""); }}
-              placeholder={t("profile.institutionPlaceholder", { defaultValue: "e.g. University of Rwanda" })}
+              placeholder={t("profile.institutionPlaceholder")}
               placeholderTextColor={Colors.boneGhost}
               maxLength={120}
               style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: Colors.bone, fontFamily: "Inter_400Regular", fontSize: 14 }}
@@ -1013,12 +1010,12 @@ export default function ProfileScreen() {
           </View>
           <View style={{ gap: 6 }}>
             <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
-              {t("profile.fieldOfStudy", { defaultValue: "Faculty or field of study" })}
+              {t("profile.fieldOfStudy")}
             </Text>
             <TextInput
               value={educationField}
               onChangeText={(value) => { setEducationField(value); setEducationMessage(""); }}
-              placeholder={t("profile.fieldOfStudyPlaceholder", { defaultValue: "e.g. Law, Computer Science" })}
+              placeholder={t("profile.fieldOfStudyPlaceholder")}
               placeholderTextColor={Colors.boneGhost}
               maxLength={120}
               style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: Colors.bone, fontFamily: "Inter_400Regular", fontSize: 14 }}
@@ -1026,12 +1023,12 @@ export default function ProfileScreen() {
           </View>
           <View style={{ gap: 6 }}>
             <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
-              {t("profile.yearOfStudy", { defaultValue: "Year of study (optional)" })}
+              {t("profile.yearOfStudy")}
             </Text>
             <TextInput
               value={educationYear}
               onChangeText={(value) => { setEducationYear(value.replace(/[^0-9]/g, "").slice(0, 2)); setEducationMessage(""); }}
-              placeholder={t("profile.yearOfStudyPlaceholder", { defaultValue: "e.g. 2" })}
+              placeholder={t("profile.yearOfStudyPlaceholder")}
               placeholderTextColor={Colors.boneGhost}
               keyboardType="number-pad"
               maxLength={2}
