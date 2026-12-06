@@ -136,6 +136,45 @@ function FeatureDetail({ feature }: { feature: Feature }) {
           </div>
         </div>
       </section>
+      {feature.slug === "marriage-room" && <section className="kinn-scroll-reveal bg-[#f7efe5] text-[#302526]">
+        <div className="container mx-auto max-w-7xl px-4 py-16 lg:px-8 md:py-24">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-xs font-black uppercase tracking-[.24em] text-[#a66b35]">A more intentional kind of connection</p>
+            <h2 className="mt-5 font-serif text-4xl font-semibold leading-tight md:text-6xl">Love with the future in mind.</h2>
+            <p className="mt-6 text-lg leading-8 text-[#655653]">Marriage Room is for people who are ready to date with purpose. It gives serious intentions their own space, so the possibility of building a life together is part of the conversation from the beginning.</p>
+          </div>
+          <div className="mt-14 grid items-stretch gap-5 md:grid-cols-3">
+            <article className="overflow-hidden rounded-[1.8rem] bg-white shadow-[0_16px_45px_rgba(48,37,38,.08)]">
+              <img src="/images/couple2.jpg" alt="A couple sharing a thoughtful conversation" className="h-64 w-full object-cover"/>
+              <div className="p-7"><p className="text-xs font-black uppercase tracking-[.18em] text-[#a66b35]">01 · Be clear</p><h3 className="mt-3 font-serif text-2xl font-semibold">Lead with intention.</h3><p className="mt-3 leading-7 text-[#655653]">Make it clear that you are exploring a serious relationship, and meet others who are approaching connection with similar purpose.</p></div>
+            </article>
+            <article className="overflow-hidden rounded-[1.8rem] bg-white shadow-[0_16px_45px_rgba(48,37,38,.08)]">
+              <img src="/images/couple4.jpg" alt="A couple enjoying time together" className="h-64 w-full object-cover"/>
+              <div className="p-7"><p className="text-xs font-black uppercase tracking-[.18em] text-[#a66b35]">02 · Get to know</p><h3 className="mt-3 font-serif text-2xl font-semibold">Look beyond the first impression.</h3><p className="mt-3 leading-7 text-[#655653]">Explore the person behind the profile—their values, hopes and the kind of partnership they want to build.</p></div>
+            </article>
+            <article className="overflow-hidden rounded-[1.8rem] bg-white shadow-[0_16px_45px_rgba(48,37,38,.08)]">
+              <img src="/images/couple6.jpg" alt="A joyful couple spending time together outdoors" className="h-64 w-full object-cover"/>
+              <div className="p-7"><p className="text-xs font-black uppercase tracking-[.18em] text-[#a66b35]">03 · Build together</p><h3 className="mt-3 font-serif text-2xl font-semibold">Let trust grow naturally.</h3><p className="mt-3 leading-7 text-[#655653]">Take time to talk, understand one another and decide together whether the connection has a future.</p></div>
+            </article>
+          </div>
+        </div>
+        <div className="border-y border-[#dfd0c0] bg-[#eee1d3]">
+          <div className="container mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-[.9fr_1.1fr] lg:items-center lg:px-8 md:py-20">
+            <div><p className="text-xs font-black uppercase tracking-[.22em] text-[#a66b35]">What matters here</p><h2 className="mt-4 font-serif text-4xl font-semibold leading-tight md:text-5xl">A shared direction matters as much as a spark.</h2></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[#d8c6b5] bg-white/70 p-5"><h3 className="font-bold">Honest intentions</h3><p className="mt-2 text-sm leading-6 text-[#655653]">Be open about seeking a committed, long-term partnership.</p></div>
+              <div className="rounded-2xl border border-[#d8c6b5] bg-white/70 p-5"><h3 className="font-bold">Meaningful context</h3><p className="mt-2 text-sm leading-6 text-[#655653]">Use profile details and conversations to learn what matters to each other.</p></div>
+              <div className="rounded-2xl border border-[#d8c6b5] bg-white/70 p-5"><h3 className="font-bold">Mutual choice</h3><p className="mt-2 text-sm leading-6 text-[#655653]">A serious intention never replaces mutual interest, comfort or consent.</p></div>
+              <div className="rounded-2xl border border-[#d8c6b5] bg-white/70 p-5"><h3 className="font-bold">Your own pace</h3><p className="mt-2 text-sm leading-6 text-[#655653]">There is no deadline for deciding whether someone is right for you.</p></div>
+            </div>
+          </div>
+        </div>
+        <div className="container mx-auto max-w-5xl px-4 py-16 text-center lg:px-8 md:py-24">
+          <p className="text-xs font-black uppercase tracking-[.22em] text-[#a66b35]">The Marriage Room promise</p>
+          <h2 className="mx-auto mt-5 max-w-3xl font-serif text-4xl font-semibold leading-tight md:text-6xl">Not a race to the altar. A space to find the right person to walk beside.</h2>
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#655653]">Marriage Room makes space for commitment-minded people to meet with clarity, care and room for something real to grow.</p>
+        </div>
+      </section>}
       {feature.slug === "social" && <section className="kinn-scroll-reveal container mx-auto grid max-w-7xl gap-6 px-4 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8">
         <div className="overflow-hidden rounded-[2rem] border border-divider bg-ink p-5 shadow-xl"><img src="/images/couple2.jpg" alt="Friends sharing a moment" className="h-64 w-full rounded-[1.5rem] object-cover"/><div className="flex items-center justify-between py-5"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-500">KINN STORIES</p><h2 className="mt-2 font-serif text-3xl font-bold">A moment can start a conversation.</h2></div><Heart className="h-7 w-7 text-gold"/></div><div className="rounded-2xl bg-night p-5"><p className="text-xs font-bold uppercase tracking-widest text-gold">COMMUNITY QUESTION</p><p className="mt-2 font-serif text-2xl">What is one thing you wish more people knew about your city?</p><p className="mt-3 text-sm text-bone-dim">Join the conversation. Share a point of view. Find common ground.</p></div></div>
         <div className="flex flex-col justify-center rounded-[2rem] border border-divider bg-ink p-8"><p className="text-xs font-bold uppercase tracking-[.2em] text-gold">MORE THAN A MATCH</p><h2 className="mt-4 font-serif text-4xl font-bold leading-tight">A community that gives connection room to grow.</h2><p className="mt-5 leading-7 text-bone-dim">KINN Social is where people can share moments, follow conversations and discover common interests. Not every introduction needs to begin with a swipe or a match.</p><div className="mt-7 space-y-3">{["Stories and everyday moments","Community posts and reactions","Shared interests and new conversations"].map((item) => <div key={item} className="rounded-xl border border-divider bg-night p-4 font-semibold">{item}</div>)}</div></div>
