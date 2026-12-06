@@ -328,6 +328,53 @@ export default function ProfileScreen() {
   const { mutate: updateMe } = useUpdateMe();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
+  // Education is optional profile information, never an account-type or onboarding requirement.
+  const [educationInstitution, setEducationInstitution] = useState("");
+  const [educationField, setEducationField] = useState("");
+  const [educationYear, setEducationYear] = useState("");
+  const [isSavingEducation, setIsSavingEducation] = useState(false);
+  const [educationMessage, setEducationMessage] = useState("");
+
+  useEffect(() => {
+    if (!profile) return;
+    setEducationInstitution(String((profile as any).campusName ?? ""));
+    const savedFaculty = String((profile as any).faculty ?? "");
+    setEducationField(["student", "employed", "business", "searching"].includes(savedFaculty.toLowerCase()) ? "" : savedFaculty);
+    setEducationYear((profile as any).yearOfStudy == null ? "" : String((profile as any).yearOfStudy));
+  }, [profile?.id, (profile as any)?.campusName, (profile as any)?.faculty, (profile as any)?.yearOfStudy]);
+
+  const handleSaveEducation = async () => {
+    if (!token || isSavingEducation) return;
+    const year = educationYear.trim() ? Number(educationYear.trim()) : null;
+    if (year !== null && (!Number.isInteger(year) || year < 1 || year > 10)) {
+      setEducationMessage(t("profile.educationYearInvalid"));
+      return;
+    }
+    setIsSavingEducation(true);
+    setEducationMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          campusName: educationInstitution.trim() || null,
+          faculty: educationField.trim() || null,
+          yearOfStudy: year,
+        }),
+      });
+      if (!response.ok) throw new Error("EDUCATION_SAVE_FAILED");
+      await refetch();
+      setEducationMessage(t("profile.saved"));
+    } catch {
+      setEducationMessage(t("errors.generic"));
+    } finally {
+      setIsSavingEducation(false);
+    }
+  };
+
   const handleLanguageChange = async (lang: SupportedLanguage) => {
     await changeLanguage(lang);
     setCurrentLang(lang);
@@ -932,6 +979,79 @@ export default function ProfileScreen() {
               )}
             </View>
           </View>
+        </View>
+
+
+        {/* Optional education — editable at any time, independent of account type. */}
+        <View style={{ backgroundColor: Colors.ink, borderRadius: 18, borderWidth: 1, borderColor: Colors.divider, padding: 16, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Feather name="book-open" size={17} color={Colors.trust} />
+            <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>
+              {t("profile.educationTitle")}
+            </Text>
+            <View style={{ marginLeft: "auto", borderRadius: 20, backgroundColor: Colors.inkRaised, paddingHorizontal: 9, paddingVertical: 4 }}>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 10 }}>
+                {t("profile.optional")}
+              </Text>
+            </View>
+          </View>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+              {t("profile.institution")}
+            </Text>
+            <TextInput
+              value={educationInstitution}
+              onChangeText={(value) => { setEducationInstitution(value); setEducationMessage(""); }}
+              placeholder={t("profile.institutionPlaceholder")}
+              placeholderTextColor={Colors.boneGhost}
+              maxLength={120}
+              style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: Colors.bone, fontFamily: "Inter_400Regular", fontSize: 14 }}
+            />
+          </View>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+              {t("profile.fieldOfStudy")}
+            </Text>
+            <TextInput
+              value={educationField}
+              onChangeText={(value) => { setEducationField(value); setEducationMessage(""); }}
+              placeholder={t("profile.fieldOfStudyPlaceholder")}
+              placeholderTextColor={Colors.boneGhost}
+              maxLength={120}
+              style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: Colors.bone, fontFamily: "Inter_400Regular", fontSize: 14 }}
+            />
+          </View>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+              {t("profile.yearOfStudy")}
+            </Text>
+            <TextInput
+              value={educationYear}
+              onChangeText={(value) => { setEducationYear(value.replace(/[^0-9]/g, "").slice(0, 2)); setEducationMessage(""); }}
+              placeholder={t("profile.yearOfStudyPlaceholder")}
+              placeholderTextColor={Colors.boneGhost}
+              keyboardType="number-pad"
+              maxLength={2}
+              style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: Colors.bone, fontFamily: "Inter_400Regular", fontSize: 14 }}
+            />
+          </View>
+          {educationMessage ? (
+            <Text style={{ color: educationMessage === t("profile.saved") ? Colors.trust : Colors.danger, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+              {educationMessage}
+            </Text>
+          ) : null}
+          <TouchableOpacity
+            onPress={handleSaveEducation}
+            disabled={isSavingEducation}
+            activeOpacity={0.85}
+            style={{ backgroundColor: Colors.trust, borderRadius: 12, paddingVertical: 12, alignItems: "center", opacity: isSavingEducation ? 0.65 : 1 }}
+          >
+            {isSavingEducation ? <ActivityIndicator size="small" color={Colors.bone} /> : (
+              <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 13 }}>
+                {t("common.save")}
+              </Text>
+            )}
+          </TouchableOpacity>
         </View>
 
         <View style={{ backgroundColor: Colors.ink, borderRadius: 18, borderWidth: 1, borderColor: Colors.divider, padding: 16, gap: 12 }}>

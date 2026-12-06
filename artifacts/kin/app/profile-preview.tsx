@@ -45,6 +45,10 @@ export default function ProfilePreviewScreen() {
   const name = profile?.fullName || "KINN member";
   const age = profile?.age ? `, ${profile.age}` : "";
   const tags = Array.isArray((profile as any)?.tags) ? (profile as any).tags : [];
+  const educationField = String((profile as any)?.faculty ?? "");
+  const hasEducationField = educationField && !["student", "employed", "business", "searching"].includes(educationField.toLowerCase());
+  const educationYear = (profile as any)?.yearOfStudy;
+
   const primary = photos.find((photo) => photo.isPrimary) ?? photos[0];
   const secondary = photos.filter((photo) => photo.id !== primary?.id && photo.url);
 
@@ -80,6 +84,7 @@ export default function ProfilePreviewScreen() {
               {(profile as any)?.isVerified ? <Feather name="check-circle" size={18} color={Colors.trust} /> : null}
             </View>
             {!!profile?.campusName && <Text style={styles.meta}>{profile.campusName}</Text>}
+            {!!hasEducationField && <Text style={styles.meta}>{educationField}{educationYear ? ` · ${t("profile.yearShort", { year: educationYear })}` : ""}</Text>}
             {!!(profile as any)?.occupation && <Text style={styles.meta}>{(profile as any).occupation}</Text>}
           </View>
         </View>
