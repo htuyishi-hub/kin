@@ -1,438 +1,115 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link } from "wouter";
 import {
-  Download,
-  ShieldCheck,
-  MapPin,
-  Flame,
-  Trophy,
-  Heart,
-  Mic,
-  EyeOff,
-  Sparkles,
-  ChevronDown,
-  ArrowUpRight,
-  Lock,
-  Smartphone,
-  Users,
-  Video,
+  ArrowRight, ArrowUpRight, BadgeCheck, Bell, EyeOff, Flame, Heart,
+  LockKeyhole, MessageCircle, Mic, PauseCircle, ShieldCheck, Sparkles,
+  Users, Video, WandSparkles, Crown, Compass, Smartphone,
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/pwa-install-button";
-import { RwandaMapAnimation } from "@/components/rwanda-map";
 import { useTranslation } from "react-i18next";
 
-const FAQS = [
-  {
-    qEn: "Who can join kinn?",
-    aEn: "Any verified adult (18+) physically located in Rwanda — university students, graduates, and working professionals across Kigali, Huye, Rubavu, and Musanze.",
-    qRw: "Ninde wemerewe kwinjira kuri kinn?",
-    aRw: "Umuntu wese ufite imyaka 18+ uherereye mu Rwanda — abanyeshuri ba kaminuza, abarangije kwiga, n'abakozi muri Kigali, Huye, Rubavu, na Musanze.",
-  },
-  {
-    qEn: "How does the Rwanda-Only GPS Shield stop bots?",
-    aEn: "kinn verifies your real device GPS coordinates inside Rwanda (-2.84° to -1.04° lat, 28.86° to 30.90° lng) and rejects foreign or spoofed locations automatically.",
-    qRw: "GPS yo mu Rwanda irinda ite abashukanyi?",
-    aRw: "kinn igenzura aho uherereye mu Rwanda ukoresheje GPS ya nyayo, igahita yanga konti zose ziva hanze y'igihugu cyangwa zikoresha amayeri.",
-  },
-  {
-    qEn: "How does the marriage room work?",
-    aEn: "The marriage room costs 4,000 RWF for two months. Access is activated after payment review.",
-    qRw: "Icyumba cy'abashaka gushyingirwa gikora gite?",
-    aRw: "Icyumba cy'abashaka gushyingirwa kigura 4,000 RWF mu mezi abiri. Gufungurirwa bibaho nyuma yo kugenzura ubwishyu.",
-  },
-  {
-    qEn: "Can I hide my profile from friends, coworkers, or exes?",
-    aEn: "Yes. Use 1-Tap Phone Contact Import in Privacy Settings to block specific numbers so you remain 100% mutually invisible, or enable Incognito Mode.",
-    qRw: "Nshobora guhisha umwirondoro wanjye inshuti cyangwa abavandimwe?",
-    aRw: "Yego. Hitamo nimero mu mazina ya telefone yawe muri Settings cyangwa ufungure Incognito Mode kugira ngo utagaragara.",
-  },
+const appUrl = "https://app.kinn.ink";
+const base = import.meta.env.BASE_URL;
+const photos = ["couple1.jpg", "couple2.jpg", "couple3.jpg", "couple4.jpg", "couple5.jpg", "couple6.jpg"].map((name) => base + "images/" + name);
+
+const experiences = [
+  { slug: "discover", no: "01", label: "DISCOVER", title: "Meet beyond the usual swipe.", body: "Find people through intentions, interests, languages and the details that make someone memorable.", icon: Compass, tone: "coral", visual: "discover" },
+  { slug: "social", no: "02", label: "KINN SOCIAL", title: "Your people. Your conversations. Your corner.", body: "A social space for stories, shared interests and conversations that can grow into something real.", icon: Users, tone: "mint", visual: "social" },
+  { slug: "privacy-safety", no: "03", label: "YOUR PRIVACY", title: "Be seen on your terms.", body: "Turn on Incognito, manage who can find you, and keep control of the moments when you want a little space.", icon: EyeOff, tone: "violet", visual: "privacy" },
+  { slug: "match-controls", no: "04", label: "SNOOZE & MATCH CONTROLS", title: "Pause the noise. Keep your peace.", body: "Need a break? Snooze is the softer way to step back. Return when you're ready, without making connection feel like a full-time job.", icon: PauseCircle, tone: "blue", visual: "snooze" },
+  { slug: "golden-bid", no: "05", label: "GOLDEN BID", title: "Make one bold move unforgettable.", body: "A standout signal for someone who really caught your attention. More intention, without skipping mutual interest.", icon: Sparkles, tone: "gold", visual: "golden" },
+  { slug: "rush", no: "06", label: "KINN RUSH", title: "Let the conversation do the talking.", body: "A little spontaneity, a focused conversation, and a mutual choice about what happens next.", icon: Flame, tone: "orange", visual: "rush" },
+  { slug: "group-dating", no: "07", label: "DOUBLE DATE & HANGOUTS", title: "Bring your friends into the story.", body: "Meet as pairs or bring a crew. Shared plans make first introductions feel lighter.", icon: Users, tone: "mint", visual: "groups" },
+  { slug: "voice-video-calls", no: "08", label: "VOICE & VIDEO", title: "Hear the smile. Feel the moment.", body: "Move from messages to private in-app voice and video conversations when it feels right.", icon: Video, tone: "violet", visual: "calls" },
 ];
+
+function PrimaryCTA({ children = "Explore KINN" }: { children?: React.ReactNode }) {
+  return <a href={appUrl} className="kinn-cta inline-flex items-center justify-center gap-3 rounded-full bg-[#F15D50] px-8 py-4 text-base font-extrabold text-white shadow-[0_14px_40px_rgba(241,93,80,.32)] transition duration-300 hover:-translate-y-1 hover:bg-[#df4c42] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#F15D50]">{children}<ArrowUpRight className="h-5 w-5"/></a>;
+}
+
+function MiniVisual({ kind }: { kind: string }) {
+  if (kind === "social") return <div className="kinn-social-ui">
+    <div className="flex items-center justify-between"><span className="font-serif text-xl font-bold text-[#2c2020]">KINN <span className="text-[#ef6254]">social</span></span><span className="rounded-full bg-[#e6f4ee] px-3 py-1 text-[10px] font-bold text-[#227b65]">YOUR COMMUNITY</span></div>
+    <div className="mt-5 grid grid-cols-[1.1fr_.9fr] gap-3">
+      <div className="relative overflow-hidden rounded-2xl"><img src={photos[1]} alt="Friends sharing a moment" className="h-44 w-full object-cover"/><span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#302526]">A moment worth sharing</span></div>
+      <div className="flex flex-col gap-3"><div className="rounded-2xl bg-[#fff0e8] p-3"><span className="text-[10px] font-bold uppercase tracking-widest text-[#d45b4e]">THE CONVERSATION</span><p className="mt-2 font-serif text-lg leading-tight text-[#302526]">What makes a place feel like home?</p><p className="mt-2 text-xs text-[#8a7472]">28 people joining in</p></div><div className="rounded-2xl bg-[#e8f2ed] p-3"><Users className="h-5 w-5 text-[#2c826c]"/><p className="mt-2 text-sm font-bold text-[#302526]">Find your circle</p><p className="text-xs text-[#786f6a]">Shared interests, real people.</p></div></div>
+    </div>
+    <div className="mt-4 flex items-center gap-2 text-xs font-bold text-[#6d5e5c]"><span className="h-2 w-2 rounded-full bg-[#ef6254]"/> STORIES <span className="h-2 w-2 rounded-full bg-[#2c826c]"/> COMMUNITY <span className="h-2 w-2 rounded-full bg-[#9a78ca]"/> INTERESTS</div>
+  </div>;
+  if (kind === "privacy") return <div className="kinn-phone-ui">
+    <div className="flex items-center justify-between"><span className="font-bold text-[#302526]">Your visibility</span><LockKeyhole className="h-5 w-5 text-[#7356a8]"/></div>
+    <div className="mt-5 space-y-3">
+      <div className="flex items-center gap-3 rounded-2xl bg-[#f2eafb] p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[#7959ac]"><EyeOff/></span><div className="flex-1"><p className="font-bold text-[#302526]">Incognito mode</p><p className="text-xs text-[#7b6e80]">Choose when you appear</p></div><span className="h-6 w-11 rounded-full bg-[#7959ac] p-1"><span className="ml-auto block h-4 w-4 rounded-full bg-white"/></span></div>
+      <div className="flex items-center gap-3 rounded-2xl bg-[#f8eee8] p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[#d65e50]"><ShieldCheck/></span><div><p className="font-bold text-[#302526]">Your boundaries</p><p className="text-xs text-[#7b6e80]">Block, report and manage access</p></div></div>
+      <div className="rounded-2xl border border-dashed border-[#d8c8d7] p-3 text-center text-xs font-semibold text-[#7959ac]">YOU'RE IN CONTROL · ALWAYS</div>
+    </div>
+  </div>;
+  if (kind === "snooze") return <div className="kinn-phone-ui text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-[#e6efff] text-[#5279c9]"><PauseCircle className="h-9 w-9"/></div><p className="mt-5 text-xs font-bold uppercase tracking-[.2em] text-[#5279c9]">A LITTLE BREATHING ROOM</p><h3 className="mt-2 font-serif text-3xl font-semibold text-[#302526]">Take your time.</h3><p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-[#756b70]">Snooze your discovery when life gets busy. Come back when you're ready.</p><div className="mt-5 rounded-full bg-[#5279c9] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-200">Snooze is your pause button</div></div>;
+  if (kind === "golden") return <div className="kinn-golden-ui"><div className="mx-auto grid h-20 w-20 place-items-center rounded-[1.8rem] bg-gradient-to-br from-[#ffe99a] to-[#e9a92e] text-[#79501a] shadow-xl shadow-amber-300/50"><Sparkles className="h-10 w-10"/></div><p className="mt-4 text-center text-[10px] font-black uppercase tracking-[.24em] text-[#a06a18]">GOLDEN BID</p><h3 className="mt-2 text-center font-serif text-3xl font-bold text-[#382718]">Stand out from the crowd.</h3><p className="mt-2 text-center text-sm text-[#866b4d]">One special signal. A mutual spark still makes the match.</p><div className="mt-5 rounded-full bg-[#33261b] px-5 py-3 text-center text-sm font-bold text-[#ffe7a0]">Send a Golden Bid <ArrowUpRight className="ml-1 inline h-4 w-4"/></div></div>;
+  if (kind === "rush") return <div className="kinn-phone-ui text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-[#fff0e3] text-[#f07a35]"><Flame className="h-9 w-9"/></div><p className="mt-5 text-xs font-bold uppercase tracking-[.2em] text-[#e87939]">KINN RUSH</p><h3 className="mt-2 font-serif text-3xl font-semibold text-[#302526]">No long intro. Just a real conversation.</h3><div className="mt-5 flex justify-center gap-2"><span className="rounded-full bg-[#fff0e3] px-3 py-2 text-xs font-bold text-[#bb683a]">Meet</span><span className="rounded-full bg-[#fff0e3] px-3 py-2 text-xs font-bold text-[#bb683a]">Talk</span><span className="rounded-full bg-[#fff0e3] px-3 py-2 text-xs font-bold text-[#bb683a]">Choose</span></div></div>;
+  if (kind === "groups") return <div className="kinn-phone-ui"><div className="flex items-center justify-between"><span className="font-bold text-[#302526]">Make it a group thing</span><Users className="text-[#25836d]"/></div><div className="mt-5 grid grid-cols-2 gap-3">{[photos[2], photos[3]].map((src, i)=><div key={src} className="overflow-hidden rounded-2xl bg-[#e9f4ed]"><img src={src} alt={i===0?"Friends together":"A shared outing"} className="h-28 w-full object-cover"/><p className="p-3 text-xs font-bold text-[#315d4e]">{i===0?"Double Date":"Group Hangout"}</p></div>)}</div><p className="mt-4 text-sm leading-6 text-[#766c70]">Bring your people. Meet their people. Let the good stories begin.</p></div>;
+  if (kind === "calls") return <div className="kinn-phone-ui text-center"><img src={photos[4]} alt="A warm shared moment" className="mx-auto h-32 w-32 rounded-full object-cover ring-8 ring-[#eee8f8]"/><p className="mt-4 font-serif text-2xl font-bold text-[#302526]">A voice changes everything.</p><div className="mt-5 flex justify-center gap-4"><span className="grid h-12 w-12 place-items-center rounded-full bg-[#e8e0f7] text-[#7356a8]"><Mic/></span><span className="grid h-12 w-12 place-items-center rounded-full bg-[#e1f1e9] text-[#27816a]"><Video/></span><span className="grid h-12 w-12 place-items-center rounded-full bg-[#fce6e1] text-[#d95d50]"><Heart/></span></div></div>;
+  return <div className="kinn-discover-ui"><img src={photos[0]} alt="A couple enjoying time together" className="h-52 w-full rounded-[1.5rem] object-cover"/><div className="mt-4 flex items-center justify-between"><div><p className="font-serif text-2xl font-bold text-[#302526]">Meet someone new.</p><p className="text-xs text-[#847779]">More than a first impression.</p></div><span className="grid h-12 w-12 place-items-center rounded-full bg-[#fde5df] text-[#e45c50]"><Heart className="fill-current"/></span></div><div className="mt-4 flex gap-2"><span className="rounded-full bg-[#fce9e3] px-3 py-2 text-xs font-bold text-[#b95449]">Shared interests</span><span className="rounded-full bg-[#e5f3ed] px-3 py-2 text-xs font-bold text-[#2b826b]">Intentional</span></div></div>;
+}
+
+function ExperienceCard({ item, index }: { item: typeof experiences[number]; index: number }) {
+  const Icon = item.icon;
+  return <Link href={"/features/" + item.slug} className={"kinn-experience-card group tone-" + item.tone + (index === 1 ? " kinn-social-card" : "")}>
+    <div className="relative z-10 flex items-center justify-between"><span className="text-[10px] font-black tracking-[.2em]">{item.no} / {item.label}</span><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/80 shadow-sm transition duration-300 group-hover:rotate-[-8deg] group-hover:scale-110"><Icon className="h-5 w-5"/></span></div>
+    <div className="kinn-card-visual"><MiniVisual kind={item.visual}/></div>
+    <div className="relative z-10 mt-6"><h3 className="max-w-lg font-serif text-3xl font-semibold leading-[1.05] tracking-tight md:text-4xl">{item.title}</h3><p className="mt-3 max-w-lg text-sm leading-6 opacity-75 md:text-base">{item.body}</p><span className="mt-5 inline-flex items-center gap-2 text-sm font-extrabold">Discover this feature <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"/></span></div>
+  </Link>;
+}
 
 export default function Home() {
   const { i18n } = useTranslation();
   const isRw = i18n.language === "rw";
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  const base = import.meta.env.BASE_URL;
-  const images = [
-    `${base}images/couple1.jpg`,
-    `${base}images/couple2.jpg`,
-    `${base}images/couple3.jpg`,
-    `${base}images/couple4.jpg`,
-    `${base}images/couple5.jpg`,
-    `${base}images/couple6.jpg`,
-  ];
-
-  return (
-    <main className="min-h-screen bg-night text-bone overflow-hidden">
-      {/* KINN EDITORIAL HERO */}
-      <section className="relative overflow-hidden bg-[#FFF1E8] text-[#241C1D] pt-24 pb-12 md:pt-28 md:pb-16">
-        <div className="absolute -top-32 -left-24 h-96 w-96 rounded-full bg-[#F3B7A7]/45 blur-3xl" />
-        <div className="absolute -bottom-36 right-0 h-[28rem] w-[28rem] rounded-full bg-[#B8A8DC]/35 blur-3xl" />
-        <div className="relative z-10 container mx-auto px-4 lg:px-8 max-w-7xl">
-          <div className="grid items-center gap-10 lg:grid-cols-[.92fr_1.08fr] lg:gap-14">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E95E4F]/25 bg-white/75 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#B7473D] shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-[#168C83]" />
-                {isRw ? "Aho abantu bahurira" : "A place for real connection"}
-              </div>
-              <h1 className="mt-7 font-serif text-5xl font-semibold leading-[1.02] tracking-[-.045em] text-[#241C1D] sm:text-6xl md:text-7xl">
-                {isRw ? <>Hura. Menyana. <span className="italic text-[#D94F43]">Uhuze.</span></> : <>Connection, with <span className="italic text-[#D94F43]">more meaning.</span></>}
-              </h1>
-              <p className="mt-6 max-w-xl text-base leading-8 text-[#655758] md:text-lg">
-                {isRw
-                  ? "KINN ni ahantu ho guhura n'abantu bashya, kuganira no kubaka umubano w'ukuri."
-                  : "Meet people with intention, start conversations that feel natural, and find your people—whether that becomes friendship, romance or community."}
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a href="https://app.kinn.ink" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#E95E4F] px-7 py-4 text-sm font-bold text-white shadow-xl shadow-[#E95E4F]/20 transition hover:-translate-y-0.5 hover:bg-[#D94F43]">
-                  {isRw ? "Injira muri KINN" : "Explore KINN"} <ArrowUpRight className="h-4 w-4" />
-                </a>
-                <Link href="/features" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D8C6BE] bg-white/80 px-7 py-4 text-sm font-bold text-[#302526] transition hover:border-[#E95E4F] hover:bg-white">
-                  {isRw ? "Menya uko ikora" : "See how it works"} <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-bold uppercase tracking-[.16em] text-[#8A7778]">
-                <span>Discover</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
-                <span>Conversations</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
-                <span>Community</span><span className="h-1 w-1 rounded-full bg-[#E95E4F]" />
-                <span>Trust</span>
-              </div>
-            </div>
-            <div className="relative mx-auto w-full max-w-[680px]">
-              <div className="absolute -inset-4 rotate-[-3deg] rounded-[2.4rem] bg-[#F2C6A7]" />
-              <div className="kinn-photo relative aspect-[4/4.2] overflow-hidden rounded-[2rem] border-[7px] border-white shadow-2xl shadow-[#6D4140]/15 sm:aspect-[5/4.2]">
-                <img src={images[0]} alt="KINN connection photography" className="h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#211819]/55 via-transparent to-transparent" />
-                <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-white">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[.2em] text-white/75">KINN / CONNECTION</p>
-                    <p className="mt-1 font-serif text-2xl leading-tight sm:text-3xl">{isRw ? "Inkuru nshya itangirira hano." : "Every connection has a beginning."}</p>
-                  </div>
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-[#D94F43] shadow-lg"><Heart className="h-5 w-5 fill-current" /></span>
-                </div>
-              </div>
-              <div className="absolute -bottom-5 -left-2 rounded-2xl border border-white/80 bg-white/95 px-4 py-3 shadow-xl sm:-left-7">
-                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#9A7774]">Made for connection</p>
-                <p className="mt-1 font-serif text-lg font-semibold text-[#302526]">Real people. Real possibilities.</p>
-              </div>
-              <div className="absolute -right-2 -top-5 grid h-16 w-16 rotate-12 place-items-center rounded-2xl bg-[#F4C84A] text-[#382B25] shadow-lg sm:-right-5">
-                <Sparkles className="h-7 w-7" />
-              </div>
-            </div>
-          </div>
+  return <main className="kinn-home min-h-screen overflow-hidden bg-[#fff9f3] text-[#302526]">
+    <section className="kinn-hero relative">
+      <div className="kinn-hero-orb kinn-orb-one"/><div className="kinn-hero-orb kinn-orb-two"/>
+      <div className="container relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-28 lg:grid-cols-[.9fr_1.1fr] lg:px-8 lg:pb-28 lg:pt-32">
+        <div className="max-w-2xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#e7c9bd] bg-white/80 px-4 py-2 text-[10px] font-black uppercase tracking-[.2em] text-[#b94f45] shadow-sm"><span className="h-2 w-2 animate-pulse rounded-full bg-[#27947f]"/>{isRw ? "Aho abantu bahurira" : "A new way to find your people"}</div>
+          <h1 className="mt-7 font-serif text-6xl font-semibold leading-[.94] tracking-[-.055em] sm:text-7xl lg:text-[5.7rem]">{isRw ? <>Hura. Menyana. <em className="text-[#ed6255]">Uhuze.</em></> : <>Your world.<br/>Your people.<br/><em className="text-[#ed6255]">Your KINN.</em></>}</h1>
+          <p className="mt-7 max-w-xl text-lg leading-8 text-[#6c5b5c] md:text-xl">{isRw ? "Hura n'abantu bashya, wifatanye n'umuryango mugari, kandi wubake umubano ku buryo bwawe." : "A whole new world of connection. Meet people, find your community, make bold moves and stay in control of your experience."}</p>
+          <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center"><PrimaryCTA>{isRw ? "Injira muri KINN" : "Step into KINN"}</PrimaryCTA><Link href="/features" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#d9c9c1] bg-white/75 px-7 py-4 text-sm font-extrabold text-[#423436] transition hover:-translate-y-1 hover:border-[#ed6255]">{isRw ? "Menya ibirimo" : "Explore every experience"} <ArrowRight className="h-4 w-4"/></Link></div>
+          <div className="mt-9 flex flex-wrap gap-x-5 gap-y-3 text-xs font-bold text-[#897779]"><span className="inline-flex items-center gap-2"><Heart className="h-4 w-4 text-[#ed6255]"/> Meaningful connection</span><span className="inline-flex items-center gap-2"><Users className="h-4 w-4 text-[#268b76]"/> Real community</span><span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#7959ac]"/> Your control</span></div>
         </div>
-      </section>
-
-      {/* BRAND PILLARS */}
-      <section className="border-y border-[#EADBD3] bg-white py-8 md:py-10">
-        <div className="container mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 text-center md:grid-cols-4 lg:px-8">
-          {[
-            { icon: <Heart className="h-5 w-5" />, title: isRw ? "Umubano" : "Meaningful connection", note: isRw ? "Guhuza abantu" : "Start with what matters", color: "text-[#E95E4F]", bg: "bg-[#FCE5DF]" },
-            { icon: <Users className="h-5 w-5" />, title: isRw ? "Umuryango" : "A wider community", note: isRw ? "Inshuti n'abantu bashya" : "More ways to meet", color: "text-[#168C83]", bg: "bg-[#DDF2EC]" },
-            { icon: <Mic className="h-5 w-5" />, title: isRw ? "Ibiganiro" : "Better conversations", note: isRw ? "Tangira ikiganiro" : "Find your natural rhythm", color: "text-[#7356A8]", bg: "bg-[#EEE7F8]" },
-            { icon: <ShieldCheck className="h-5 w-5" />, title: isRw ? "Igenzura" : "Your choices matter", note: isRw ? "Wowe ugena imipaka" : "Privacy and personal control", color: "text-[#B47A16]", bg: "bg-[#FBF0D8]" },
-          ].map((item) => (
-            <div key={item.title} className="flex flex-col items-center gap-2">
-              <span className={`grid h-11 w-11 place-items-center rounded-2xl ${item.bg} ${item.color}`}>{item.icon}</span>
-              <p className="text-sm font-bold text-[#302526]">{item.title}</p>
-              <p className="text-xs text-[#8A7778]">{item.note}</p>
-            </div>
-          ))}
+        <div className="kinn-hero-art relative mx-auto w-full max-w-[690px]">
+          <div className="kinn-hero-photo"><img src={photos[0]} alt="A real couple sharing a joyful moment"/><div className="absolute inset-0 bg-gradient-to-t from-[#1e1717]/60 via-transparent to-transparent"/><div className="absolute bottom-6 left-6 right-6 text-white"><span className="text-[10px] font-black uppercase tracking-[.22em] text-white/75">A WORLD OF POSSIBILITY</span><p className="mt-2 max-w-sm font-serif text-3xl leading-tight md:text-4xl">The best connections start with a hello.</p></div></div>
+          <div className="kinn-float-pill kinn-float-top"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#fff0e8] text-[#e65e51]"><Sparkles/></span><div><p className="text-xs font-black text-[#332627]">A little more magic</p><p className="text-[10px] text-[#897779]">In every interaction</p></div></div>
+          <div className="kinn-float-pill kinn-float-bottom"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#e5f3ed] text-[#25836d]"><ShieldCheck/></span><div><p className="text-xs font-black text-[#332627]">Your space. Your rules.</p><p className="text-[10px] text-[#897779]">Privacy is part of the design</p></div></div>
+          <div className="kinn-sparkle kinn-sparkle-one">✳</div><div className="kinn-sparkle kinn-sparkle-two">✦</div>
         </div>
-      </section>
-
-      {/* KINN DESTINATION DISCOVERY — every dedicated experience gets a meaningful preview */}
-      <section id="explore" className="py-24 bg-night relative">
-        <div className="container mx-auto px-4 lg:px-8 max-w-7xl">
-          <div className="max-w-3xl mb-14">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold text-xs font-bold uppercase tracking-widest mb-5">
-              {isRw ? "Menya isi ya KINN" : "Explore the KINN experience"}
-            </span>
-            <h2 className="font-serif text-4xl md:text-6xl font-bold text-bone leading-[1.05] mb-5">
-              {isRw ? "Hari byinshi byo guhura." : "More ways to make a connection."}
-            </h2>
-            <p className="text-bone-dim text-base md:text-lg leading-relaxed max-w-2xl">
-              {isRw
-                ? "Buri gice cya KINN gifite umwihariko wacyo. Hitamo icyo ushaka kumenya, urebe uko gikora n'uko cyagufasha."
-                : "Discover the parts of KINN that fit the way you want to connect. Each experience has its own story, details and guide."}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
-            {[
-              { slug: "discover", eyebrow: "01 / DISCOVER", title: isRw ? "Menya abantu bashya" : "Discover people", desc: isRw ? "Reba abantu bashobora guhuza n'ubuzima bwawe, ibyo ukunda n'indimi uvuga." : "Explore people through intentions, interests, languages and the details that make a connection feel natural.", icon: <Heart className="w-6 h-6" />, tone: "from-rose-400/20" },
-              { slug: "profiles", eyebrow: "02 / YOUR PROFILE", title: isRw ? "Erekana uwo uri we" : "Make your profile yours", desc: isRw ? "Sangiza inkuru yawe, amafoto, amajwi n'ibikuranga." : "Go beyond photos with prompts, voice, interests and the details people can actually connect with.", icon: <Sparkles className="w-6 h-6" />, tone: "from-fuchsia-400/20" },
-              { slug: "likes", eyebrow: "03 / LIKES", title: isRw ? "Menya abakugaragarije urukundo" : "See who's interested", desc: isRw ? "Reba abakukunze, usuzume imyirondoro yabo ku gihe cyawe." : "A clearer place to review incoming interest, admirers and standout Golden Bids.", icon: <Heart className="w-6 h-6" />, tone: "from-pink-400/20" },
-              { slug: "chat", eyebrow: "04 / CONVERSATIONS", title: isRw ? "Tangira ikiganiro gifite ireme" : "Start a better conversation", desc: isRw ? "Koresha ubutumwa, amajwi n'ibitekerezo bituma ikiganiro gikomeza." : "Move beyond a simple hello with prompts, reactions, voice notes and thoughtful date invitations.", icon: <Mic className="w-6 h-6" />, tone: "from-sky-400/20" },
-              { slug: "voice-video-calls", eyebrow: "05 / VOICE & VIDEO", title: isRw ? "Mumenyane imbonankubone" : "Feel closer, face to face", desc: isRw ? "Hamagara mu buryo bw'amajwi cyangwa amashusho utatanze nimero yawe." : "Meet in private in-app voice and video rooms without sharing your personal number.", icon: <Video className="w-6 h-6" />, tone: "from-violet-400/20" },
-              { slug: "social", eyebrow: "06 / KINN SOCIAL", title: isRw ? "Hura n'abantu mu muryango mugari" : "Connect beyond dating", desc: isRw ? "Sangiza ibitekerezo, inkuru n'ibiganiro n'abandi." : "Stories, shared interests and community conversations give connection room to grow.", icon: <Users className="w-6 h-6" />, tone: "from-emerald-400/20" },
-              { slug: "group-dating", eyebrow: "07 / DOUBLE DATES", title: isRw ? "Inshuti zihure n'izindi nshuti" : "Bring your people together", desc: isRw ? "Tegura Double Date cyangwa Group Hangout hamwe n'inshuti zawe." : "Pair up for a Double Date or bring a crew together for a shared Group Hangout.", icon: <Users className="w-6 h-6" />, tone: "from-lime-400/20" },
-              { slug: "rush", eyebrow: "08 / KINN RUSH", title: isRw ? "Reka ikiganiro kibanze" : "Let conversation come first", desc: isRw ? "Injira mu biganiro byihuse, uhitemo niba mwakomeza kumenyana." : "A scheduled blind speed-date experience where mutual choice decides what happens next.", icon: <Flame className="w-6 h-6" />, tone: "from-orange-400/20" },
-              { slug: "marriage-room", eyebrow: "09 / MARRIAGE ROOM", title: isRw ? "Ku bashaka umubano ukomeye" : "For serious intentions", desc: isRw ? "Ahantu hihariye ku bashaka umukunzi w'ubuzima." : "A focused space for people who are intentional about finding a life partner.", icon: <Trophy className="w-6 h-6" />, tone: "from-amber-400/20" },
-              { slug: "golden-bid", eyebrow: "10 / GOLDEN BID", title: isRw ? "Garagaza ko ushishikajwe" : "Make your interest stand out", desc: isRw ? "Ohereza ikimenyetso cyihariye ku muntu wifuza kumenya." : "A distinctive way to express special interest while keeping mutual matching in place.", icon: <Sparkles className="w-6 h-6" />, tone: "from-yellow-400/20" },
-              { slug: "secret-crush", eyebrow: "11 / SECRET CRUSH", title: isRw ? "Akabanga gashobora kuvamo urukundo" : "A private little spark", desc: isRw ? "Garagaza ko hari umuntu wagukoze ku mutima mu ibanga." : "A discreet signal that only becomes a reveal when interest is mutual.", icon: <EyeOff className="w-6 h-6" />, tone: "from-pink-400/20" },
-              { slug: "verification", eyebrow: "12 / VERIFICATION", title: isRw ? "Icyizere gitangirira hano" : "Trust starts with context", desc: isRw ? "Sobanukirwa ibimenyetso byo kwemeza konti n'uburyo bwo kwizerana." : "Understand profile verification, trust signals and the context behind member badges.", icon: <ShieldCheck className="w-6 h-6" />, tone: "from-cyan-400/20" },
-              { slug: "privacy-safety", eyebrow: "13 / PRIVACY & SAFETY", title: isRw ? "Wowe ugena imipaka yawe" : "Your boundaries, your control", desc: isRw ? "Menya uburyo bwo kurinda ubuzima bwawe bwite no gucunga abo muhura." : "Explore Incognito, visibility, blocking, reporting and the tools that help you stay in control.", icon: <Lock className="w-6 h-6" />, tone: "from-teal-400/20" },
-              { slug: "match-controls", eyebrow: "14 / MATCH CONTROLS", title: isRw ? "Tanga umwanya ku mubano" : "Give a connection room", desc: isRw ? "Genzura igihe, kongera igihe no gukomeza umubano." : "Understand match timing, extensions and the ways to keep a promising conversation moving.", icon: <Smartphone className="w-6 h-6" />, tone: "from-indigo-400/20" },
-            ].map((item) => (
-              <Link
-                key={item.slug}
-                href={"/features/" + item.slug}
-                className="group relative min-h-[260px] overflow-hidden rounded-[1.7rem] border border-divider bg-ink p-6 md:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:border-gold/55"
-              >
-                <div className={"absolute inset-0 bg-gradient-to-br " + item.tone + " to-transparent opacity-70 group-hover:opacity-100 transition-opacity"} />
-                <div className="relative z-10 flex items-start justify-between gap-4">
-                  <span className="text-[10px] md:text-xs font-bold tracking-[.16em] text-bone-dim">{item.eyebrow}</span>
-                  <span className="w-12 h-12 rounded-2xl bg-night/80 border border-divider flex items-center justify-center text-gold group-hover:scale-105 transition-transform">{item.icon}</span>
-                </div>
-                <div className="relative z-10 mt-12">
-                  <h3 className="font-serif text-2xl md:text-3xl font-bold text-bone leading-tight mb-3">{item.title}</h3>
-                  <p className="text-sm text-bone-dim leading-relaxed max-w-md">{item.desc}</p>
-                  <span className="inline-flex items-center gap-2 mt-6 text-sm font-bold text-gold">
-                    {isRw ? "Menya birambuye" : "Explore this experience"}
-                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-
-          <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl border border-divider bg-ink/70 p-6 md:p-8">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[.18em] text-gold mb-2">{isRw ? "Ukeneye ubufasha?" : "Need a hand?"}</p>
-              <h3 className="font-serif text-2xl md:text-3xl font-bold text-bone">{isRw ? "Dore ibisobanuro n'ubufasha bya KINN." : "Find answers, guidance and support."}</h3>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link href="/support" className="inline-flex items-center gap-2 rounded-full border border-divider px-5 py-3 text-sm font-semibold text-bone hover:border-gold/50">{isRw ? "Ubufasha" : "Support"} <ArrowUpRight className="w-4 h-4"/></Link>
-              <Link href="/features" className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-3 text-sm font-bold text-night">{isRw ? "Reba byose" : "All experiences"} <ArrowUpRight className="w-4 h-4"/></Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ENTERPRISE SAFETY & RWANDA GPS SHIELD */}
-      <section id="safety" className="py-24 bg-ink border-y border-divider relative overflow-hidden">
-        <div className="container mx-auto px-4 lg:px-8 max-w-6xl">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-widest">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{isRw ? "Umutekano n'Ubuzima Bwite" : "Zero-Bot & Physical Safety"}</span>
-              </span>
-              <h2 className="font-serif text-4xl md:text-5xl font-bold text-bone leading-tight">
-                {isRw ? "Abantu ba nyabo bari mu Rwanda gusa." : "100% real locals. Zero foreign bots."}
-              </h2>
-              <p className="text-bone-dim text-base leading-relaxed">
-                {isRw
-                  ? "kinn ikoresha GPS ya nyayo ikemeza ko uri mu Rwanda, ikaguha uburenganzira bwo guhisha inshuti zawe, ndetse no gusangiza aho uri mu gihe cyo guhura."
-                  : "Every account is anchored by hardware GPS geofencing inside Rwanda and mandatory Rwandan phone verification—eliminating fake overseas profiles."}
-              </p>
-
-              <div className="space-y-3 pt-2">
-                <SafetyRow
-                  icon={<Lock className="w-4 h-4 text-emerald-400" />}
-                  title={isRw ? "GPS yo mu Rwanda Gusa" : "Strict Rwanda GPS Geofence"}
-                  desc={isRw ? "Konti zose ziva hanze y'u Rwanda zirahagarikwa." : "Automatically blocks spoofed or foreign coordinates outside Rwanda."}
-                />
-                <SafetyRow
-                  icon={<EyeOff className="w-4 h-4 text-gold" />}
-                  title={isRw ? "Hisha Inshuti & Umuryango" : "1-Tap Phone Contact Shield"}
-                  desc={isRw ? "Funga nimero z'inshuti cyangwa abo mukorana mu kanya gato." : "Import contacts to stay 100% mutually invisible to friends, coworkers, and exes."}
-                />
-                <SafetyRow
-                  icon={<MapPin className="w-4 h-4 text-sky-400" />}
-                  title={isRw ? "Aho Uri & SOS ku Nshuti" : "Live Date Location & 1-Tap SOS"}
-                  desc={isRw ? "Reba iminota asigaje kugera aho muhurira nohereze SOS igihe bibaye ngombwa." : "Real-time walking ETA in chat plus 1-tap WhatsApp SOS GPS dispatch to your bestie."}
-                />
-              </div>
-            </div>
-
-            <div className="bg-night border border-divider rounded-3xl p-7 md:p-9 space-y-5 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-divider pb-4">
-                <span className="text-xs font-mono uppercase tracking-wider text-emerald-400">
-                  ● GPS SHIELD ACTIVE
-                </span>
-                <span className="text-xs font-semibold text-bone-dim">RWANDA (-2.84° to -1.04°)</span>
-              </div>
-              <div className="space-y-3">
-                <div className="p-4 rounded-2xl bg-ink border border-emerald-500/30 flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-bone">📍 Kimihurura, Gasabo</div>
-                    <div className="text-xs text-bone-dim">Hardware GPS Verified · ✓</div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">
-                    ALLOWED
-                  </span>
-                </div>
-                <div className="p-4 rounded-2xl bg-ink border border-divider flex items-center justify-between opacity-75">
-                  <div>
-                    <div className="text-sm font-bold text-bone">📍 UR Huye Campus, Huye</div>
-                    <div className="text-xs text-bone-dim">Smart Travel Shift Detected</div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-400 text-xs font-bold">
-                    SYNCED
-                  </span>
-                </div>
-                <div className="p-4 rounded-2xl bg-ink border border-[#FF6B6B]/30 flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-[#FF6B6B]">🚫 Foreign / Spoofed IP-GPS</div>
-                    <div className="text-xs text-bone-dim">403 LOCATION_UNSUPPORTED</div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#FF6B6B]/15 text-[#FF6B6B] text-xs font-bold">
-                    BLOCKED
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Marriage room membership */}
-      <section id="pricing" className="py-24 bg-night">
-        <div className="container mx-auto px-4 lg:px-8 max-w-5xl">
-          <div className="text-center mb-14">
-            <span className="inline-block px-3.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold text-xs font-bold uppercase tracking-widest mb-4">
-              {isRw ? "Gushyingirwa" : "Marriage"}
-            </span>
-            <h2 className="font-serif text-4xl md:text-5xl font-bold text-bone mb-4">
-              {isRw ? "Icyumba cy'abashaka gushyingirwa" : "Marriage room"}
-            </h2>
-            <p className="text-bone-dim text-base">
-              {isRw
-                ? "4,000 RWF mu mezi abiri."
-                : "4,000 RWF for two months."}
-            </p>
-          </div>
-
-          <div className="mx-auto max-w-md rounded-3xl border border-gold/40 bg-ink p-8 text-center">
-            <div className="font-serif text-4xl font-bold text-bone">4,000 RWF</div>
-            <p className="mt-2 text-sm text-bone-dim">{isRw ? "Amezi 2" : "2 months"}</p>
-            <a href="https://app.kinn.ink" className="mt-6 inline-flex rounded-full bg-gold px-7 py-3 text-sm font-bold text-night">
-              {isRw ? "Fungura kinn" : "Open kinn"}
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ SECTION */}
-      <section id="faq" className="py-20 bg-ink border-t border-divider">
-        <div className="container mx-auto px-4 lg:px-8 max-w-3xl">
-          <h2 className="font-serif text-3xl md:text-4xl font-bold text-bone text-center mb-10">
-            {isRw ? "Ibibazo Bikunze Kubazwa" : "Frequently Asked Questions"}
-          </h2>
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={idx} className="bg-night border border-divider rounded-2xl overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full px-6 py-4 flex items-center justify-between text-left cursor-pointer"
-                  >
-                    <span className="font-semibold text-sm md:text-base text-bone">
-                      {isRw ? item.qRw : item.qEn}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-gold transition-transform ${isOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-6 pb-4 text-sm text-bone-dim leading-relaxed">
-                      {isRw ? item.aRw : item.aEn}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* INSTALL / CTA SECTION */}
-      <section id="install" className="py-24 bg-night border-t border-divider relative overflow-hidden">
-        <div className="container mx-auto px-4 lg:px-8 relative z-10">
-          <div className="max-w-4xl mx-auto bg-ink border border-gold/30 rounded-3xl p-8 md:p-16 text-center shadow-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono mb-4">
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>Android APK · iOS PWA · Web App</span>
-            </div>
-            <h2 className="font-serif text-4xl md:text-5xl font-bold text-bone mb-5">
-              {isRw ? "Witeguye guhura n'uwawe?" : "Ready to meet your person?"}
-            </h2>
-            <p className="text-bone-dim text-base md:text-lg mb-10 max-w-2xl mx-auto">
-              {isRw
-                ? "Fungura kinn muri browser cyangwa ukuremo Android APK kuri telefone yawe."
-                : "Join verified daters across Kigali, Huye, Rubavu, and Musanze in under 60 seconds."}
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a
-                href="https://app.kinn.ink"
-                className="bg-gold text-night hover:bg-gold/90 font-bold px-8 py-4 text-base rounded-full inline-flex items-center justify-center gap-2 transition-all shadow-lg w-full sm:w-auto"
-              >
-                <span>{isRw ? "Fungura Web App" : "Open Web App"}</span>
-                <ArrowUpRight className="w-5 h-5" />
-              </a>
-              <Link
-                href="/download"
-                className="bg-ink-raised border border-divider text-bone hover:border-gold/50 font-bold px-8 py-4 text-base rounded-full inline-flex items-center justify-center gap-2.5 transition-all w-full sm:w-auto"
-              >
-                <Download className="w-5 h-5 text-gold" />
-                <span>{isRw ? "Kuramo Android APK" : "Download Android APK"}</span>
-              </Link>
-              <PwaInstallButton className="px-8 py-4 text-base w-full sm:w-auto rounded-full" />
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-function FeatureCard({
-  icon,
-  badge,
-  title,
-  desc,
-}: {
-  icon: React.ReactNode;
-  badge: string;
-  title: string;
-  desc: string;
-}) {
-  const destinations: Record<string, string> = {
-    Discovery: "discover", "Live Event": "rush", Leaderboard: "discover",
-    "Chat Playground": "chat", Admirers: "secret-crush", "Intent Badges": "profiles",
-    "Group dating": "group-dating", "Voice & Video": "voice-video-calls", "Golden Bid": "golden-bid",
-  };
-  return (
-    <Link href={"/features/" + (destinations[badge] ?? "discover")} className="block p-7 rounded-3xl bg-ink border border-divider hover:border-gold/50 hover:-translate-y-1 transition-all duration-300 flex flex-col gap-3 group">
-      <div className="flex items-center justify-between">
-        <div className="w-10 h-10 rounded-2xl bg-night border border-divider flex items-center justify-center">
-          {icon}
-        </div>
-        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-night border border-divider text-bone-dim">
-          {badge}
-        </span>
       </div>
-      <h3 className="font-serif text-xl font-bold text-bone mt-1">{title}</h3>
-      <p className="text-sm text-bone-dim leading-relaxed">{desc}</p>
-      <span className="inline-flex items-center gap-2 text-xs font-bold text-gold mt-2">Explore feature <ArrowUpRight className="w-3.5 h-3.5"/></span>
-    </Link>
-  );
-}
+      <div className="kinn-marquee" aria-label="Discover, connect, express yourself, take control"><div className="kinn-marquee-track">{Array.from({length:2}).map((_,i)=><span key={i}>DISCOVER <b>✳</b> CONNECT <b>✳</b> BE YOURSELF <b>✳</b> FIND YOUR PEOPLE <b>✳</b> TAKE CONTROL <b>✳</b> MAKE A BOLD MOVE <b>✳</b></span>)}</div></div>
+    </section>
 
-function SafetyRow({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
-  return (
-    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-night/60 border border-divider">
-      <div className="mt-0.5 shrink-0">{icon}</div>
-      <div>
-        <div className="text-sm font-bold text-bone">{title}</div>
-        <div className="text-xs text-bone-dim mt-0.5">{desc}</div>
+    <section className="kinn-intro-section px-4 py-20 md:py-28">
+      <div className="mx-auto max-w-7xl">
+        <div className="grid gap-8 md:grid-cols-[.8fr_1.2fr] md:items-end"><div><p className="kinn-eyebrow">NOT JUST ANOTHER SOCIAL APP</p><h2 className="mt-4 max-w-md font-serif text-4xl font-semibold leading-tight md:text-5xl">Connection has more than one shape.</h2></div><p className="max-w-2xl text-lg leading-8 text-[#746466]">Maybe it's a new friend. Maybe it's a spark. Maybe it's a community that feels like yours. KINN gives every kind of connection room to happen.</p></div>
+        <div className="mt-12 grid gap-4 md:grid-cols-3"><div className="kinn-pillar pillar-coral"><Heart/><h3>Find your spark</h3><p>Discover people with more context and more intention.</p></div><div className="kinn-pillar pillar-mint"><Users/><h3>Find your people</h3><p>Join conversations, share moments and grow your circle.</p></div><div className="kinn-pillar pillar-violet"><ShieldCheck/><h3>Stay in your power</h3><p>Shape your visibility and choose your own pace.</p></div></div>
       </div>
-    </div>
-  );
+    </section>
+
+    <section id="experiences" className="kinn-experiences-section px-4 py-20 md:py-28">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between"><div className="max-w-2xl"><p className="kinn-eyebrow">THE KINN EXPERIENCE</p><h2 className="mt-4 font-serif text-5xl font-semibold leading-[1.02] tracking-tight md:text-6xl">Little details.<br/><em className="text-[#ed6255]">Big difference.</em></h2><p className="mt-5 max-w-xl text-base leading-7 text-[#76686a] md:text-lg">Explore the experiences that make KINN feel different. Each one opens into its own guide, so you can see exactly what it's about.</p></div><Link href="/features" className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#d8c9c2] bg-white px-5 py-3 text-sm font-extrabold transition hover:border-[#ed6255] md:self-auto">See all features <ArrowUpRight className="h-4 w-4"/></Link></div>
+        <div className="grid gap-5 lg:grid-cols-2">{experiences.map((item,index)=><ExperienceCard key={item.slug} item={item} index={index}/>)}</div>
+      </div>
+    </section>
+
+    <section className="kinn-social-feature relative overflow-hidden px-4 py-20 md:py-28">
+      <div className="absolute -right-32 top-0 h-96 w-96 rounded-full bg-[#a7d7c3]/30 blur-3xl"/><div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1fr_1fr]">
+        <div className="relative order-2 lg:order-1"><div className="kinn-social-showcase"><img src={photos[1]} alt="Friends enjoying a shared moment" className="h-72 w-full rounded-[2rem] object-cover md:h-[26rem]"/><div className="kinn-social-note"><span className="text-[10px] font-black uppercase tracking-[.18em] text-[#24836c]">KINN SOCIAL</span><p className="mt-2 font-serif text-2xl font-semibold text-[#302526]">The conversation doesn't stop at hello.</p><p className="mt-2 text-sm leading-6 text-[#75686a]">Share a moment. Find your circle. Be part of something.</p></div></div></div>
+        <div className="relative order-1 lg:order-2"><p className="kinn-eyebrow">A SOCIAL WORLD THAT FEELS ALIVE</p><h2 className="mt-4 font-serif text-5xl font-semibold leading-[1.02] md:text-6xl">Not just profiles.<br/><em className="text-[#26866f]">A whole community.</em></h2><p className="mt-6 max-w-xl text-lg leading-8 text-[#6d6062]">KINN Social gives people more ways to show up. Follow the stories, join the conversations, discover shared interests and let connections happen naturally — without every interaction needing to start with a match.</p><ul className="mt-7 space-y-3 text-sm font-semibold text-[#4c4143]"><li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#e1f1e9] text-[#26866f]"><Sparkles className="h-4 w-4"/></span> Stories and moments worth sharing</li><li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#fff0e8] text-[#e45d50]"><MessageCircle className="h-4 w-4"/></span> Conversations around shared interests</li><li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#eee8f8] text-[#7959ac]"><Users className="h-4 w-4"/></span> More ways to find your people</li></ul><Link href="/features/social" className="kinn-cta mt-9 inline-flex items-center gap-3 rounded-full bg-[#267f6b] px-7 py-4 font-extrabold text-white shadow-xl shadow-emerald-900/15 transition hover:-translate-y-1 hover:bg-[#1e6e5c]">Step into KINN Social <ArrowUpRight/></Link></div>
+      </div>
+    </section>
+
+    <section className="kinn-install-section px-4 py-20 md:py-28">
+      <div className="kinn-install-card mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] px-6 py-14 text-center md:px-12 md:py-20">
+        <div className="relative z-10 mx-auto max-w-3xl"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-white/15 text-white backdrop-blur"><Smartphone className="h-8 w-8"/></div><p className="mt-6 text-xs font-black uppercase tracking-[.24em] text-white/75">YOUR NEXT CHAPTER STARTS HERE</p><h2 className="mt-4 font-serif text-5xl font-semibold leading-[1.02] text-white md:text-7xl">Ready to see what<br/><em className="text-[#ffe49b]">KINN feels like?</em></h2><p className="mx-auto mt-6 max-w-xl text-base leading-7 text-white/80 md:text-lg">Don't just read about it. Step inside, explore the experience and find your people.</p><div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row"><a href={appUrl} className="kinn-install-cta inline-flex items-center justify-center gap-3 rounded-full bg-white px-8 py-4 text-base font-black text-[#d94f45] shadow-2xl transition hover:-translate-y-1 hover:bg-[#fff1e8]">Explore KINN now <ArrowUpRight/></a><Link href="/download" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-8 py-4 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/20">Get the app <ArrowUpRight className="h-4 w-4"/></Link><PwaInstallButton className="rounded-full px-7 py-4 text-base"/></div><p className="mt-6 text-xs text-white/55">A better way to meet. At your pace.</p></div>
+      </div>
+    </section>
+  </main>;
 }
