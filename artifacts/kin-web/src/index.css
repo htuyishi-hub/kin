@@ -10,6 +10,15 @@
   --color-border: var(--divider);
   --color-input: var(--divider);
   --color-ring: var(--gold);
+  --color-night: var(--night);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-gold: var(--gold);
+  --color-bone: var(--bone);
+  --color-bone-dim: var(--bone-dim);
+  --color-bone-ghost: var(--bone-ghost);
+  --color-trust: var(--trust);
+  --color-divider: var(--divider);
 
   --color-card: var(--ink);
   --color-card-foreground: var(--bone);
@@ -39,17 +48,18 @@
 }
 
 :root {
-  --night: #101010;
-  --ink: #1D1D1D;
-  --ink-raised: #292929;
-  --trust: #FFC629;
-  --trust-dim: #D99D00;
-  --gold: #FFC629;
-  --bone: #F7F5EF;
-  --bone-dim: #B7B4AC;
-  --bone-ghost: #6F6B63;
-  --teal-mid: #1D9E75;
-  --divider: #353535;
+  /* KINN's brighter editorial palette: warm paper, ink, coral and jewel accents */
+  --night: #FFF8F1;
+  --ink: #FFFFFF;
+  --ink-raised: #F8EDE5;
+  --trust: #E95E4F;
+  --trust-dim: #C84943;
+  --gold: #E95E4F;
+  --bone: #241C1D;
+  --bone-dim: #66595A;
+  --bone-ghost: #958789;
+  --teal-mid: #168C83;
+  --divider: #EADBD3;
 
   --background: var(--night);
   --foreground: var(--bone);
@@ -69,7 +79,7 @@
     @apply border-border;
   }
   body {
-    @apply font-sans antialiased bg-[#101010] text-[#F7F5EF];
+    @apply font-sans antialiased;
     background-color: var(--night);
     color: var(--bone);
   }
@@ -171,4 +181,31 @@
   .kin-fade-in {
     animation: none;
   }
+}
+
+
+/* KINN editorial colour system and accessible motion */
+.kinn-page-glow {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(233, 94, 79, .13), transparent 28rem),
+    radial-gradient(circle at 88% 22%, rgba(86, 59, 145, .10), transparent 26rem),
+    radial-gradient(circle at 52% 92%, rgba(22, 140, 131, .09), transparent 30rem);
+}
+.kinn-photo {
+  isolation: isolate;
+  overflow: hidden;
+  background: #eadbd3;
+}
+.kinn-photo img {
+  transition: transform 900ms cubic-bezier(.2,.7,.2,1);
+}
+.kinn-photo:hover img {
+  transform: scale(1.035);
+}
+::selection {
+  color: #fff;
+  background: #E95E4F;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kinn-photo img { transition: none; }
 }
