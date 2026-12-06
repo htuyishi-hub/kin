@@ -194,90 +194,71 @@ export default function Home() {
         </div>
       </section>
 
-      {/* BENTO FEATURE ARCHITECTURE */}
-      <section id="features" className="py-24 bg-night relative">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center mb-16">
-            <span className="inline-block px-3.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold text-xs font-bold uppercase tracking-widest mb-4">
-              {isRw ? "Ibyiza bya kinn" : "Platform Architecture"}
+      {/* KINN DESTINATION DISCOVERY — every dedicated experience gets a meaningful preview */}
+      <section id="explore" className="py-24 bg-night relative">
+        <div className="container mx-auto px-4 lg:px-8 max-w-7xl">
+          <div className="max-w-3xl mb-14">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold text-xs font-bold uppercase tracking-widest mb-5">
+              {isRw ? "Menya isi ya KINN" : "Explore the KINN experience"}
             </span>
-            <h2 className="font-serif text-4xl md:text-5xl font-bold text-bone mb-4">
-              {isRw ? "Byubakiwe u Rwanda rw'iki gihe." : "Engineered for authentic Rwandan connections."}
+            <h2 className="font-serif text-4xl md:text-6xl font-bold text-bone leading-[1.05] mb-5">
+              {isRw ? "Hari byinshi byo guhura." : "More ways to make a connection."}
             </h2>
-            <p className="text-bone-dim text-base md:text-lg">
+            <p className="text-bone-dim text-base md:text-lg leading-relaxed max-w-2xl">
               {isRw
-                ? "Kuva ku kwerekana amafoto nka Story kugeza ku biganiro byihuse bya saa mbiri z'ijoro."
-                : "Every interaction is fast, intentional, and designed to turn online matches into safe real-world Kigali dates."}
+                ? "Buri gice cya KINN gifite umwihariko wacyo. Hitamo icyo ushaka kumenya, urebe uko gikora n'uko cyagufasha."
+                : "Discover the parts of KINN that fit the way you want to connect. Each experience has its own story, details and guide."}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            <FeatureCard
-              icon={<Heart className="w-5 h-5 text-[#FF6B6B]" />}
-              badge="Discovery"
-              title={isRw ? "Ikarita & Voice Bio 15s" : "Interactive Deck & 15s Voice Bio"}
-              desc={isRw
-                ? "Kanda ku mafoto urebe umwirondoro wuzuye n'amajwi magufi."
-                : "Browse profile photos, listen to short voice bios, and check availability."}
-            />
-            <FeatureCard
-              icon={<Flame className="w-5 h-5 text-[#FF6B6B]" />}
-              badge="Live Event"
-              title={isRw ? "8 PM Rush Blind Date" : "The 8 PM Rush Blind Date"}
-              desc={isRw
-                ? "Iminota 3 yo kuganira amafoto ahishwe. Mwahuriza hamwe, amafoto agahita afunguka."
-                : "3-minute live blind chat every evening. Photos stay blurred until both tap Reveal & Match at 0:00."}
-            />
-            <FeatureCard
-              icon={<Trophy className="w-5 h-5 text-gold" />}
-              badge="Leaderboard"
-              title={isRw ? "Abakunzwe muri Kaminuza n'Umujyi" : "Most Wanted Campus & City Podium"}
-              desc={isRw
-                ? "Tora buri munsi utere inkunga abantu ukunda."
-                : "Daily votes and community rankings across Kigali, Huye, and other cities."}
-            />
-            <FeatureCard
-              icon={<Mic className="w-5 h-5 text-sky-400" />}
-              badge="Chat Playground"
-              title={isRw ? "Ikiganiro gishyushye & Date Spots" : "Rich Chat & Kigali Date Spots"}
-              desc={isRw
-                ? "Amajwi y'amasegonda 60, umukino w'ibibazo, n'ubutumire bwo guhurira ahantu heza i Kigali."
-                : "60s voice notes, mystery question games, message reactions, ⚡ Nudge, and 1-tap Kigali date spot invites."}
-            />
-            <FeatureCard
-              icon={<Sparkles className="w-5 h-5 text-gold" />}
-              badge="Admirers"
-              title={isRw ? "Menya uwagukunze n'uwagushakishije" : "Secret Admirers & Name Search Reveal"}
-              desc={isRw
-                ? "Reba abagukunze n'abashakishije izina ryawe."
-                : "See people who liked your profile or searched your name."}
-            />
-            <FeatureCard
-              icon={<Sparkles className="w-5 h-5 text-gold" />}
-              badge="Golden Bid"
-              title={isRw ? "Golden Bid" : "Make your interest stand out"}
-              desc={isRw ? "Ohereza ikimenyetso cyihariye cy'uko ushaka kumenyana." : "Send a standout signal to someone you are especially interested in."}
-            />
-            <FeatureCard
-              icon={<Users className="w-5 h-5 text-emerald-400" />}
-              badge="Group dating"
-              title={isRw ? "Guhurira mu matsinda" : "Bring your friends. Meet their friends."}
-              desc={isRw ? "Tegura itsinda ry'inshuti muhure n'andi matsinda." : "Create a crew, meet other groups, chat together and plan a group date."}
-            />
-            <FeatureCard
-              icon={<Video className="w-5 h-5 text-sky-400" />}
-              badge="Voice & Video"
-              title={isRw ? "Hamagara mu buryo bw'amajwi cyangwa amashusho" : "Voice & Video Calls"}
-              desc={isRw ? "Ganira n'uwo mwahuye mu buryo bwihariye." : "Meet face-to-face in private in-app voice and video rooms."}
-            />
-            <FeatureCard
-              icon={<MapPin className="w-5 h-5 text-emerald-400" />}
-              badge="Intent Badges"
-              title={isRw ? "Abanyeshuri & Abakozi 18+" : "Open to All Verified Adults"}
-              desc={isRw
-                ? "Abanyeshuri ba UR bafite ikirango cyabo, abakozi n'abarangije kwiga nabo bakinjira nta mbogamizi."
-                : "Clear Marriage, Serious Dating, and Casual badges—welcoming both university students and working professionals."}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
+            {[
+              { slug: "discover", eyebrow: "01 / DISCOVER", title: isRw ? "Menya abantu bashya" : "Discover people", desc: isRw ? "Reba abantu bashobora guhuza n'ubuzima bwawe, ibyo ukunda n'indimi uvuga." : "Explore people through intentions, interests, languages and the details that make a connection feel natural.", icon: <Heart className="w-6 h-6" />, tone: "from-rose-400/20" },
+              { slug: "profiles", eyebrow: "02 / YOUR PROFILE", title: isRw ? "Erekana uwo uri we" : "Make your profile yours", desc: isRw ? "Sangiza inkuru yawe, amafoto, amajwi n'ibikuranga." : "Go beyond photos with prompts, voice, interests and the details people can actually connect with.", icon: <Sparkles className="w-6 h-6" />, tone: "from-fuchsia-400/20" },
+              { slug: "likes", eyebrow: "03 / LIKES", title: isRw ? "Menya abakugaragarije urukundo" : "See who's interested", desc: isRw ? "Reba abakukunze, usuzume imyirondoro yabo ku gihe cyawe." : "A clearer place to review incoming interest, admirers and standout Golden Bids.", icon: <Heart className="w-6 h-6" />, tone: "from-pink-400/20" },
+              { slug: "chat", eyebrow: "04 / CONVERSATIONS", title: isRw ? "Tangira ikiganiro gifite ireme" : "Start a better conversation", desc: isRw ? "Koresha ubutumwa, amajwi n'ibitekerezo bituma ikiganiro gikomeza." : "Move beyond a simple hello with prompts, reactions, voice notes and thoughtful date invitations.", icon: <Mic className="w-6 h-6" />, tone: "from-sky-400/20" },
+              { slug: "voice-video-calls", eyebrow: "05 / VOICE & VIDEO", title: isRw ? "Mumenyane imbonankubone" : "Feel closer, face to face", desc: isRw ? "Hamagara mu buryo bw'amajwi cyangwa amashusho utatanze nimero yawe." : "Meet in private in-app voice and video rooms without sharing your personal number.", icon: <Video className="w-6 h-6" />, tone: "from-violet-400/20" },
+              { slug: "social", eyebrow: "06 / KINN SOCIAL", title: isRw ? "Hura n'abantu mu muryango mugari" : "Connect beyond dating", desc: isRw ? "Sangiza ibitekerezo, inkuru n'ibiganiro n'abandi." : "Stories, shared interests and community conversations give connection room to grow.", icon: <Users className="w-6 h-6" />, tone: "from-emerald-400/20" },
+              { slug: "group-dating", eyebrow: "07 / DOUBLE DATES", title: isRw ? "Inshuti zihure n'izindi nshuti" : "Bring your people together", desc: isRw ? "Tegura Double Date cyangwa Group Hangout hamwe n'inshuti zawe." : "Pair up for a Double Date or bring a crew together for a shared Group Hangout.", icon: <Users className="w-6 h-6" />, tone: "from-lime-400/20" },
+              { slug: "rush", eyebrow: "08 / KINN RUSH", title: isRw ? "Reka ikiganiro kibanze" : "Let conversation come first", desc: isRw ? "Injira mu biganiro byihuse, uhitemo niba mwakomeza kumenyana." : "A scheduled blind speed-date experience where mutual choice decides what happens next.", icon: <Flame className="w-6 h-6" />, tone: "from-orange-400/20" },
+              { slug: "marriage-room", eyebrow: "09 / MARRIAGE ROOM", title: isRw ? "Ku bashaka umubano ukomeye" : "For serious intentions", desc: isRw ? "Ahantu hihariye ku bashaka umukunzi w'ubuzima." : "A focused space for people who are intentional about finding a life partner.", icon: <Trophy className="w-6 h-6" />, tone: "from-amber-400/20" },
+              { slug: "golden-bid", eyebrow: "10 / GOLDEN BID", title: isRw ? "Garagaza ko ushishikajwe" : "Make your interest stand out", desc: isRw ? "Ohereza ikimenyetso cyihariye ku muntu wifuza kumenya." : "A distinctive way to express special interest while keeping mutual matching in place.", icon: <Sparkles className="w-6 h-6" />, tone: "from-yellow-400/20" },
+              { slug: "secret-crush", eyebrow: "11 / SECRET CRUSH", title: isRw ? "Akabanga gashobora kuvamo urukundo" : "A private little spark", desc: isRw ? "Garagaza ko hari umuntu wagukoze ku mutima mu ibanga." : "A discreet signal that only becomes a reveal when interest is mutual.", icon: <EyeOff className="w-6 h-6" />, tone: "from-pink-400/20" },
+              { slug: "verification", eyebrow: "12 / VERIFICATION", title: isRw ? "Icyizere gitangirira hano" : "Trust starts with context", desc: isRw ? "Sobanukirwa ibimenyetso byo kwemeza konti n'uburyo bwo kwizerana." : "Understand profile verification, trust signals and the context behind member badges.", icon: <ShieldCheck className="w-6 h-6" />, tone: "from-cyan-400/20" },
+              { slug: "privacy-safety", eyebrow: "13 / PRIVACY & SAFETY", title: isRw ? "Wowe ugena imipaka yawe" : "Your boundaries, your control", desc: isRw ? "Menya uburyo bwo kurinda ubuzima bwawe bwite no gucunga abo muhura." : "Explore Incognito, visibility, blocking, reporting and the tools that help you stay in control.", icon: <Lock className="w-6 h-6" />, tone: "from-teal-400/20" },
+              { slug: "match-controls", eyebrow: "14 / MATCH CONTROLS", title: isRw ? "Tanga umwanya ku mubano" : "Give a connection room", desc: isRw ? "Genzura igihe, kongera igihe no gukomeza umubano." : "Understand match timing, extensions and the ways to keep a promising conversation moving.", icon: <Smartphone className="w-6 h-6" />, tone: "from-indigo-400/20" },
+            ].map((item) => (
+              <Link
+                key={item.slug}
+                href={"/features/" + item.slug}
+                className="group relative min-h-[260px] overflow-hidden rounded-[1.7rem] border border-divider bg-ink p-6 md:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:border-gold/55"
+              >
+                <div className={"absolute inset-0 bg-gradient-to-br " + item.tone + " to-transparent opacity-70 group-hover:opacity-100 transition-opacity"} />
+                <div className="relative z-10 flex items-start justify-between gap-4">
+                  <span className="text-[10px] md:text-xs font-bold tracking-[.16em] text-bone-dim">{item.eyebrow}</span>
+                  <span className="w-12 h-12 rounded-2xl bg-night/80 border border-divider flex items-center justify-center text-gold group-hover:scale-105 transition-transform">{item.icon}</span>
+                </div>
+                <div className="relative z-10 mt-12">
+                  <h3 className="font-serif text-2xl md:text-3xl font-bold text-bone leading-tight mb-3">{item.title}</h3>
+                  <p className="text-sm text-bone-dim leading-relaxed max-w-md">{item.desc}</p>
+                  <span className="inline-flex items-center gap-2 mt-6 text-sm font-bold text-gold">
+                    {isRw ? "Menya birambuye" : "Explore this experience"}
+                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl border border-divider bg-ink/70 p-6 md:p-8">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-gold mb-2">{isRw ? "Ukeneye ubufasha?" : "Need a hand?"}</p>
+              <h3 className="font-serif text-2xl md:text-3xl font-bold text-bone">{isRw ? "Dore ibisobanuro n'ubufasha bya KINN." : "Find answers, guidance and support."}</h3>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/support" className="inline-flex items-center gap-2 rounded-full border border-divider px-5 py-3 text-sm font-semibold text-bone hover:border-gold/50">{isRw ? "Ubufasha" : "Support"} <ArrowUpRight className="w-4 h-4"/></Link>
+              <Link href="/features" className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-3 text-sm font-bold text-night">{isRw ? "Reba byose" : "All experiences"} <ArrowUpRight className="w-4 h-4"/></Link>
+            </div>
           </div>
         </div>
       </section>
