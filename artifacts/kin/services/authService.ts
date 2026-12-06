@@ -181,7 +181,7 @@ export async function signInWithGoogle(): Promise<AuthResult> {
 export async function signUpWithPassword(
   email: string,
   password: string,
-  role?: string
+  _role?: string
 ): Promise<AuthResult> {
   const normalized = email.trim().toLowerCase();
 
@@ -207,7 +207,6 @@ export async function signUpWithPassword(
       options: {
         data: {
           lang,
-          role: role || 'student',
         },
       },
     });
