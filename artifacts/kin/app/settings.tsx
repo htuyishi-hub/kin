@@ -23,11 +23,14 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 }
 
 function SettingRow({ icon, title, description, children, onPress }: { icon: keyof typeof Feather.glyphMap; title: string; description?: string; children?: React.ReactNode; onPress?: () => void }) {
-  return <TouchableOpacity disabled={!onPress} onPress={onPress} activeOpacity={0.75} style={styles.row}>
+  const content = <>
     <Feather name={icon} size={19} color={Colors.boneDim} />
     <View style={styles.rowText}><Text style={styles.rowTitle}>{title}</Text>{description ? <Text style={styles.rowDescription}>{description}</Text> : null}</View>
     {children ?? (onPress ? <Feather name="chevron-right" size={18} color={Colors.boneDim} /> : null)}
-  </TouchableOpacity>;
+  </>;
+  return onPress
+    ? <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={styles.row}>{content}</TouchableOpacity>
+    : <View style={styles.row}>{content}</View>;
 }
 
 export default function SettingsScreen() {
