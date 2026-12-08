@@ -877,7 +877,7 @@ export default function ProfileScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: paddingT, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
         <Text style={styles.headerTitle}>{t('profile.tabTitle')}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("profile.settings")} onPress={() => setSettingsOpen(true)} hitSlop={12} style={{ padding: 8 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("profile.settings")} onPress={() => router.push("/settings" as any)} hitSlop={12} style={{ padding: 8 }}>
           <Feather name="settings" size={22} color={Colors.bone} />
         </TouchableOpacity>
       </View>

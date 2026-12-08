@@ -1,0 +1,238 @@
+import { Feather } from "@expo/vector-icons";
+import { useGetMe, useUpdateMe } from "@workspace/api-client-react";
+import { router } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "@/contexts/AuthContext";
+import { Colors } from "@/constants/colors";
+import { changeLanguage, getCurrentLanguage, type SupportedLanguage, useTranslation } from "@workspace/i18n";
+
+const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
+
+type NotificationPreferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };
+
+function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return <View style={styles.section}>
+    <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{title}</Text>{subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}</View>
+    <View style={styles.sectionBody}>{children}</View>
+  </View>;
+}
+
+function SettingRow({ icon, title, description, children, onPress }: { icon: keyof typeof Feather.glyphMap; title: string; description?: string; children?: React.ReactNode; onPress?: () => void }) {
+  return <TouchableOpacity disabled={!onPress} onPress={onPress} activeOpacity={0.75} style={styles.row}>
+    <Feather name={icon} size={19} color={Colors.boneDim} />
+    <View style={styles.rowText}><Text style={styles.rowTitle}>{title}</Text>{description ? <Text style={styles.rowDescription}>{description}</Text> : null}</View>
+    {children ?? (onPress ? <Feather name="chevron-right" size={18} color={Colors.boneDim} /> : null)}
+  </TouchableOpacity>;
+}
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const { token, signOut } = useAuth();
+  const { data: profile, isLoading, refetch } = useGetMe({ query: { enabled: !!token } } as any);
+  const { mutate: updateMe } = useUpdateMe();
+  const [language, setLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
+  const [readReceipts, setReadReceipts] = useState(false);
+  const [hideFromPeople, setHideFromPeople] = useState(false);
+  const [incognito, setIncognito] = useState(false);
+  const [freeTonight, setFreeTonight] = useState(false);
+  const [passportCity, setPassportCity] = useState<string | null>(null);
+  const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences | null>(null);
+  const [savingNotifications, setSavingNotifications] = useState(false);
+  const [phoneToBlock, setPhoneToBlock] = useState("");
+  const [blockedContacts, setBlockedContacts] = useState<{id:string;blockedPhone:string}[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [facultyFlair, setFacultyFlair] = useState("");
+  const [vibeWeekend, setVibeWeekend] = useState("");
+  const [vibeFirstDate, setVibeFirstDate] = useState("");
+  const [vibeGetaway, setVibeGetaway] = useState("");
+
+  useEffect(() => {
+    if (!profile) return;
+    setReadReceipts(Boolean((profile as any).readReceiptsEnabled));
+    setHideFromPeople(Boolean((profile as any).hideFromPeople));
+    setIncognito(Boolean((profile as any).isIncognito));
+    setFreeTonight(Boolean((profile as any).isFreeTonight));
+    setPassportCity((profile as any).passportCity ?? null);
+    setSnoozedUntil((profile as any).discoverySnoozedUntil ?? null);
+    setFacultyFlair((profile as any).facultyFlair ?? "");
+    setVibeWeekend((profile as any).vibeWeekend ?? "");
+    setVibeFirstDate((profile as any).vibeFirstDate ?? "");
+    setVibeGetaway((profile as any).vibeGetaway ?? "");
+    if ((profile as any).language === "en" || (profile as any).language === "rw") setLanguage((profile as any).language);
+  }, [profile]);
+
+  const loadAuxiliary = useCallback(async () => {
+    if (!token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+    const [prefs, blocked] = await Promise.all([
+      fetch(`${apiBaseUrl}/api/notifications/preferences`, { headers }).catch(() => null),
+      fetch(`${apiBaseUrl}/api/contacts/blocked`, { headers }).catch(() => null),
+    ]);
+    if (prefs?.ok) setNotificationPrefs(await prefs.json());
+    if (blocked?.ok) { const data = await blocked.json(); if (Array.isArray(data.contacts)) setBlockedContacts(data.contacts); }
+  }, [token]);
+  useEffect(() => { void loadAuxiliary(); }, [loadAuxiliary]);
+
+  const patchMe = (payload: Record<string, unknown>, rollback: () => void) => {
+    updateMe({ data: payload } as any, { onSuccess: () => { void refetch(); }, onError: () => { rollback(); Alert.alert("Couldn't save setting", "Please try again."); } } as any);
+  };
+  const togglePrivacy = async (key: "readReceiptsEnabled" | "hideFromPeople", value: boolean) => {
+    const setter = key === "readReceiptsEnabled" ? setReadReceipts : setHideFromPeople;
+    const previous = key === "readReceiptsEnabled" ? readReceipts : hideFromPeople;
+    setter(value);
+    patchMe({ [key]: value }, () => setter(previous));
+  };
+  const toggleIncognito = async (value: boolean) => {
+    const previous = incognito; setIncognito(value);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/privacy`, { method: "PATCH", headers: { "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body: JSON.stringify({ isIncognito:value }) });
+      if (!response.ok) throw new Error("save failed");
+      await refetch();
+    } catch { setIncognito(previous); Alert.alert("Couldn't save setting", "Please try again."); }
+  };
+  const toggleFreeTonight = async (value: boolean) => {
+    const previous = freeTonight; setFreeTonight(value);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/free-tonight`, { method:"PATCH", headers: { "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ isFreeTonight:value }) });
+      if (!response.ok) throw new Error("save failed");
+    } catch { setFreeTonight(previous); Alert.alert("Couldn't save setting", "Please try again."); }
+  };
+  const updateNotifications = async (key: keyof NotificationPreferences, value: boolean) => {
+    if (!token || !notificationPrefs || savingNotifications) return;
+    const previous = notificationPrefs; setNotificationPrefs({ ...previous, [key]:value }); setSavingNotifications(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/notifications/preferences`, { method:"PATCH", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ [key]:value }) });
+      if (!response.ok) throw new Error("save failed");
+      setNotificationPrefs(await response.json());
+    } catch { setNotificationPrefs(previous); Alert.alert("Couldn't save notification preference", "Please try again."); }
+    finally { setSavingNotifications(false); }
+  };
+  const snooze = () => {
+    const active = Boolean(snoozedUntil && new Date(snoozedUntil).getTime() > Date.now());
+    Alert.alert("Discovery pause", "Your profile is hidden from new discovery during this period. Existing matches and chats remain available.", [
+      ...(!active ? [24,72,168].map(hours => ({ text: hours === 24 ? "24 hours" : hours === 72 ? "3 days" : "7 days", onPress: () => void updateSnooze(hours) })) : []),
+      ...(active ? [{ text:"Turn snooze off", onPress:() => void updateSnooze(null) }] : []),
+      { text:"Cancel", style:"cancel" as const },
+    ]);
+  };
+  const updateSnooze = async (durationHours: number | null) => {
+    setSaving(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/snooze`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ durationHours }) });
+      if (!response.ok) throw new Error("save failed");
+      const data = await response.json(); setSnoozedUntil(data.discoverySnoozedUntil ?? null); await refetch();
+    } catch { Alert.alert("Couldn't update discovery", "Please try again."); }
+    finally { setSaving(false); }
+  };
+  const activatePassport = async (city: string) => {
+    setSaving(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/passport`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ city }) });
+      if (!response.ok) throw new Error("activation failed");
+      const data = await response.json();
+      if (data.ussdDialerUrl) Alert.alert("Payment required", "Continue using the payment prompt on your device.");
+      else { setPassportCity(data.passportCity ?? city); await refetch(); }
+    } catch { Alert.alert("Passport unavailable", "Please try again."); }
+    finally { setSaving(false); }
+  };
+  const blockPhone = async () => {
+    if (!phoneToBlock.trim()) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/contacts/block`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ phoneNumber:phoneToBlock.trim() }) });
+      if (!response.ok) throw new Error("block failed");
+      const data = await response.json(); setBlockedContacts(Array.isArray(data.contacts) ? data.contacts : []); setPhoneToBlock("");
+    } catch { Alert.alert("Couldn't block contact", "Check the number and try again."); }
+    finally { setSaving(false); }
+  };
+  const unblock = async (id: string) => {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/contacts/block/${id}`, { method:"DELETE", headers:{ Authorization:`Bearer ${token}` } });
+      if (!response.ok) throw new Error("unblock failed");
+      setBlockedContacts(current => current.filter(item => item.id !== id));
+    } catch { Alert.alert("Couldn't unblock contact", "Please try again."); }
+  };
+  const updateVibe = async (field: string, value: string) => {
+    const setters: Record<string,(value:string)=>void> = { facultyFlair:setFacultyFlair, vibeWeekend:setVibeWeekend, vibeFirstDate:setVibeFirstDate, vibeGetaway:setVibeGetaway };
+    const previous = field === "facultyFlair" ? facultyFlair : field === "vibeWeekend" ? vibeWeekend : field === "vibeFirstDate" ? vibeFirstDate : vibeGetaway;
+    setters[field]?.(value);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/me/vibe`, { method:"PATCH", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body:JSON.stringify({ [field]:value }) });
+      if (!response.ok) throw new Error("save failed");
+    } catch { setters[field]?.(previous); Alert.alert("Couldn't save preference", "Please try again."); }
+  };
+  const setAppLanguage = async (next: SupportedLanguage) => {
+    const previous = language; setLanguage(next);
+    await changeLanguage(next);
+    patchMe({ language:next }, () => setLanguage(previous));
+  };
+
+  const preferenceSwitch = (label: string, value: boolean, onValueChange: (value:boolean)=>void) => <Switch value={value} onValueChange={onValueChange} trackColor={{ false:"#555", true:Colors.trust }} thumbColor={value ? Colors.night : "#eee"} />;
+  const activeSnooze = Boolean(snoozedUntil && new Date(snoozedUntil).getTime() > Date.now());
+
+  return <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+    <View style={styles.header}>
+      <TouchableOpacity onPress={() => router.back()} style={styles.back}><Feather name="arrow-left" size={22} color={Colors.bone} /></TouchableOpacity>
+      <View style={{flex:1}}><Text style={styles.heading}>Settings</Text><Text style={styles.subheading}>Manage your KINN account and experience</Text></View>
+    </View>
+    {isLoading ? <View style={styles.loading}><ActivityIndicator color={Colors.trust} size="large" /></View> : <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+40}}>
+      <Section title="Account" subtitle="Your account and profile">
+        <SettingRow icon="user" title="Edit profile" description="Photos, bio, interests and personal details" onPress={() => router.push("/(tabs)/profile")} />
+        <SettingRow icon="log-out" title="Log out" description="Sign out of this device" onPress={() => Alert.alert("Log out?", "You can sign in again at any time.", [{text:"Cancel",style:"cancel"},{text:"Log out",style:"destructive",onPress:()=>void signOut()}])} />
+      </Section>
+      <Section title="Privacy" subtitle="Choose what other people can see">
+        <SettingRow icon="check-circle" title="Read receipts" description="Let people know when you've read their messages">{preferenceSwitch("Read receipts",readReceipts,v=>void togglePrivacy("readReceiptsEnabled",v))}</SettingRow>
+        <SettingRow icon="eye-off" title="Hide from People" description="Keep your profile out of regular discovery">{preferenceSwitch("Hide from People",hideFromPeople,v=>void togglePrivacy("hideFromPeople",v))}</SettingRow>
+        <View style={styles.inlineForm}><Text style={styles.inlineTitle}>Block contacts by phone number</Text><View style={styles.inlineInputRow}><TextInput value={phoneToBlock} onChangeText={setPhoneToBlock} placeholder="+250..." placeholderTextColor={Colors.boneDim} keyboardType="phone-pad" style={styles.input}/><TouchableOpacity onPress={() => void blockPhone()} disabled={saving || !phoneToBlock.trim()} style={styles.smallButton}><Text style={styles.smallButtonText}>Block</Text></TouchableOpacity></View>
+          {blockedContacts.map(contact=><View key={contact.id} style={styles.blockedRow}><Text style={styles.rowDescription}>{contact.blockedPhone}</Text><TouchableOpacity onPress={()=>void unblock(contact.id)}><Text style={styles.linkText}>Unblock</Text></TouchableOpacity></View>)}
+        </View>
+      </Section>
+      <Section title="Notifications" subtitle="Choose which activity can alert you">
+        {notificationPrefs ? <>
+          <SettingRow icon="message-circle" title="Chat messages">{preferenceSwitch("Chat messages",notificationPrefs.messageNotificationsEnabled,v=>void updateNotifications("messageNotificationsEnabled",v))}</SettingRow>
+          <SettingRow icon="heart" title="Likes and Social activity">{preferenceSwitch("Likes and Social activity",notificationPrefs.activityNotificationsEnabled,v=>void updateNotifications("activityNotificationsEnabled",v))}</SettingRow>
+          <SettingRow icon="bell" title="Push alerts on this device">{preferenceSwitch("Push alerts",notificationPrefs.pushNotificationsEnabled,v=>void updateNotifications("pushNotificationsEnabled",v))}</SettingRow>
+          {savingNotifications ? <ActivityIndicator color={Colors.trust}/> : null}
+        </> : <Text style={styles.rowDescription}>Loading notification preferences…</Text>}
+        <SettingRow icon="activity" title="View notifications" description="See recent likes, messages and Social activity" onPress={() => router.push("/notifications")} />
+      </Section>
+      <Section title="Discovery and visibility" subtitle="Control when and how you appear">
+        <SettingRow icon="shield" title="Incognito mode" description="Use KINN with additional profile visibility controls">{preferenceSwitch("Incognito mode",incognito,v=>void toggleIncognito(v))}</SettingRow>
+        <SettingRow icon="moon" title="Free Tonight" description="Show that you're available tonight">{preferenceSwitch("Free Tonight",freeTonight,v=>void toggleFreeTonight(v))}</SettingRow>
+        <SettingRow icon="pause-circle" title={activeSnooze ? "Discovery is snoozed" : "Snooze discovery"} description={activeSnooze ? `Until ${new Date(snoozedUntil!).toLocaleString()}` : "Pause new discovery for 24 hours, 3 days or 7 days"} onPress={snooze} />
+      </Section>
+      <Section title="Personal preferences" subtitle="Set the details that shape your KINN experience">
+        <Text style={styles.inlineTitle}>Language</Text><View style={styles.choiceRow}>
+          {(["en","rw"] as const).map(value=><TouchableOpacity key={value} onPress={()=>void setAppLanguage(value)} style={[styles.choice,language===value&&styles.choiceActive]}><Text style={[styles.choiceText,language===value&&styles.choiceTextActive]}>{value==="en"?"English":"Kinyarwanda"}</Text></TouchableOpacity>)}
+        </View>
+        <Text style={styles.inlineTitle}>Faculty / community identity</Text><View style={styles.choiceWrap}>
+          {["🩺 Medicine / CHUK","⚖️ Law / UR Huye","💻 Software Eng / CST"].map(value=><TouchableOpacity key={value} onPress={()=>void updateVibe("facultyFlair",value)} style={[styles.choice,facultyFlair===value&&styles.choiceActive]}><Text style={[styles.choiceText,facultyFlair===value&&styles.choiceTextActive]}>{value}</Text></TouchableOpacity>)}
+        </View>
+        <Text style={styles.inlineTitle}>Weekend vibe</Text><View style={styles.choiceRow}>{["kimihurura","quiet","outdoors"].map(value=><TouchableOpacity key={value} onPress={()=>void updateVibe("vibeWeekend",value)} style={[styles.choice,vibeWeekend===value&&styles.choiceActive]}><Text style={[styles.choiceText,vibeWeekend===value&&styles.choiceTextActive]}>{value}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.inlineTitle}>First date</Text><View style={styles.choiceRow}>{["coffee","walk","dinner"].map(value=><TouchableOpacity key={value} onPress={()=>void updateVibe("vibeFirstDate",value)} style={[styles.choice,vibeFirstDate===value&&styles.choiceActive]}><Text style={[styles.choiceText,vibeFirstDate===value&&styles.choiceTextActive]}>{value}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.inlineTitle}>Getaway</Text><View style={styles.choiceRow}>{["rubavu","musanze","huye"].map(value=><TouchableOpacity key={value} onPress={()=>void updateVibe("vibeGetaway",value)} style={[styles.choice,vibeGetaway===value&&styles.choiceActive]}><Text style={[styles.choiceText,vibeGetaway===value&&styles.choiceTextActive]}>{value}</Text></TouchableOpacity>)}</View>
+      </Section>
+      <Section title="Travel Passport" subtitle="Choose a city to explore while travelling">
+        <View style={styles.choiceRow}>{["Rubavu","Musanze","Huye"].map(city=><TouchableOpacity key={city} disabled={saving} onPress={()=>void activatePassport(city)} style={[styles.choice,passportCity===city&&styles.choiceActive]}><Text style={[styles.choiceText,passportCity===city&&styles.choiceTextActive]}>{city}</Text></TouchableOpacity>)}</View>
+        {passportCity ? <Text style={styles.rowDescription}>Active in {passportCity}</Text> : <Text style={styles.rowDescription}>No travel city is currently active.</Text>}
+      </Section>
+      <Section title="Verification" subtitle="Build trust with the KINN community">
+        <SettingRow icon="check-square" title="Selfie verification" description={(profile as any)?.selfieStatus==="verified"?"Your profile is verified":(profile as any)?.selfieStatus==="pending"?"Your verification is under review":"Verification helps people trust your profile"} onPress={()=>router.push("/(tabs)/profile")} />
+      </Section>
+      <Section title="Help and support">
+        <SettingRow icon="help-circle" title="Help centre" description="Guidance and support for using KINN" onPress={()=>Alert.alert("Help and support","Support contact details will be added here.")}/>
+        <SettingRow icon="file-text" title="Privacy and community guidelines" description="Learn how KINN protects its community" onPress={()=>Alert.alert("KINN policies","Policy pages will be connected here.")}/>
+      </Section>
+    </ScrollView>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  container:{flex:1,backgroundColor:Colors.night}, header:{flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:18,paddingBottom:14,borderBottomWidth:1,borderBottomColor:Colors.divider}, back:{width:34,height:42,justifyContent:"center"}, heading:{fontSize:24,color:Colors.bone,fontFamily:"Fraunces_700Bold"},subheading:{fontSize:12,color:Colors.boneDim,marginTop:2},loading:{flex:1,alignItems:"center",justifyContent:"center"},
+  section:{marginBottom:22},sectionHeading:{marginBottom:8},sectionTitle:{fontSize:17,color:Colors.bone,fontFamily:"Inter_700Bold"},sectionSubtitle:{fontSize:12,color:Colors.boneDim,marginTop:3},sectionBody:{backgroundColor:Colors.inkRaised,borderRadius:14,paddingHorizontal:14,borderWidth:1,borderColor:"rgba(255,255,255,0.06)"},
+  row:{minHeight:58,flexDirection:"row",alignItems:"center",gap:12,paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:Colors.divider},rowText:{flex:1,gap:3},rowTitle:{fontSize:14,color:Colors.bone,fontFamily:"Inter_600SemiBold"},rowDescription:{fontSize:12,color:Colors.boneDim},inlineForm:{paddingVertical:12,gap:8},inlineTitle:{fontSize:13,color:Colors.bone,fontFamily:"Inter_600SemiBold",marginTop:12,marginBottom:7},inlineInputRow:{flexDirection:"row",gap:8},input:{flex:1,minHeight:42,paddingHorizontal:12,borderRadius:9,backgroundColor:Colors.ink,color:Colors.bone},smallButton:{backgroundColor:Colors.trust,paddingHorizontal:18,justifyContent:"center",borderRadius:9},smallButtonText:{color:Colors.night,fontWeight:"700"},blockedRow:{flexDirection:"row",justifyContent:"space-between",paddingVertical:7},linkText:{color:Colors.trust,fontWeight:"700"},choiceRow:{flexDirection:"row",flexWrap:"wrap",gap:8,marginBottom:8},choiceWrap:{flexDirection:"row",flexWrap:"wrap",gap:8},choice:{borderWidth:1,borderColor:Colors.divider,paddingHorizontal:12,paddingVertical:9,borderRadius:9},choiceActive:{backgroundColor:Colors.trust,borderColor:Colors.trust},choiceText:{color:Colors.boneDim,fontSize:12},choiceTextActive:{color:Colors.night,fontWeight:"700"},
+});
