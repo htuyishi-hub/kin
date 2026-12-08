@@ -250,7 +250,8 @@ export default function SettingsScreen() {
         {passportCity ? <Text style={styles.rowDescription}>Active in {passportCity}</Text> : <Text style={styles.rowDescription}>No travel city is currently active.</Text>}
       </Section>
       <Section title="Verification" subtitle="Build trust with the KINN community">
-        <SettingRow icon="check-square" title="Selfie verification" description={(profile as any)?.selfieStatus==="verified"?"Your profile is verified":(profile as any)?.selfieStatus==="pending"?"Your verification is under review":"Verification helps people trust your profile"} onPress={()=>router.push("/(tabs)/profile")} />
+        <SettingRow icon="check-square" title="Selfie verification" description={(profile as any)?.selfieStatus==="verified"?"Your profile is verified":(profile as any)?.selfieStatus==="pending"?"Your verification is under review":"Verification helps people trust your profile"} onPress={()=>void handleVerifySelfie()} />
+        {verifyingSelfie ? <ActivityIndicator color={Colors.trust}/> : null}
       </Section>
       <Section title="Help and support">
         <SettingRow icon="help-circle" title="Help centre" description="Guidance and support for using KINN" onPress={()=>Alert.alert("Help and support","Support contact details will be added here.")}/>
