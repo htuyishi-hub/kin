@@ -372,11 +372,11 @@ export default function DiscoverScreen() {
             onPress={() => router.push("/group-dating" as any)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Double Date"
+            accessibilityLabel={t("discover.doubleDate")}
             style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, height: 38, borderRadius: 19, backgroundColor: Colors.trust }}
           >
             <Feather name="users" size={15} color={Colors.night} />
-            <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 11 }}>Double Date</Text>
+            <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 11 }}>{t("discover.doubleDate")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.refreshBtn}
