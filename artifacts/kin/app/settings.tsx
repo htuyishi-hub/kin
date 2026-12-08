@@ -2,6 +2,9 @@ import { Feather } from "@expo/vector-icons";
 import { useGetMe, useUpdateMe } from "@workspace/api-client-react";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
+import * as FileSystem from "expo-file-system";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
@@ -45,6 +48,7 @@ export default function SettingsScreen() {
   const [phoneToBlock, setPhoneToBlock] = useState("");
   const [blockedContacts, setBlockedContacts] = useState<{id:string;blockedPhone:string}[]>([]);
   const [saving, setSaving] = useState(false);
+  const [verifyingSelfie, setVerifyingSelfie] = useState(false);
   const [facultyFlair, setFacultyFlair] = useState("");
   const [vibeWeekend, setVibeWeekend] = useState("");
   const [vibeFirstDate, setVibeFirstDate] = useState("");
@@ -165,13 +169,35 @@ export default function SettingsScreen() {
       if (!response.ok) throw new Error("save failed");
     } catch { setters[field]?.(previous); Alert.alert("Couldn't save preference", "Please try again."); }
   };
+  const handleVerifySelfie = async () => {
+    if (!token || verifyingSelfie) return;
+    setVerifyingSelfie(true);
+    try {
+      const capture = await ImagePicker.launchCameraAsync({ mediaTypes:["images"], cameraType:ImagePicker.CameraType.front, allowsEditing:true, aspect:[1,1], quality:0.8, exif:false });
+      if (capture.canceled || !capture.assets?.[0]?.uri) return;
+      const compressed = await ImageManipulator.manipulateAsync(capture.assets[0].uri,[{resize:{width:800,height:800}}],{compress:0.72,format:ImageManipulator.SaveFormat.JPEG,base64:false});
+      const uploadUrlRes = await fetch(`${apiBaseUrl}/api/me/verify-selfie/upload-url`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({})});
+      if (!uploadUrlRes.ok) throw new Error("SELFIE_UPLOAD_URL_FAILED");
+      const {uploadUrl,path} = await uploadUrlRes.json();
+      const base64 = await FileSystem.readAsStringAsync(compressed.uri,{encoding:"base64"});
+      const bytes = Uint8Array.from(atob(base64),(character)=>character.charCodeAt(0));
+      const uploadRes = await fetch(uploadUrl,{method:"PUT",headers:{"Content-Type":"image/jpeg"},body:bytes});
+      if (!uploadRes.ok) throw new Error("SELFIE_UPLOAD_FAILED");
+      const submitRes = await fetch(`${apiBaseUrl}/api/me/verify-selfie`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({path})});
+      if (!submitRes.ok) throw new Error("SELFIE_SUBMISSION_FAILED");
+      await refetch();
+      Alert.alert("Verification submitted","Your selfie is submitted for review.");
+    } catch { Alert.alert("Verification failed","We couldn't submit your selfie. Please try again."); }
+    finally { setVerifyingSelfie(false); }
+  };
+
   const setAppLanguage = async (next: SupportedLanguage) => {
     const previous = language; setLanguage(next);
     await changeLanguage(next);
     patchMe({ language:next }, () => setLanguage(previous));
   };
 
-  const preferenceSwitch = (label: string, value: boolean, onValueChange: (value:boolean)=>void) => <Switch value={value} onValueChange={onValueChange} trackColor={{ false:"#555", true:Colors.trust }} thumbColor={value ? Colors.night : "#eee"} />;
+  const preferenceSwitch = (value: boolean, onValueChange: (value:boolean)=>void) => <Switch value={value} onValueChange={onValueChange} trackColor={{ false:"#555", true:Colors.trust }} thumbColor={value ? Colors.night : "#eee"} />;
   const activeSnooze = Boolean(snoozedUntil && new Date(snoozedUntil).getTime() > Date.now());
 
   return <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -185,24 +211,24 @@ export default function SettingsScreen() {
         <SettingRow icon="log-out" title="Log out" description="Sign out of this device" onPress={() => Alert.alert("Log out?", "You can sign in again at any time.", [{text:"Cancel",style:"cancel"},{text:"Log out",style:"destructive",onPress:()=>void signOut()}])} />
       </Section>
       <Section title="Privacy" subtitle="Choose what other people can see">
-        <SettingRow icon="check-circle" title="Read receipts" description="Let people know when you've read their messages">{preferenceSwitch("Read receipts",readReceipts,v=>void togglePrivacy("readReceiptsEnabled",v))}</SettingRow>
-        <SettingRow icon="eye-off" title="Hide from People" description="Keep your profile out of regular discovery">{preferenceSwitch("Hide from People",hideFromPeople,v=>void togglePrivacy("hideFromPeople",v))}</SettingRow>
+        <SettingRow icon="check-circle" title="Read receipts" description="Let people know when you've read their messages">{preferenceSwitch(readReceipts,v=>void togglePrivacy("readReceiptsEnabled",v))}</SettingRow>
+        <SettingRow icon="eye-off" title="Hide from People" description="Keep your profile out of regular discovery">{preferenceSwitch(hideFromPeople,v=>void togglePrivacy("hideFromPeople",v))}</SettingRow>
         <View style={styles.inlineForm}><Text style={styles.inlineTitle}>Block contacts by phone number</Text><View style={styles.inlineInputRow}><TextInput value={phoneToBlock} onChangeText={setPhoneToBlock} placeholder="+250..." placeholderTextColor={Colors.boneDim} keyboardType="phone-pad" style={styles.input}/><TouchableOpacity onPress={() => void blockPhone()} disabled={saving || !phoneToBlock.trim()} style={styles.smallButton}><Text style={styles.smallButtonText}>Block</Text></TouchableOpacity></View>
           {blockedContacts.map(contact=><View key={contact.id} style={styles.blockedRow}><Text style={styles.rowDescription}>{contact.blockedPhone}</Text><TouchableOpacity onPress={()=>void unblock(contact.id)}><Text style={styles.linkText}>Unblock</Text></TouchableOpacity></View>)}
         </View>
       </Section>
       <Section title="Notifications" subtitle="Choose which activity can alert you">
         {notificationPrefs ? <>
-          <SettingRow icon="message-circle" title="Chat messages">{preferenceSwitch("Chat messages",notificationPrefs.messageNotificationsEnabled,v=>void updateNotifications("messageNotificationsEnabled",v))}</SettingRow>
-          <SettingRow icon="heart" title="Likes and Social activity">{preferenceSwitch("Likes and Social activity",notificationPrefs.activityNotificationsEnabled,v=>void updateNotifications("activityNotificationsEnabled",v))}</SettingRow>
-          <SettingRow icon="bell" title="Push alerts on this device">{preferenceSwitch("Push alerts",notificationPrefs.pushNotificationsEnabled,v=>void updateNotifications("pushNotificationsEnabled",v))}</SettingRow>
+          <SettingRow icon="message-circle" title="Chat messages">{preferenceSwitch(notificationPrefs.messageNotificationsEnabled,v=>void updateNotifications("messageNotificationsEnabled",v))}</SettingRow>
+          <SettingRow icon="heart" title="Likes and Social activity">{preferenceSwitch(notificationPrefs.activityNotificationsEnabled,v=>void updateNotifications("activityNotificationsEnabled",v))}</SettingRow>
+          <SettingRow icon="bell" title="Push alerts on this device">{preferenceSwitch(notificationPrefs.pushNotificationsEnabled,v=>void updateNotifications("pushNotificationsEnabled",v))}</SettingRow>
           {savingNotifications ? <ActivityIndicator color={Colors.trust}/> : null}
         </> : <Text style={styles.rowDescription}>Loading notification preferences…</Text>}
         <SettingRow icon="activity" title="View notifications" description="See recent likes, messages and Social activity" onPress={() => router.push("/notifications")} />
       </Section>
       <Section title="Discovery and visibility" subtitle="Control when and how you appear">
-        <SettingRow icon="shield" title="Incognito mode" description="Use KINN with additional profile visibility controls">{preferenceSwitch("Incognito mode",incognito,v=>void toggleIncognito(v))}</SettingRow>
-        <SettingRow icon="moon" title="Free Tonight" description="Show that you're available tonight">{preferenceSwitch("Free Tonight",freeTonight,v=>void toggleFreeTonight(v))}</SettingRow>
+        <SettingRow icon="shield" title="Incognito mode" description="Use KINN with additional profile visibility controls">{preferenceSwitch(incognito,v=>void toggleIncognito(v))}</SettingRow>
+        <SettingRow icon="moon" title="Free Tonight" description="Show that you're available tonight">{preferenceSwitch(freeTonight,v=>void toggleFreeTonight(v))}</SettingRow>
         <SettingRow icon="pause-circle" title={activeSnooze ? "Discovery is snoozed" : "Snooze discovery"} description={activeSnooze ? `Until ${new Date(snoozedUntil!).toLocaleString()}` : "Pause new discovery for 24 hours, 3 days or 7 days"} onPress={snooze} />
       </Section>
       <Section title="Personal preferences" subtitle="Set the details that shape your KINN experience">
