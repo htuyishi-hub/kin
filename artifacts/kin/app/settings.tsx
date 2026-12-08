@@ -261,6 +261,11 @@ export default function SettingsScreen() {
         <SettingRow icon="moon" title="Free Tonight" description="Show that you're available tonight">{preferenceSwitch(freeTonight,v=>void toggleFreeTonight(v))}</SettingRow>
         <SettingRow icon="pause-circle" title={activeSnooze ? "Discovery is snoozed" : "Snooze discovery"} description={activeSnooze ? `Until ${new Date(snoozedUntil!).toLocaleString()}` : "Pause new discovery for 24 hours, 3 days or 7 days"} onPress={snooze} />
       </Section>
+      <Section title="More KINN features" subtitle="Open dedicated experiences without crowding Discover">
+        <SettingRow icon="zap" title="8 PM Rush" description="Join the scheduled evening connection experience" onPress={()=>router.push("/rush" as any)} />
+        <SettingRow icon="heart" title="Marriage Room" description="Explore intentional connections and marriage-minded introductions" onPress={()=>router.push("/(tabs)/serious")} />
+        <SettingRow icon="heart" title="Secret Crush" description="Use the private crush experience" onPress={()=>router.push("/crush" as any)} />
+      </Section>
       <Section title="Language" subtitle="Choose the language used in the app">
         <View style={styles.choiceRow}>
           {(["en","rw"] as const).map(value=><TouchableOpacity key={value} onPress={()=>void setAppLanguage(value)} style={[styles.choice,language===value&&styles.choiceActive]}><Text style={[styles.choiceText,language===value&&styles.choiceTextActive]}>{value==="en"?"English":"Kinyarwanda"}</Text></TouchableOpacity>)}
