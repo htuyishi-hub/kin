@@ -37,7 +37,7 @@ function SettingRow({ icon, title, description, children, onPress }: { icon: key
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const { token, signOut } = useAuth();
+  const { token, signOut, user } = useAuth();
   const { data: profile, isLoading, refetch } = useGetMe({ query: { enabled: !!token } } as any);
   const { mutate: updateMe } = useUpdateMe();
   const [language, setLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
@@ -232,10 +232,10 @@ export default function SettingsScreen() {
     {isLoading ? <View style={styles.loading}><ActivityIndicator color={Colors.trust} size="large" /></View> : <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+40}}>
       <Section title="Account" subtitle="Sign-in details and account access">
         <SettingRow icon="mail" title="Email address" description={token ? "Your verified sign-in email" : "Not signed in"} />
-        <Text style={styles.accountValue}>{(profile as any)?.email ?? "Email is managed by your sign-in provider"}</Text>
+        <Text style={styles.accountValue}>{user?.email ?? "No email address is linked to this account"}</Text>
         <Text style={styles.inlineTitle}>Change email address</Text>
         <View style={styles.inlineInputRow}><TextInput value={newEmail} onChangeText={setNewEmail} placeholder="New email address" placeholderTextColor={Colors.boneDim} keyboardType="email-address" autoCapitalize="none" style={styles.input}/><TouchableOpacity onPress={()=>void requestEmailChange()} disabled={savingEmail || !newEmail.trim()} style={styles.smallButton}>{savingEmail ? <ActivityIndicator color={Colors.night}/> : <Text style={styles.smallButtonText}>Update</Text>}</TouchableOpacity></View>
-        <SettingRow icon="smartphone" title="Phone number" description={(profile as any)?.phoneNumber ?? "No phone number saved to this profile"} />
+        <SettingRow icon="smartphone" title="Phone number" description={user?.phone ?? (profile as any)?.phoneNumber ?? "No phone number linked"} />
         <SettingRow icon="lock" title="Change password" description="Receive a secure password-reset link by email" onPress={()=>void requestPasswordReset()} />
         <SettingRow icon="user" title="Edit profile" description="Photos, bio, interests and personal details" onPress={() => router.push("/(tabs)/profile")} />
         <SettingRow icon="log-out" title="Log out" description="Sign out of this device" onPress={() => Alert.alert("Log out?", "You can sign in again at any time.", [{text:"Cancel",style:"cancel"},{text:"Log out",style:"destructive",onPress:()=>void signOut()}])} />
