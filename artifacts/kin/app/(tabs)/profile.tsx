@@ -327,6 +327,8 @@ export default function ProfileScreen() {
   });
   const { mutate: updateMe } = useUpdateMe();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileMediaTab, setProfileMediaTab] = useState<"videos" | "photos">("videos");
 
   // Education is optional profile information, never an account-type or onboarding requirement.
   const [educationInstitution, setEducationInstitution] = useState("");
@@ -875,8 +877,8 @@ export default function ProfileScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: paddingT, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
         <Text style={styles.headerTitle}>{t('profile.tabTitle')}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open notifications" onPress={() => router.push("/notifications" as any)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.divider }}>
-          <Feather name="bell" size={19} color={Colors.bone} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("profile.settings")} onPress={() => setSettingsOpen(true)} hitSlop={12} style={{ padding: 8 }}>
+          <Feather name="settings" size={22} color={Colors.bone} />
         </TouchableOpacity>
       </View>
 
@@ -1077,12 +1079,6 @@ export default function ProfileScreen() {
 
         <ProfilePromptsSection token={token ?? null} apiBaseUrl={apiBaseUrl} language={(profile as any)?.language ?? currentLang} />
 
-        {/* Photo grid */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>{t('profile.photos')}</Text>
-          <PhotoGrid slots={photoSlots} onChange={handlePhotoGridChange} />
-        </View>
-
         {/* Tags */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
@@ -1216,9 +1212,53 @@ export default function ProfileScreen() {
           <StatBox label={t('profile.statsIntent')} value={profile?.primaryIntent ?? "—"} />
         </View>
 
-        {/* Actions */}
+        {/* Profile media: creator-style tabs below the profile details. */}
+        <View style={{ gap: 14, marginTop: 4 }}>
+          <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: Colors.divider }}>
+            {(["videos", "photos"] as const).map((tab) => {
+              const active = profileMediaTab === tab;
+              return (
+                <TouchableOpacity
+                  key={tab}
+                  onPress={() => setProfileMediaTab(tab)}
+                  style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderBottomWidth: active ? 2 : 0, borderBottomColor: Colors.trust }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={{ color: active ? Colors.trust : Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>
+                    {tab === "videos" ? t("profile.mediaVideos") : t("profile.mediaPhotos")}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {profileMediaTab === "photos" ? (
+            <View style={styles.section}>
+              <PhotoGrid slots={photoSlots} onChange={handlePhotoGridChange} />
+            </View>
+          ) : (
+            <View style={{ minHeight: 180, alignItems: "center", justifyContent: "center", gap: 10, padding: 24, backgroundColor: Colors.ink, borderRadius: 16 }}>
+              <Feather name="video" size={30} color={Colors.boneDim} />
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 13 }}>{t("profile.mediaEmptyVideos")}</Text>
+              <TouchableOpacity onPress={() => router.push("/(tabs)/social")} activeOpacity={0.8}>
+                <Text style={{ color: Colors.trust, fontFamily: "Inter_700Bold", fontSize: 13 }}>{t("profile.shareVideo")}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {/* Settings are opened from the profile gear, not mixed into profile content. */}
+        <Modal visible={settingsOpen} transparent animationType="slide" onRequestClose={() => setSettingsOpen(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" }}>
+            <View style={{ height: "94%", backgroundColor: Colors.night, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: Colors.divider }}>
+                <Text style={styles.headerTitle}>{t("profile.settings")}</Text>
+                <TouchableOpacity onPress={() => setSettingsOpen(false)} accessibilityRole="button" accessibilityLabel={t("common.close")} hitSlop={12}>
+                  <Feather name="x" size={22} color={Colors.bone} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 36 }} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>{t('profile.settings')}</Text>
 
           {/* Language Switch */}
           <View style={styles.actionRow}>
@@ -1651,6 +1691,10 @@ export default function ProfileScreen() {
             <Text style={[styles.actionText, { color: Colors.danger }]}>{t('profile.signOut')}</Text>
           </TouchableOpacity>
         </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       </View>
     </ScrollView>
   );

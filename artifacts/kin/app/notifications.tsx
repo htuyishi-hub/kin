@@ -195,8 +195,8 @@ export default function NotificationsScreen() {
                 onPress={() => item.destination === "chat" && item.matchId ? router.push({ pathname: "/match/[matchId]", params: { matchId: item.matchId } }) : item.destination === "group_chat" && item.groupMatchId ? router.push({ pathname: "/group-dating", params: { matchId: item.groupMatchId } }) : router.push(item.destination === "social" ? "/(tabs)/social" : item.destination === "profile" ? "/(tabs)/profile" : "/(tabs)/admirers")}
                 style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <View style={[styles.icon, { backgroundColor: colors.secondary }]}>
-                  <Feather name={icon as any} size={19} color={colors.primary} />
+                <View style={{ width: 24, alignItems: "center", justifyContent: "center" }}>
+                  <Feather name={icon as any} size={18} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text>
@@ -224,6 +224,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 16, fontWeight: "700", textAlign: "center" },
   retry: { paddingHorizontal: 22, paddingVertical: 11, borderRadius: 22, marginTop: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 10 },
-  icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 14, fontWeight: "700" },
 });

@@ -323,15 +323,15 @@ export default function AdmirersScreen() {
               key={pill.key}
               onPress={() => setActivityFilter(pill.key)}
               style={{
-                paddingHorizontal: 14,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: active ? Colors.gold : Colors.ink,
-                borderWidth: 1,
-                borderColor: active ? Colors.gold : "rgba(255,255,255,0.08)",
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 0,
+                backgroundColor: "transparent",
+                borderBottomWidth: active ? 2 : 2,
+                borderColor: active ? Colors.gold : "transparent",
               }}
             >
-              <Text style={{ color: active ? "#0D1117" : Colors.boneDim, fontSize: 12, fontFamily: "Inter_700Bold" }}>
+              <Text style={{ color: active ? Colors.gold : Colors.boneDim, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
                 {pill.label}
               </Text>
             </TouchableOpacity>

@@ -513,6 +513,10 @@
     "introduce": "Tanga intangiriro"
   },
   "profile": {
+    "mediaVideos": "Videwo",
+    "mediaPhotos": "Amafoto",
+    "mediaEmptyVideos": "Videwo zawe zizagaragara hano.",
+    "shareVideo": "Sangiza abandi akanya kawe",
     "tabTitle": "Umwirondoro",
     "myProfile": "Umwirondoro Wange",
     "editDetails": "Hindura amakuru",

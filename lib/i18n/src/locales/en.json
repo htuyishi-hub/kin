@@ -513,6 +513,10 @@
     "introduce": "Introduce"
   },
   "profile": {
+    "mediaVideos": "Videos",
+    "mediaPhotos": "Photos",
+    "mediaEmptyVideos": "Your videos will appear here.",
+    "shareVideo": "Share a moment",
     "tabTitle": "Profile",
     "myProfile": "My Profile",
     "editDetails": "Edit details",

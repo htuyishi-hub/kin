@@ -1,5 +1,4 @@
 import React from "react";
-import { Pressable } from "react-native";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,9 +26,6 @@ export default function SocialScreen() {
           <Text style={styles.brand}>KINN</Text>
           <Text style={styles.subtitle}>Your people. Your moments.</Text>
         </View>
-        <Pressable onPress={() => router.push("/group-dating")} style={styles.groupDatingButton}>
-          <Text style={styles.groupDatingText}>Double Date</Text>
-        </Pressable>
       </View>
       <StoriesBar />
       <View style={styles.feed}>
@@ -44,8 +40,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.night,
   },
-  groupDatingButton: { backgroundColor: Colors.trust, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9 },
-  groupDatingText: { color: "#111", fontWeight: "700", fontSize: 12 },
   header: {
     paddingHorizontal: 18,
     paddingBottom: 12,
