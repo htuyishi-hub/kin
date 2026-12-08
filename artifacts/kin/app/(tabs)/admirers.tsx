@@ -305,7 +305,7 @@ export default function AdmirersScreen() {
         )}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 10 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionNavigation} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 10 }}>
         {(
           [
             { key: "requests", label: t("discover.requestsTab") },
@@ -340,7 +340,7 @@ export default function AdmirersScreen() {
       </ScrollView>
 
       {activityFilter === "requests" && (
-        <View style={{ flex: 1, paddingBottom: 100 }}>
+        <View style={styles.fullPageContent}>
           {isLoadingRequests ? (
             <View style={styles.center}>
               <ActivityIndicator color={Colors.gold} size="large" />
@@ -539,6 +539,34 @@ export default function AdmirersScreen() {
         </View>
       )}
 
+      {activityFilter === "compliments" && photoCompliments.length === 0 && !loading && (
+        <View style={styles.fullPageContent}>
+          <View style={styles.center}>
+            <Feather name="message-circle" size={40} color={Colors.boneGhost} />
+            <Text style={styles.emptyTitle}>No compliments yet</Text>
+            <Text style={styles.emptyDescription}>Comments and gifts people send on your photos will appear here.</Text>
+          </View>
+        </View>
+      )}
+      {activityFilter === "posts" && postNotifications.length === 0 && !loading && (
+        <View style={styles.fullPageContent}>
+          <View style={styles.center}>
+            <Feather name="image" size={40} color={Colors.boneGhost} />
+            <Text style={styles.emptyTitle}>No post activity yet</Text>
+            <Text style={styles.emptyDescription}>Likes and comments on your posts will appear here.</Text>
+          </View>
+        </View>
+      )}
+      {activityFilter === "searches" && searchCount === 0 && !loading && (
+        <View style={styles.fullPageContent}>
+          <View style={styles.center}>
+            <Feather name="search" size={40} color={Colors.boneGhost} />
+            <Text style={styles.emptyTitle}>No searches yet</Text>
+            <Text style={styles.emptyDescription}>When people find your profile through search, activity will appear here.</Text>
+          </View>
+        </View>
+      )}
+
       {(activityFilter === "all" || activityFilter === "likes" || activityFilter === "golden") && (loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
@@ -554,7 +582,7 @@ export default function AdmirersScreen() {
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={{ gap: 12 }}
-          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 100 }}
+          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.imageWrap}>
@@ -638,7 +666,9 @@ export default function AdmirersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, minHeight: 0, width: "100%" },
+  sectionNavigation: { flexGrow: 0, flexShrink: 0 },
+  fullPageContent: { flex: 1, minHeight: 0, paddingBottom: 16 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -665,8 +695,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   unblurredText: { color: "#3FB950", fontSize: 11, fontFamily: "Inter_700Bold" },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 10 },
+  center: { flex: 1, minHeight: 220, justifyContent: "center", alignItems: "center", gap: 10, paddingHorizontal: 24 },
   emptyTitle: { color: Colors.boneDim, fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  emptyDescription: { color: Colors.boneDim, fontSize: 13, lineHeight: 19, textAlign: "center", maxWidth: 340 },
   card: {
     flex: 1,
     backgroundColor: "#1A1A2E",
