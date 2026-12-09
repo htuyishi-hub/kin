@@ -39,7 +39,7 @@ export async function getPhotoSignedUrl(photoId: string, forceRefresh = false): 
     const token = sessionData?.session?.access_token;
     if (!token) return null;
 
-    const res = await fetch(`${API_URL}/media/photo/${encodeURIComponent(photoId)}/url`, {
+    const res = await fetch(`${API_URL}/api/media/photo/${encodeURIComponent(photoId)}/url`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -109,7 +109,7 @@ export async function uploadToStorage(
   if (!token) throw new Error('Not authenticated');
 
   // 1. Request short-lived signed upload URL from server
-  const uploadUrlRes = await fetch(`${API_URL}/media/photo/upload-url`, {
+  const uploadUrlRes = await fetch(`${API_URL}/api/media/photo/upload-url`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -155,7 +155,7 @@ export async function uploadToStorage(
   }
 
   // 4. Confirm upload with server (checks ownership, 2 MB size limit and JPEG signature)
-  const confirmRes = await fetch(`${API_URL}/media/photo/confirm`, {
+  const confirmRes = await fetch(`${API_URL}/api/media/photo/confirm`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
