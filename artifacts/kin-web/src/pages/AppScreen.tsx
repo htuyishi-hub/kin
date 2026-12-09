@@ -1919,7 +1919,7 @@ export default function AppScreen() {
     if (!file || !token) return;
     const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
     if (!allowedTypes.includes(file.type)) { setManagedVideosError('Choose an MP4, MOV or WebM video.'); return; }
-    if (file.size > 6 * 1024 * 1024) { setManagedVideosError('Video must be 6 MB or smaller.'); return; }
+    if (file.size > 25 * 1024 * 1024) { setManagedVideosError('Video must be 25 MB or smaller.'); return; }
     if (managedVideos.length >= 6) { setManagedVideosError('You can upload up to six videos.'); return; }
     setVideoUploadBusy(true);
     setManagedVideosError('');
@@ -5256,7 +5256,7 @@ export default function AppScreen() {
                         </div>)}
                       </div>
                       {!managedVideosLoading && managedVideos.length === 0 && <p className="text-center text-sm text-[#B7B4AC] py-5">No videos uploaded yet.</p>}
-                      <p className="text-[11px] leading-5 text-[#8B949E]">MP4, MOV or WebM · 30 seconds · 6 MB maximum per video.</p>
+                      <p className="text-[11px] leading-5 text-[#8B949E]">MP4, MOV or WebM · 30 seconds · 25 MB maximum per video.</p>
                     </div>
                   )}
                 </section>
