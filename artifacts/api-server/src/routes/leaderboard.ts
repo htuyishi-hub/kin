@@ -31,9 +31,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      campusZone: profilesTable.campusZone,
-      city: profilesTable.city,
       popularityScore: profilesTable.popularityScore,
       spotlightUntil: profilesTable.spotlightUntil,
       selfieStatus: profilesTable.selfieStatus,
