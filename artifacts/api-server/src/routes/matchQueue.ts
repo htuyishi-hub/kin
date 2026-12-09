@@ -35,6 +35,23 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
   return normalized.includes("marriage");
 }
 
+function normalizeIntent(intent: string | null | undefined): string {
+  return (intent ?? "").trim().toLowerCase().replace(/[,_-]+/g, " ").replace(/\s+/g, " ");
+}
+
+function intentCompatibilityScore(viewerIntent: string | null | undefined, candidateIntent: string | null | undefined): number {
+  const viewer = normalizeIntent(viewerIntent);
+  const candidate = normalizeIntent(candidateIntent);
+  if (!viewer || !candidate) return 0;
+  if (viewer === candidate) return 80;
+  if (viewer === "still figuring it out" || candidate === "still figuring it out") return 0;
+
+  const pair = [viewer, candidate].sort().join("|");
+  if (pair === ["long term partner", "long term open to short"].sort().join("|")) return 45;
+  if (pair === ["long term partner", "short term open to long"].sort().join("|")) return 20;
+  return 0;
+}
+
 // GET /match-queue — Preference-ranked swipe deck
 router.get("/match-queue", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
@@ -313,20 +330,25 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       const candidateLanguages = (c.languages ?? []).map((language) => language.trim().toLowerCase());
       const sharedLanguages = [...new Set(myLanguages)].filter((language) => candidateLanguages.includes(language)).length;
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
+      const intentScore = intentCompatibilityScore(
+        myProfile.intentClass ?? myProfile.primaryIntent,
+        c.intentClass ?? c.primaryIntent,
+      );
       const rank =
         (incoming?.isGoldenBid ? 1000 : 0) +
+        intentScore +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
         sharedLanguages * 8 +
         (activeRecently ? 10 : 0);
 
-      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages };
+      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages, intentScore };
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
 
   // 7. Format Swipe Deck payload with rich profile metadata
-  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages }) => {
+  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages, intentScore }) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
@@ -360,6 +382,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       incoming_reaction: incomingReaction,
       intent_class: candidateIntent,
       primaryIntent: candidateIntent,
+      intentCompatibilityScore: intentScore,
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       voiceIntroPath: c.voiceIntroPath ?? null,
