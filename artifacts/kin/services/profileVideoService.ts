@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import type { ImagePickerAsset } from "expo-image-picker";
+import { Platform } from "react-native";
 import { getSupabaseClient } from "../lib/supabase";
 
 export type ProfileVideo = {
@@ -38,8 +39,22 @@ export async function uploadProfileVideo(
   const uploadInfo = await uploadUrlResponse.json().catch(() => ({}));
   if (!uploadUrlResponse.ok) throw new Error(uploadInfo.message || "Could not prepare video upload.");
 
-  const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
-  const binary = Uint8Array.from(atob(base64).split("").map((character) => character.charCodeAt(0)));
+  let binary: Uint8Array;
+  if (Platform.OS === "web") {
+    const selectedFile = asset.file ?? await fetch(asset.uri).then((response) => {
+      if (!response.ok) throw new Error("Could not read the selected video.");
+      return response.blob();
+    });
+    binary = new Uint8Array(await selectedFile.arrayBuffer());
+  } else {
+    const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
+    const binaryString = atob(base64);
+    binary = new Uint8Array(binaryString.length);
+    for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
+  }
+  if (binary.length === 0 || binary.length > MAX_VIDEO_BYTES) {
+    throw new Error("Video exceeds the 6 MB limit.");
+  }
   const { error: uploadError } = await storageClient.storage
     .from("profile-videos")
     .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, binary, { contentType: mimeType });
