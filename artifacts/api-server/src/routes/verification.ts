@@ -21,7 +21,6 @@ router.post("/me/verify-selfie/upload-url", requireAuth, async (req, res) => {
       fullName: profilesTable.fullName,
       dateOfBirth: profilesTable.dateOfBirth,
       gender: profilesTable.gender,
-      phoneNumber: profilesTable.phoneNumber,
     })
     .from(profilesTable)
     .where(eq(profilesTable.id, userId))
@@ -39,7 +38,7 @@ router.post("/me/verify-selfie/upload-url", requireAuth, async (req, res) => {
     .select({ id: profilePhotosTable.id })
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, userId));
-  if (!profile.fullName?.trim() || !profile.dateOfBirth || !profile.gender?.trim() || !profile.phoneNumber || !photo) {
+  if (!profile.fullName?.trim() || !profile.dateOfBirth || !profile.gender?.trim() || !photo) {
     res.status(400).json({ error: "profile_setup_required" });
     return;
   }
@@ -95,7 +94,6 @@ router.post("/me/verify-selfie", requireAuth, async (req, res) => {
       fullName: profilesTable.fullName,
       dateOfBirth: profilesTable.dateOfBirth,
       gender: profilesTable.gender,
-      phoneNumber: profilesTable.phoneNumber,
     })
     .from(profilesTable)
     .where(eq(profilesTable.id, userId))
@@ -114,7 +112,7 @@ router.post("/me/verify-selfie", requireAuth, async (req, res) => {
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, userId))
     .limit(1);
-  if (!profile.fullName?.trim() || !profile.dateOfBirth || !profile.gender?.trim() || !profile.phoneNumber || !photo) {
+  if (!profile.fullName?.trim() || !profile.dateOfBirth || !profile.gender?.trim() || !photo) {
     await admin.storage.from("selfie-verifications").remove([path]);
     res.status(400).json({ error: "profile_setup_required" });
     return;
@@ -249,6 +247,7 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
   }
 
   const verified = decision === "approve";
+  // Verification status is informational and must never grant, revoke, or restore app access.
   await db
     .update(profilesTable)
     .set(
@@ -257,8 +256,6 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
             selfieStatus: "verified",
             verificationStatus: "verified",
             isVerified: true,
-            accountStatus: "active",
-            onboardingComplete: true,
             selfieReviewBy: reviewerId,
             selfieReviewedAt: new Date(),
           }
