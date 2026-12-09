@@ -485,7 +485,13 @@
     "sendRose": "Send reply",
     "postCta": "Post Story",
     "locationOptional": "Optional location",
-    "captionPlaceholder": "Add a caption..."
+    "captionPlaceholder": "Add a caption...",
+    "chooseMedia": "Choose a photo or video",
+    "mediaSelected": "Media selected",
+    "mediaPermission": "Allow KINN to access your photos and videos to post a story.",
+    "unsupportedMedia": "Choose a JPEG, PNG, WebP, MP4, MOV or WebM file.",
+    "videoDurationLimit": "Choose a video that is 30 seconds or shorter.",
+    "mediaSizeLimit": "Choose a photo or video that is 6 MB or smaller."
   },
   "crush": {
     "title": "Secret Crush 💘",
