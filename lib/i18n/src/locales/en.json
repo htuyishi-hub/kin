@@ -794,7 +794,8 @@
     "addPhoto": "Add photo",
     "webCaptureNotice": "Screenshots not blocked on web",
     "likes": "likes",
-    "characterCount": "{{count}}/200"
+    "characterCount": "{{count}}/200",
+    "optionalLocation": "Optional location"
   },
   "moderation": {
     "title": "Community Moderation",
