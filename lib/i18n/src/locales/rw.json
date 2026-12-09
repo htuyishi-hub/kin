@@ -793,7 +793,8 @@
     "addPhoto": "Ongeraho ifoto",
     "webCaptureNotice": "Screenshots ntizifunzwe kuri web",
     "likes": "abakunze",
-    "characterCount": "{{count}}/200"
+    "characterCount": "{{count}}/200",
+    "optionalLocation": "Ahantu (si ngombwa)"
   },
   "moderation": {
     "title": "Igenzura ry'umuryango",
