@@ -223,7 +223,7 @@ router.post("/requests", requireAuth, async (req, res) => {
     res.status(403).json({
       error: "forbidden",
       code: "VIEWER_NOT_ELIGIBLE",
-      message: "Active verified status required",
+      message: "An active account is required",
     });
     return;
   }
