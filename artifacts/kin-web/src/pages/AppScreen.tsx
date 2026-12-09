@@ -1860,6 +1860,18 @@ export default function AppScreen() {
     }
   }
 
+  async function refreshProfileVideoUrl(videoId: string) {
+    if (!token) return;
+    try {
+      const response = await apiFetch(`/media/video/${encodeURIComponent(videoId)}/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.url) return;
+      setManagedVideos((current) => current.map((video: any) => video.id === videoId ? { ...video, url: data.url } : video));
+    } catch {}
+  }
+
   async function handleProfileVideoUpload(file?: File) {
     if (!file || !token) return;
     const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -5147,7 +5159,7 @@ export default function AppScreen() {
                       {managedVideosLoading && <p className="text-xs text-[#B7B4AC]">Loading your videos…</p>}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {managedVideos.map((video: any) => <div key={video.id} className="rounded-xl overflow-hidden border border-[#30363D] bg-[#101010]">
-                          {video.url ? <video src={video.url} controls playsInline preload="metadata" className="w-full aspect-video bg-black" /> : <div className="aspect-video flex items-center justify-center text-xs text-[#B7B4AC]">Video preview unavailable</div>}
+                          {video.url ? <video src={video.url} controls playsInline preload="metadata" className="w-full aspect-video bg-black" onError={(event) => { const element = event.currentTarget; if (element.dataset.urlRefreshAttempted === "true") return; element.dataset.urlRefreshAttempted = "true"; void refreshProfileVideoUrl(video.id); }} /> : <div className="aspect-video flex items-center justify-center text-xs text-[#B7B4AC]">Video preview unavailable</div>}
                           <div className="p-2 flex items-center justify-between gap-2">
                             <span className="text-[11px] text-[#B7B4AC]">{(Number(video.fileSizeBytes || 0) / (1024 * 1024)).toFixed(1)} MB</span>
                             <button type="button" onClick={() => void handleDeleteProfileVideo(video.id)} className="text-xs font-semibold text-[#FF6B6B]">Delete</button>
