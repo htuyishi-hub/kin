@@ -94,6 +94,25 @@ router.get("/people", requireAuth, async (req, res) => {
   const effectiveLimit = Math.min(limitParam, remainingAllowance);
   const offset = Math.max(Number(req.query["offset"] ?? 0), 0);
 
+  // KINN's one-to-one dating discovery is intentionally woman-to-man and man-to-woman.
+  // Group dating is a separate flow and is not constrained by this individual feed rule.
+  const viewerGender = (viewer.gender ?? "").trim().toLowerCase();
+  const targetGender = viewerGender === "male" ? "Female" : viewerGender === "female" ? "Male" : null;
+
+  // Profiles without a selected gender cannot enter one-to-one dating discovery.
+  // This avoids silently treating an unset preference as an unrestricted feed.
+  if (!targetGender) {
+    res.json({
+      people: [],
+      nextOffset: null,
+      hasMore: false,
+      dailyLimitReached: false,
+      totalViewedToday,
+      genderSelectionRequired: true,
+    });
+    return;
+  }
+
   // 2. Build visibility conditions:
   // - Candidate is not the viewer
   // - Candidate has not hidden themselves from People list
@@ -104,6 +123,8 @@ router.get("/people", requireAuth, async (req, res) => {
   // - Candidate exposure cap: impressions < FEED_MAX_IMPRESSIONS OR viewer already viewed candidate today
   const conditions = [
     ne(profilesTable.id, userId),
+    // Strict opposite-gender matching for individual dating discovery.
+    eq(profilesTable.gender, targetGender),
     // Respect one-way hidden-person choices from either side.
     notExists(db.select().from(hiddenProfilesTable).where(and(
       eq(hiddenProfilesTable.userId, userId),
