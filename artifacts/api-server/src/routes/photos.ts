@@ -70,7 +70,7 @@ router.patch("/me/photos/reorder", requireAuth, async (req, res) => {
     res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_ORDER" });
     return;
   }
-  res.json(updated
+  res.json(await Promise.all(updated
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .map(mapPhoto)));
 
