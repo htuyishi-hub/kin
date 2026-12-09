@@ -620,6 +620,11 @@ function CreatePostModal({
   const handlePickPhoto = async () => {
     if (photoUris.length >= 2) return;
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setErrorMessage(t("posts.photoPermissionRequired"));
+        return;
+      }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
