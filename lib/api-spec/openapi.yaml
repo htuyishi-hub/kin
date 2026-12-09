@@ -1279,6 +1279,10 @@ components:
           type: string
           enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
+        inviteCount:
+          type: integer
+        language:
+          type: string
         tokensRemaining:
           type: integer
         crossingFeePaid:
@@ -1340,6 +1344,8 @@ components:
       required:
         - id
         - phoneNumber
+        - inviteCount
+        - language
         - tokensRemaining
         - crossingFeePaid
         - profileActive
@@ -1395,6 +1401,11 @@ components:
           type: integer
           minimum: 1
           maximum: 500
+        language:
+          type: string
+        primaryIntent:
+          type: string
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
 
     UpdateProfileExtrasRequest:
       type: object
