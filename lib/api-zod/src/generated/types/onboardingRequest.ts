@@ -11,8 +11,8 @@ import type { OnboardingRequestOccupation } from './onboardingRequestOccupation'
 import type { OnboardingRequestPrimaryGoal } from './onboardingRequestPrimaryGoal';
 
 export interface OnboardingRequest {
-  occupation: OnboardingRequestOccupation;
-  locationType: OnboardingRequestLocationType;
+  occupation?: OnboardingRequestOccupation;
+  locationType?: OnboardingRequestLocationType;
   primaryGoal: OnboardingRequestPrimaryGoal;
   campusName?: string | null;
   fullName: string;
