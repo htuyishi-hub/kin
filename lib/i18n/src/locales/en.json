@@ -619,7 +619,7 @@
     "educationYearInvalid": "Enter a valid year of study (1–10).",
     "yearShort": "Year {{year}}",
     "addVideo": "Add video",
-    "videoUploadHint": "Share short videos on your profile.",
+    "videoUploadHint": "MP4, MOV or WebM · up to 30 seconds · 6 MB maximum per video.",
     "videoUploadFailed": "Video upload failed",
     "videoDelete": "Delete video",
     "videoDeleteConfirm": "Remove this video from your profile?",
