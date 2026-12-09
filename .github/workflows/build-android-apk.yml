@@ -68,19 +68,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false
 
-      - name: Save generated dependency lockfile on repair branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BRANCH_NAME: ${{ github.head_ref }}
-        run: |
-          if ! git diff --quiet -- pnpm-lock.yaml; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "chore: update pnpm lockfile for Expo Video"
-            git push origin "HEAD:${BRANCH_NAME}"
-          fi
-
       - name: Configure Environment Variables
         run: |
           cat <<EOF > artifacts/kin/.env
