@@ -25,7 +25,7 @@ export async function uploadProfileVideo(
     throw new Error("Choose an MP4, MOV or WebM video.");
   }
   if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-    throw new Error("Video exceeds the 50 MB limit.");
+    throw new Error("Video exceeds the 6 MB limit.");
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
