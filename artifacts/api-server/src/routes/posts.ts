@@ -451,7 +451,6 @@ router.get("/posts", requireAuth, async (req, res) => {
   }
 
   const FEED_MAX_IMPRESSIONS = Number(process.env.FEED_MAX_IMPRESSIONS ?? 40);
-  const viewerIntent = viewer.intentClass ?? viewer.primaryIntent ?? "Serious";
 
   // 1. Viewer daily impression cap: max 30 distinct posts per day
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -554,8 +553,7 @@ router.get("/posts", requireAuth, async (req, res) => {
       authorDateOfBirth: profilesTable.dateOfBirth,
       authorCampusName: profilesTable.campusName,
       authorCity: profilesTable.city,
-      authorIsVerified: profilesTable.isVerified,
-      authorInstitutionVerified: profilesTable.institutionVerified,
+      authorSelfieStatus: profilesTable.selfieStatus,
     })
     .from(postsTable)
     .innerJoin(profilesTable, eq(postsTable.authorId, profilesTable.id))
