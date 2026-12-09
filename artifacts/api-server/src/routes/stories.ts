@@ -111,7 +111,7 @@ router.get("/stories", requireAuth, async (req, res) => {
 
   for (const r of rows) {
     let resolvedMediaUrl = r.mediaUrl;
-    if (storageAdmin && mediaUrl && !/^https?:\/\//i.test(mediaUrl)) {
+    if (storageAdmin && r.mediaUrl && !/^https?:\/\//i.test(r.mediaUrl)) {
       const bucket = r.mediaUrl.startsWith("stories/") ? "story-media" : "profile-photos";
       const { data } = await storageAdmin.storage.from(bucket).createSignedUrl(r.mediaUrl, 300);
       if (data?.signedUrl) resolvedMediaUrl = data.signedUrl;
@@ -376,7 +376,7 @@ router.get("/stories/highlights", requireAuth, async (req, res) => {
     const cat = r.highlight_category || "Highlights";
     const list = albumsMap.get(cat) ?? [];
     let mediaUrl = String(r.media_url ?? "");
-    if (storageAdmin && mediaUrl && !/^https?:\\/\\//i.test(mediaUrl)) {
+    if (storageAdmin && mediaUrl && !/^https?:\/\//i.test(mediaUrl)) {
       const bucket = mediaUrl.startsWith("stories/") ? STORY_BUCKET : "profile-photos";
       const { data } = await storageAdmin.storage.from(bucket).createSignedUrl(mediaUrl, 300);
       if (data?.signedUrl) mediaUrl = data.signedUrl;
