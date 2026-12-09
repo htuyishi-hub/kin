@@ -133,7 +133,8 @@
       "figuringItOut": "Still figuring it out",
       "intentHint": "Your choice helps us prioritise relevant introductions. It never limits who you can discover, like or connect with.",
       "photoHint": "Add at least two clear photos. You can add up to six.",
-      "minimumPhotos": "At least two photos are required"
+      "minimumPhotos": "At least two photos are required",
+      "personalDetailsRequired": "Please complete your name, gender and date of birth before continuing."
     },
     "ur": {
       "step": "Step 3 of 3",
