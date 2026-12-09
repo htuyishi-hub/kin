@@ -25,11 +25,13 @@ const photoSignedUrlCache = new Map<string, CachedUrl>();
 
 export async function getPhotoSignedUrl(photoId: string, forceRefresh = false): Promise<string | null> {
   if (!photoId) return null;
-  if (photoId.startsWith('http://') || photoId.startsWith('https://')) {
+  const isExpiredUrlRefresh = forceRefresh && (photoId.startsWith('http://') || photoId.startsWith('https://'));
+  if ((photoId.startsWith('http://') || photoId.startsWith('https://')) && !forceRefresh) {
     return photoId;
   }
+  const lookupId = isExpiredUrlRefresh ? 'primary' : photoId;
 
-  const cached = photoSignedUrlCache.get(photoId);
+  const cached = photoSignedUrlCache.get(lookupId);
   if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
     return cached.url;
   }
@@ -40,24 +42,27 @@ export async function getPhotoSignedUrl(photoId: string, forceRefresh = false): 
     const token = sessionData?.session?.access_token;
     if (!token) return null;
 
-    const res = await fetch(`${API_URL}/api/media/photo/${encodeURIComponent(photoId)}/url`, {
+    const res = await fetch(lookupId === 'primary' ? `${API_URL}/api/media/photo` : `${API_URL}/api/media/photo/${encodeURIComponent(lookupId)}/url`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
     if (!res.ok) {
-      photoSignedUrlCache.delete(photoId);
+      photoSignedUrlCache.delete(lookupId);
       return null;
     }
 
     const data = await res.json();
-    if (data?.url) {
-      photoSignedUrlCache.set(photoId, {
-        url: data.url,
+    const resolvedUrl = lookupId === 'primary'
+      ? (Array.isArray(data?.photos) ? data.photos.find((photo: any) => photo.isPrimary)?.url : null)
+      : data?.url;
+    if (resolvedUrl) {
+      photoSignedUrlCache.set(lookupId, {
+        url: resolvedUrl,
         expiresAt: Date.now() + Math.max(30, (data.expiresIn || 300) - 30) * 1000,
       });
-      return data.url;
+      return resolvedUrl;
     }
   } catch (err) {
     console.warn('[getPhotoSignedUrl] Failed to fetch signed URL:', err);
