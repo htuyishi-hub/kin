@@ -76,10 +76,12 @@ router.get("/stories", requireAuth, async (req, res) => {
   const avatarMap = new Map<string, string>();
   for (const ph of photos) {
     if (!avatarMap.has(ph.userId)) {
-      let url = ph.publicUrl || null;
+      let url: string | null = null;
       if (storageAdmin && ph.storagePath) {
         const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
         if (data?.signedUrl) url = data.signedUrl;
+      } else if (!ph.storagePath && ph.publicUrl) {
+        url = ph.publicUrl;
       }
       if (url) avatarMap.set(ph.userId, url);
     }
