@@ -2,9 +2,10 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable, blockedContactsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
+import { normalizePhoneNumber } from "./contacts.js";
 
 const router = Router();
 
@@ -48,6 +49,7 @@ async function canViewMemberMedia(viewerId: string, ownerId: string): Promise<bo
       profileActive: profilesTable.profileActive,
       profilePaused: profilesTable.profilePaused,
       dateOfBirth: profilesTable.dateOfBirth,
+      phoneNumber: profilesTable.phoneNumber,
     }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1),
     db.select({
       id: profilesTable.id,
@@ -58,6 +60,7 @@ async function canViewMemberMedia(viewerId: string, ownerId: string): Promise<bo
       hideFromPeople: profilesTable.hideFromPeople,
       discoverySnoozedUntil: profilesTable.discoverySnoozedUntil,
       isIncognito: profilesTable.isIncognito,
+      phoneNumber: profilesTable.phoneNumber,
     }).from(profilesTable).where(eq(profilesTable.id, ownerId)).limit(1),
   ]);
   const v = viewer[0];
@@ -74,7 +77,7 @@ async function canViewMemberMedia(viewerId: string, ownerId: string): Promise<bo
     if (!priorLike) return false;
   }
 
-  const [reported, hidden] = await Promise.all([
+  const [reported, hidden, viewerBlocks, ownerBlocks] = await Promise.all([
     db.select({ id: reportsTable.id }).from(reportsTable)
       .where(or(
         and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, ownerId)),
@@ -85,8 +88,18 @@ async function canViewMemberMedia(viewerId: string, ownerId: string): Promise<bo
         and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, ownerId)),
         and(eq(hiddenProfilesTable.userId, ownerId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
       )).limit(1),
+    db.select({ blockedPhone: blockedContactsTable.blockedPhone }).from(blockedContactsTable)
+      .where(eq(blockedContactsTable.userId, viewerId)),
+    db.select({ blockedPhone: blockedContactsTable.blockedPhone }).from(blockedContactsTable)
+      .where(eq(blockedContactsTable.userId, ownerId)),
   ]);
-  return reported.length === 0 && hidden.length === 0;
+  const viewerBlocksOwner = Boolean(o.phoneNumber) && viewerBlocks.some(
+    (row) => normalizePhoneNumber(row.blockedPhone) === normalizePhoneNumber(o.phoneNumber!),
+  );
+  const ownerBlocksViewer = Boolean(v.phoneNumber) && ownerBlocks.some(
+    (row) => normalizePhoneNumber(row.blockedPhone) === normalizePhoneNumber(v.phoneNumber!),
+  );
+  return reported.length === 0 && hidden.length === 0 && !viewerBlocksOwner && !ownerBlocksViewer;
 }
 
 router.get("/media/videos/me", requireAuth, async (req, res) => {
