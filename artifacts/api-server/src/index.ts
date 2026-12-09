@@ -151,6 +151,7 @@ async function ensureDatabaseSchema() {
     await pool.query("CREATE INDEX IF NOT EXISTS idx_group_direct_chat_requests_match ON group_direct_chat_requests(group_match_id, created_at);");
 
     await pool.query("ALTER TABLE profiles ALTER COLUMN phone_number DROP NOT NULL;");
+    await pool.query("ALTER TABLE profiles ALTER COLUMN account_status SET DEFAULT 'active';");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_today INTEGER DEFAULT 0;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_date TEXT;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS unblurred_likes_until TIMESTAMPTZ DEFAULT NULL;");
