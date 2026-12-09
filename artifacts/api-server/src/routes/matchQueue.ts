@@ -17,6 +17,7 @@ import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
 import { normalizePhoneNumber } from "./contacts.js";
 import { haversineKm } from "../lib/geo.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -278,13 +279,16 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .orderBy(asc(profilePhotosTable.sortOrder));
 
   const photoMap = new Map<string, string[]>();
+  const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) photoMap.set(p.userId, []);
     const list = photoMap.get(p.userId)!;
-    const url = p.publicUrl || p.storagePath;
-    if (list.length < 6 && url) {
-      list.push(url);
+    let url = p.publicUrl || null;
+    if (storageAdmin && p.storagePath) {
+      const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+      if (data?.signedUrl) url = data.signedUrl;
     }
+    if (list.length < 6 && url) list.push(url);
   }
 
   // 6. Rank by proximity, shared interests/languages, activity, and explicit boosts.
@@ -405,9 +409,14 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
         .orderBy(asc(profilePhotosTable.sortOrder))
     : [];
   const pMap = new Map<string, string[]>();
+  const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!pMap.has(ph.userId)) pMap.set(ph.userId, []);
-    const u = ph.publicUrl || ph.storagePath;
+    let u = ph.publicUrl || null;
+    if (storageAdmin && ph.storagePath) {
+      const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
+      if (data?.signedUrl) u = data.signedUrl;
+    }
     if (u) pMap.get(ph.userId)!.push(u);
   }
 
