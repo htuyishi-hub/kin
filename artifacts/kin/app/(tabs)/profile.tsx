@@ -357,6 +357,9 @@ export default function ProfileScreen() {
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileMediaTab, setProfileMediaTab] = useState<"videos" | "photos">("videos");
+  const [intentModalOpen, setIntentModalOpen] = useState(false);
+  const [selectedIntent, setSelectedIntent] = useState<string>("");
+  const [savingIntent, setSavingIntent] = useState(false);
   const [profileVideos, setProfileVideos] = useState<ProfileVideo[]>([]);
   const [playingProfileVideoUrl, setPlayingProfileVideoUrl] = useState<string | null>(null);
   const [loadingVideos, setLoadingVideos] = useState(false);
@@ -927,6 +930,39 @@ export default function ProfileScreen() {
     });
   };
 
+
+  const intentOptions = [
+    { value: "Marriage", label: t("onboarding.occupation.seriousMarriage") },
+    { value: "Long-term partner", label: t("onboarding.occupation.longTerm") },
+    { value: "Long-term, open to short", label: t("onboarding.occupation.longTermOpenShort") },
+    { value: "Short-term, open to long", label: t("onboarding.occupation.shortTermOpenLong") },
+    { value: "Short-term fun", label: t("onboarding.occupation.casualDating") },
+    { value: "New friends", label: t("onboarding.occupation.newFriends") },
+    { value: "Still figuring it out", label: t("onboarding.occupation.figuringItOut") },
+  ];
+
+  const openIntentEditor = () => {
+    const current = (profile as any)?.primaryIntent;
+    setSelectedIntent(current === "Serious" ? "Long-term partner" : current === "Casual" ? "Short-term fun" : current || "Still figuring it out");
+    setIntentModalOpen(true);
+  };
+
+  const handleSaveIntent = () => {
+    if (!selectedIntent || savingIntent) return;
+    setSavingIntent(true);
+    updateMe(
+      { data: { primaryIntent: selectedIntent as any } },
+      {
+        onSuccess: () => {
+          setIntentModalOpen(false);
+          refetch();
+        },
+        onError: () => Alert.alert(t("errors.generic")),
+        onSettled: () => setSavingIntent(false),
+      },
+    );
+  };
+
   const isPaused = profile?.profilePaused ?? false;
 
   const profileCompletionItems = [
@@ -1280,7 +1316,7 @@ export default function ProfileScreen() {
           <View style={styles.statDivider} />
           <StatBox label={t('profile.statsTokens')} value={String(profile?.tokensRemaining ?? 0)} gold />
           <View style={styles.statDivider} />
-          <StatBox label={t('profile.statsIntent')} value={profile?.primaryIntent ?? "—"} />
+          <TouchableOpacity onPress={openIntentEditor} activeOpacity={0.75} style={{ flex: 1 }}><StatBox label={t('profile.statsIntent')} value={profile?.primaryIntent ?? "—"} /></TouchableOpacity>
         </View>
 
         {/* Profile media: creator-style tabs below the profile details. */}
@@ -1755,6 +1791,29 @@ export default function ProfileScreen() {
         </Modal>
       </View>
       {playingProfileVideoUrl ? <ProfileVideoPlayerModal url={playingProfileVideoUrl} onClose={() => setPlayingProfileVideoUrl(null)} /> : null}
+
+      <Modal visible={intentModalOpen} transparent animationType="slide" onRequestClose={() => setIntentModalOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: Colors.inkRaised, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 14 }}>
+            <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 20 }}>{t("profile.statsIntent")}</Text>
+            <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 }}>{t("profile.intentHint")}</Text>
+            {intentOptions.map((option) => (
+              <TouchableOpacity key={option.value} onPress={() => setSelectedIntent(option.value)} style={{ minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: selectedIntent === option.value ? Colors.trust : Colors.divider, backgroundColor: selectedIntent === option.value ? "rgba(255,198,41,0.10)" : Colors.night, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 14, flex: 1 }}>{option.label}</Text>
+                {selectedIntent === option.value ? <Feather name="check-circle" size={18} color={Colors.trust} /> : null}
+              </TouchableOpacity>
+            ))}
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setIntentModalOpen(false)} style={{ flex: 1, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>{t("common.cancel")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSaveIntent} disabled={savingIntent || !selectedIntent} style={{ flex: 1, backgroundColor: Colors.trust, borderRadius: 12, paddingVertical: 14, alignItems: "center", opacity: savingIntent || !selectedIntent ? 0.6 : 1 }}>
+                {savingIntent ? <ActivityIndicator color={Colors.night} /> : <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold" }}>{t("common.save")}</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
