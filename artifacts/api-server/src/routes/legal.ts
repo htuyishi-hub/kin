@@ -53,9 +53,9 @@ const PAGE_SHELL = (title: string, bodyContent: string) => `<!DOCTYPE html>
 
 legalRouter.get("/", (_req, res) => {
   res.send(PAGE_SHELL("Welcome", `
-    <span class="badge">Rwanda's Trusted Network</span>
+    <span class="badge">African-focused Connections</span>
     <h1>kinn</h1>
-    <p>A warm, private introduction network for serious people ready to find their person.</p>
+    <p>A warm, private introduction network helping people across Africa build meaningful connections.</p>
     <p><a href="/terms">Terms of Service</a> &nbsp;·&nbsp; <a href="/privacy">Privacy Policy</a></p>
   `));
 });
