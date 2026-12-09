@@ -150,11 +150,18 @@ export async function uploadToStorage(
   }
 
   // 3. Upload binary directly to signed upload URL
+  // React Native's fetch implementation is more reliable with an ArrayBuffer
+  // than a Uint8Array view when Supabase Storage sends the signed upload request.
+  const fileBody = binary.buffer.slice(
+    binary.byteOffset,
+    binary.byteOffset + binary.byteLength,
+  ) as ArrayBuffer;
   const { error: uploadError } = await client.storage
     .from('profile-photos')
-    .uploadToSignedUrl(path, uploadToken, binary, { contentType: 'image/jpeg' });
+    .uploadToSignedUrl(path, uploadToken, fileBody, { contentType: 'image/jpeg' });
 
   if (uploadError) {
+    console.warn('[photo-upload] signed storage upload failed:', uploadError.message);
     throw new Error(`Storage upload failed: ${uploadError.message}`);
   }
 
