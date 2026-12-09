@@ -131,6 +131,32 @@ async function getVideoDurationSeconds(file: File): Promise<number> {
   }
 }
 
+async function compressProfileImage(file: File): Promise<Blob> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Could not read this image.'));
+    });
+    for (const [maxDim, quality] of [[1200, 0.8], [900, 0.68], [720, 0.56]] as const) {
+      const scale = Math.min(1, maxDim / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Image processing is unavailable in this browser.');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob && blob.size > 0 && blob.size <= 2 * 1024 * 1024) return blob;
+    }
+    throw new Error('Photo must be 2 MB or smaller after compression.');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 interface Candidate {
   id: string;
   name: string;
@@ -1930,10 +1956,10 @@ export default function AppScreen() {
 
   async function handleProfilePhotoUpload(file?: File) {
     if (!file || !token) return;
-    if (file.type !== 'image/jpeg') { setManagedPhotosError('Choose a JPEG image.'); return; }
-    if (file.size > 2 * 1024 * 1024) { setManagedPhotosError('Photo must be 2 MB or smaller.'); return; }
+    if (!file.type.startsWith('image/')) { setManagedPhotosError('Choose an image file.'); return; }
     setPhotoUploadBusy(true); setManagedPhotosError('');
     try {
+      const compressedFile = await compressProfileImage(file);
       const usedSlots = new Set(managedPhotos.map((photo: any) => Number(photo.sortOrder ?? 0)));
       let slotIndex = 0;
       while (usedSlots.has(slotIndex) && slotIndex < 6) slotIndex += 1;
@@ -1943,7 +1969,7 @@ export default function AppScreen() {
       if (!request.ok) throw new Error(upload.message || 'Could not start photo upload.');
       const { error: photoUploadError } = await getSupabaseClient().storage
         .from('profile-photos')
-        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: 'image/jpeg' });
+        .uploadToSignedUrl(upload.path, upload.token, compressedFile, { contentType: 'image/jpeg' });
       if (photoUploadError) throw new Error(photoUploadError.message || 'Photo upload failed. Please try again.');
       const confirm = await apiFetch('/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
       const result = await confirm.json().catch(() => ({}));
@@ -5123,7 +5149,7 @@ export default function AppScreen() {
                   </div>
                   {profileMediaTab === 'photos' ? (
                     <>
-                      <input ref={profilePhotoInputRef} type="file" accept="image/jpeg" className="hidden" onChange={(event) => void handleProfilePhotoUpload(event.target.files?.[0])} />
+                      <input ref={profilePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void handleProfilePhotoUpload(event.target.files?.[0])} />
                       <button type="button" onClick={() => profilePhotoInputRef.current?.click()} disabled={photoUploadBusy || managedPhotos.length >= 6} className="w-full rounded-xl bg-[#E94057] text-white py-3 text-sm font-bold disabled:opacity-50">{photoUploadBusy ? 'Uploading…' : 'Add a photo'}</button>
                       {managedPhotosLoading && <p className="text-xs text-[#B7B4AC]">Loading your photos…</p>}
                       {managedPhotosError && <p role="alert" className="text-xs text-[#FF6B6B]">{managedPhotosError}</p>}
