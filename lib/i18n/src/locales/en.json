@@ -800,7 +800,8 @@
     "webCaptureNotice": "Screenshots not blocked on web",
     "likes": "likes",
     "characterCount": "{{count}}/200",
-    "optionalLocation": "Optional location"
+    "optionalLocation": "Optional location",
+    "photoPermissionRequired": "Allow KINN to access your photos to attach them to a post."
   },
   "moderation": {
     "title": "Community Moderation",
