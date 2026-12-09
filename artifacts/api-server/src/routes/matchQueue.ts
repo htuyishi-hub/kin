@@ -281,10 +281,12 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   for (const p of photos) {
     if (!photoMap.has(p.userId)) photoMap.set(p.userId, []);
     const list = photoMap.get(p.userId)!;
-    let url = p.publicUrl || null;
+    let url: string | null = null;
     if (storageAdmin && p.storagePath) {
       const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
       if (data?.signedUrl) url = data.signedUrl;
+    } else if (!p.storagePath && p.publicUrl) {
+      url = p.publicUrl;
     }
     if (list.length < 6 && url) list.push(url);
   }
@@ -410,10 +412,12 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
   const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!pMap.has(ph.userId)) pMap.set(ph.userId, []);
-    let u = ph.publicUrl || null;
+    let u: string | null = null;
     if (storageAdmin && ph.storagePath) {
       const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
       if (data?.signedUrl) u = data.signedUrl;
+    } else if (!ph.storagePath && ph.publicUrl) {
+      u = ph.publicUrl;
     }
     if (u) pMap.get(ph.userId)!.push(u);
   }
