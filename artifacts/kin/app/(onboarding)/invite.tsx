@@ -39,15 +39,8 @@ export default function InviteVerificationScreen() {
   });
 
   const p = profile as any;
-  const isVerified = Boolean(
-    p?.is_verified ||
-    p?.institution_verified ||
-    p?.invited_by_profile ||
-    (p?.vouchCount ?? 0) >= 1
-  );
-
   const myInviteCode = p?.invite_code ?? p?.inviteCode ?? "KIN-MEMBER";
-  const myInviteLink = p?.invite_link ?? `https://kin.rw/invite/${myInviteCode}`;
+  const myInviteLink = p?.invite_link ?? `https://kinn.ink/invite/${myInviteCode}`;
 
   const apiBaseUrl =
     process.env.EXPO_PUBLIC_API_URL ??
@@ -84,7 +77,7 @@ export default function InviteVerificationScreen() {
         throw new Error(data?.message || t("onboarding.invite.invalidCode"));
       }
 
-      setClaimSuccess(t("onboarding.invite.verifiedByMember"));
+      setClaimSuccess(t("onboarding.invite.referralApplied"));
       Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
       await refetchProfile();
     } catch (err: any) {
@@ -127,65 +120,34 @@ export default function InviteVerificationScreen() {
       <Text style={[styles.step, { color: colors.mutedForeground }]}>{t("onboarding.invite.step")}</Text>
       <Text style={[styles.title, { color: colors.foreground }]}>{t("onboarding.invite.title")}</Text>
 
-      {/* VERIFIED BANNER */}
-      {isVerified ? (
-        <View style={[styles.verifiedBanner, { backgroundColor: colors.secondary, borderColor: colors.accent }]}>
-          <Feather name="check-circle" size={24} color={colors.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.verifiedTitle, { color: colors.foreground }]}>
-              {p?.institution_verified ? t("profile.urStudentVerified") : t("profile.verifiedMember")}
-            </Text>
-            <Text style={[styles.verifiedSub, { color: colors.mutedForeground }]}>
-              {p?.institution_verified
-                ? `University of Rwanda (${p?.campus ?? "Campus"})`
-                : claimSuccess ?? t("onboarding.invite.verifiedByMember")}
-            </Text>
-          </View>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, gap: 12 }]}>
+        <View style={styles.cardHeader}>
+          <Feather name="gift" size={18} color={colors.accent} />
+          <Text style={[styles.cardTitle, { color: colors.foreground }]}>{t("onboarding.invite.title")}</Text>
         </View>
-      ) : (
-        /* SECTION: CLAIM INVITE CODE */
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.cardHeader}>
-            <Feather name="key" size={18} color={colors.accent} />
-            <Text style={[styles.cardTitle, { color: colors.foreground }]}>{t("onboarding.invite.title")}</Text>
-          </View>
-
-          <View style={styles.inputRow}>
-            <TextInput
-              style={[
-                styles.input,
-                { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.secondary },
-              ]}
-              placeholder={t("onboarding.invite.placeholder")}
-              placeholderTextColor={colors.mutedForeground}
-              value={inviteCodeInput}
-              onChangeText={(t) => {
-                setInviteCodeInput(t);
-                setError("");
-              }}
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-            <TouchableOpacity
-              style={[styles.claimBtn, { backgroundColor: colors.primary, opacity: claiming ? 0.7 : 1 }]}
-              onPress={handleClaimCode}
-              disabled={claiming}
-              activeOpacity={0.85}
-            >
-              {claiming ? (
-                <ActivityIndicator color={colors.primaryForeground} size="small" />
-              ) : (
-                <Text style={[styles.claimBtnText, { color: colors.primaryForeground }]}>{t("onboarding.invite.applyCode")}</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
-          {claimSuccess ? (
-            <Text style={[styles.successText, { color: colors.accent }]}>{claimSuccess}</Text>
-          ) : null}
+        <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{t("onboarding.invite.optionalNote")}</Text>
+        <View style={styles.inputRow}>
+          <TextInput
+            style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.secondary }]}
+            placeholder={t("onboarding.invite.placeholder")}
+            placeholderTextColor={colors.mutedForeground}
+            value={inviteCodeInput}
+            onChangeText={(value) => { setInviteCodeInput(value); setError(""); }}
+            autoCapitalize="characters"
+            autoCorrect={false}
+          />
+          <TouchableOpacity
+            style={[styles.claimBtn, { backgroundColor: colors.primary, opacity: claiming ? 0.7 : 1 }]}
+            onPress={handleClaimCode}
+            disabled={claiming}
+            activeOpacity={0.85}
+          >
+            {claiming ? <ActivityIndicator color={colors.primaryForeground} size="small" /> : <Text style={[styles.claimBtnText, { color: colors.primaryForeground }]}>{t("onboarding.invite.applyCode")}</Text>}
+          </TouchableOpacity>
         </View>
-      )}
+        {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
+        {claimSuccess ? <Text style={[styles.successText, { color: colors.accent }]}>{claimSuccess}</Text> : null}
+      </View>
 
       {/* SECTION: SHARE YOUR INVITE LINK */}
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -223,29 +185,14 @@ export default function InviteVerificationScreen() {
         </View>
       </View>
 
-      {/* UR VERIFICATION ALTERNATIVE */}
-      {!isVerified && (
-        <TouchableOpacity
-          style={[styles.urOption, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-          onPress={() => router.push("/(onboarding)/ur-campus")}
-          activeOpacity={0.85}
-        >
-          <Feather name="award" size={20} color={colors.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.urOptionTitle, { color: colors.foreground }]}>
-              {t("onboarding.ur.campusTitle")}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-        </TouchableOpacity>
-      )}
+      <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{t("onboarding.invite.skipNote")}</Text>
 
       {/* CONTINUE BUTTON */}
       <TouchableOpacity
         style={[
           styles.continueButton,
           {
-            backgroundColor: isVerified ? colors.primary : colors.muted,
+            backgroundColor: colors.primary,
           },
         ]}
         onPress={() => router.replace("/(tabs)")}
@@ -254,10 +201,10 @@ export default function InviteVerificationScreen() {
         <Text
           style={[
             styles.continueButtonText,
-            { color: isVerified ? colors.primaryForeground : colors.mutedForeground },
+            { color: colors.primaryForeground },
           ]}
         >
-          {isVerified ? t("common.continue") : t("onboarding.invite.continueToWaiting")}
+          {t("common.continue")}
         </Text>
       </TouchableOpacity>
     </ScrollView>
