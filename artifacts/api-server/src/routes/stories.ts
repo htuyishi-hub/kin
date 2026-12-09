@@ -10,6 +10,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -45,6 +46,7 @@ router.get("/stories", requireAuth, async (req, res) => {
     .orderBy(desc(storiesTable.createdAt))
     .limit(60);
 
+  const storageAdmin = getStorageAdmin();
   const storyIds = rows.map((r) => r.id);
   const viewCountMap = new Map<string, number>();
   if (storyIds.length > 0) {
@@ -74,7 +76,11 @@ router.get("/stories", requireAuth, async (req, res) => {
   const avatarMap = new Map<string, string>();
   for (const ph of photos) {
     if (!avatarMap.has(ph.userId)) {
-      const url = ph.publicUrl || ph.storagePath;
+      let url = ph.publicUrl || null;
+      if (storageAdmin && ph.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
+        if (data?.signedUrl) url = data.signedUrl;
+      }
       if (url) avatarMap.set(ph.userId, url);
     }
   }
@@ -100,6 +106,12 @@ router.get("/stories", requireAuth, async (req, res) => {
   >();
 
   for (const r of rows) {
+    let resolvedMediaUrl = r.mediaUrl;
+    if (storageAdmin && r.mediaUrl && !/^https?:\\/\\//i.test(r.mediaUrl)) {
+      const bucket = r.mediaUrl.startsWith("stories/") ? "story-media" : "profile-photos";
+      const { data } = await storageAdmin.storage.from(bucket).createSignedUrl(r.mediaUrl, 300);
+      if (data?.signedUrl) resolvedMediaUrl = data.signedUrl;
+    }
     if (!grouped.has(r.userId)) {
       grouped.set(r.userId, {
         userId: r.userId,
@@ -113,7 +125,7 @@ router.get("/stories", requireAuth, async (req, res) => {
     }
     grouped.get(r.userId)!.stories.push({
       id: r.id,
-      mediaUrl: r.mediaUrl,
+      mediaUrl: resolvedMediaUrl,
       caption: r.caption ?? null,
       locationName: r.locationName ?? null,
       viewsCount: viewCountMap.get(r.id) ?? 0,
