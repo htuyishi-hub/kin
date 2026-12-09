@@ -177,7 +177,11 @@
     "share": "Sangiza Umurongo w'Ubutumire",
     "previewDiscovery": "Reba Isura y'Ibanze",
     "earlyAccessTitle": "Uhawe kwinjira mbere",
-    "enterKin": "Injira muri kinn"
+    "enterKin": "Injira muri kinn",
+    "accountReady": "Konti yawe ya KINN iriteguye",
+    "accountReadyDescription": "Ubu ushobora kumenya abantu no kubaka umubano ufite intego.",
+    "accountUnavailable": "Iyi konti ntishobora gukoreshwa ubu",
+    "contactSupport": "Niba utekereza ko habaye ikosa, hamagara ubufasha bwa KINN."
   },
   "intent": {
     "marriage": "💍 Gushyingirwa",
