@@ -28,9 +28,7 @@ router.get("/people/search", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      city: profilesTable.city,
-      faculty: profilesTable.faculty,
+      occupation: profilesTable.occupation,
       selfieStatus: profilesTable.selfieStatus,
       primaryIntent: profilesTable.primaryIntent,
     })
@@ -39,6 +37,8 @@ router.get("/people/search", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
+        ne(profilesTable.accountStatus, "banned"),
+        ne(profilesTable.accountStatus, "suspended"),
         eq(profilesTable.isIncognito, false),
         ilike(profilesTable.fullName, `%${q}%`)
       )
@@ -89,8 +89,8 @@ router.get("/people/search", requireAuth, async (req, res) => {
     results: matched.map((m) => ({
       id: m.id,
       firstName: m.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: m.campusName ?? m.city ?? "Across KINN",
-      occupation: m.faculty ?? null,
+      campus: "Across KINN",
+      occupation: m.occupation ?? null,
       primaryIntent: m.primaryIntent ?? "Still figuring it out",
       isVerified: m.selfieStatus === "verified",
       photoUrl: photoMap.get(m.id) ?? null,
