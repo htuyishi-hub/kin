@@ -35,15 +35,9 @@ function isMemberVerified(profile: {
   invitedByProfile?: string | null;
   vouchCount?: number | null;
 }): boolean {
-  if (profile.accountStatus !== "active") return false;
-  if (profile.selfieStatus !== "verified") return false;
+  if (profile.accountStatus === "banned" || profile.accountStatus === "suspended") return false;
   if (profile.profileActive === false || profile.profilePaused === true) return false;
-  return (
-    Boolean(profile.institutionVerified) ||
-    Boolean(profile.isVerified) ||
-    Boolean(profile.invitedByProfile) ||
-    (profile.vouchCount ?? 0) >= 1
-  );
+  return true;
 }
 
 // Age calculator
