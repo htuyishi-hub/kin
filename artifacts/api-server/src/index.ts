@@ -497,10 +497,22 @@ async function ensureDatabaseSchema() {
 
     const admin = getStorageAdmin();
     if (admin) {
-      await admin.storage.createBucket("chat-media", { public: false }).catch(() => {});
-      const { error: selfieBucketError } = await admin.storage.createBucket("selfie-verifications", { public: false });
-      if (selfieBucketError && !selfieBucketError.message.toLowerCase().includes("already exists")) {
-        logger.warn({ err: selfieBucketError.message }, "Failed to initialize private selfie storage");
+      const requiredBuckets = [
+        { name: "profile-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
+        { name: "profile-videos", fileSizeLimit: 6 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
+        { name: "post-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
+        { name: "chat-media", fileSizeLimit: 20 * 1024 * 1024 },
+        { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
+      ] as const;
+      for (const bucket of requiredBuckets) {
+        const { error } = await admin.storage.createBucket(bucket.name, {
+          public: false,
+          fileSizeLimit: bucket.fileSizeLimit,
+          ...("allowedMimeTypes" in bucket ? { allowedMimeTypes: [...bucket.allowedMimeTypes] } : {}),
+        });
+        if (error && !error.message.toLowerCase().includes("already exists")) {
+          logger.warn({ bucket: bucket.name, err: error.message }, "Failed to initialize private media bucket");
+        }
       }
     }
     logger.info("Database schema verified: profiles, matches, messages, chat_gifts, realtime, storage buckets up to date");
