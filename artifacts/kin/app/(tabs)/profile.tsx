@@ -45,6 +45,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
+import { PhotoGrid, PhotoSlot } from "@/components/PhotoGrid";
+import { uploadProfileVideo, type ProfileVideo } from "@/services/profileVideoService";
 
 function ProfileVideoPlayerModal({ url, onClose }: { url: string; onClose: () => void }) {
   const player = useVideoPlayer(url, (instance) => {
@@ -78,8 +80,6 @@ const ALL_TAGS = [
   "honesty", "ambition", "nature", "cooking", "reading",
   "art", "fitness", "technology", "community", "culture",
 ];
-import { PhotoGrid, PhotoSlot } from "@/components/PhotoGrid";
-import { uploadProfileVideo, type ProfileVideo } from "@/services/profileVideoService";
 
 const TRUST_LABELS: [number, string][] = [
   [0,  "Building trust"],
