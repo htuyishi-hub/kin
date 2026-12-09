@@ -287,6 +287,21 @@ export function TeaserSwipeDeck({
   const currentCandidate = candidates[currentIndex];
   const nextCandidate = candidates[currentIndex + 1];
 
+  async function playCandidateVideo(video: { id: string; url: string | null }) {
+    if (!token) return;
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/media/video/${encodeURIComponent(video.id)}/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
+        setPlayingVideoUrl(data.url);
+        return;
+      }
+    } catch {}
+    if (video.url) setPlayingVideoUrl(video.url);
+  }
+
   useEffect(() => {
     if (!infoModalVisible || !token || !currentCandidate?.id) {
       setCandidateVideos([]);
@@ -878,7 +893,7 @@ export function TeaserSwipeDeck({
               <View style={{ gap: 8 }}>
                 <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 }}>PROFILE VIDEOS</Text>
                 {candidateVideos.map((video) => (
-                  <TouchableOpacity key={video.id} disabled={!video.url} onPress={() => video.url && setPlayingVideoUrl(video.url)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, backgroundColor: Colors.inkRaised }}>
+                  <TouchableOpacity key={video.id} disabled={!video.url} onPress={() => void playCandidateVideo(video)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, backgroundColor: Colors.inkRaised }}>
                     <Feather name="play-circle" size={22} color={Colors.trust} />
                     <Text style={{ color: Colors.bone, fontSize: 13, flex: 1 }}>{video.caption?.trim() || "Play profile video"}</Text>
                   </TouchableOpacity>
