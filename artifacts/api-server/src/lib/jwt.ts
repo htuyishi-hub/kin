@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 // Only use a legacy signing secret when an operator explicitly configures it.
 // Never keep a retired key hard-coded in the server after Supabase revokes it.
 const SUPABASE_JWT_SECRET = process.env["SUPABASE_JWT_SECRET"];
-const SESSION_SECRET = process.env["SESSION_SECRET"] ?? "kin-dev-secret-please-change";
+const SESSION_SECRET = process.env["SESSION_SECRET"];
 
 let authClient: SupabaseClient | null = null;
 
@@ -31,6 +31,7 @@ function getSupabaseAuthClient(): SupabaseClient {
 }
 
 export function signToken(payload: { userId: string }): string {
+  if (!SESSION_SECRET) throw new Error("SESSION_SECRET must be configured before issuing KINN session tokens");
   return jwt.sign(payload, SESSION_SECRET, { expiresIn: "30d" });
 }
 
@@ -88,13 +89,15 @@ export function verifyToken(token: string): VerifiedUser {
     }
   }
 
-  // 2. Verify KINN-issued session tokens.
-  try {
-    const decoded = jwt.verify(token, SESSION_SECRET) as any;
-    const user = extractUserFromDecoded(decoded);
-    if (user) return user;
-  } catch {
-    // Continue to Supabase's signing-key-aware verification.
+  // 2. Verify KINN-issued session tokens only with an explicitly configured secret.
+  if (SESSION_SECRET) {
+    try {
+      const decoded = jwt.verify(token, SESSION_SECRET) as any;
+      const user = extractUserFromDecoded(decoded);
+      if (user) return user;
+    } catch {
+      // Continue to Supabase's signing-key-aware verification.
+    }
   }
 
   throw new Error("Invalid or unverified token");
