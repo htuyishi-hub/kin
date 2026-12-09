@@ -623,7 +623,7 @@
     "videoDelete": "Siba videwo",
     "videoDeleteConfirm": "Urashaka gukura iyi videwo kuri porofayili yawe?",
     "videoPlay": "Reba videwo",
-    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 25 MB ntarengwa kuri buri imwe.",
+    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 6 MB ntarengwa kuri buri imwe.",
     "intentHint": "Intego yawe igira uruhare gusa mu gushyira imbere abo ushobora guhuza na bo. Ntabwo ikubuza kubona, gukunda cyangwa kuvugana n'abandi."
   },
   "tags": {
