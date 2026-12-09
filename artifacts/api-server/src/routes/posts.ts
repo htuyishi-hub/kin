@@ -128,7 +128,7 @@ router.post("/posts/media/confirm", requireAuth, async (req, res) => {
   const arrayBuffer = await blob.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // Check size: cap 500 KB (512,000 bytes)
+  // Check size: cap 2 MB (2,097,152 bytes)
   if (buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("post-photos").remove([path]);
     res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
