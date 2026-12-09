@@ -44,7 +44,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     })
     .from(profilesTable)
     .where(and(...conditions))
-    .orderBy(desc(profilesTable.popularityScore), desc(profilesTable.approvalScore))
+    .orderBy(desc(profilesTable.popularityScore))
     .limit(50);
 
   const ids = allProfiles.map((p) => p.id);
@@ -64,10 +64,12 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
   const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!photoMap.has(ph.userId)) {
-      let url = ph.publicUrl || null;
+      let url: string | null = null;
       if (storageAdmin && ph.storagePath) {
         const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
         if (data?.signedUrl) url = data.signedUrl;
+      } else if (!ph.storagePath && ph.publicUrl) {
+        url = ph.publicUrl;
       }
       if (url) photoMap.set(ph.userId, url);
     }
