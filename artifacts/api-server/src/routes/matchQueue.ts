@@ -423,7 +423,7 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
       location: c.campusName ?? c.city ?? "Kigali",
       primaryIntent: c.primaryIntent ?? "Serious",
-      isVerified: Boolean(c.isVerified || c.institutionVerified),
+      isVerified: c.selfieStatus === "verified",
       photos: pMap.get(c.id) ?? [],
       isFreeTonight: Boolean((c as any).isFreeTonight),
     }))
