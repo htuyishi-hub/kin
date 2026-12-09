@@ -253,8 +253,6 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
       verified
         ? {
             selfieStatus: "verified",
-            verificationStatus: "verified",
-            isVerified: true,
             selfieReviewBy: reviewerId,
             selfieReviewedAt: new Date(),
           }
