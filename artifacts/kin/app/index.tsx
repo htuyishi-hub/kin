@@ -59,6 +59,13 @@ export default function IndexScreen() {
       return;
     }
 
+    const photoCount = Number((profile as any)?.photoCount ?? (profile as any)?.photo_count ?? 0);
+    const onboardingComplete = Boolean((profile as any)?.onboardingComplete ?? (profile as any)?.onboarding_complete);
+    if (photoCount < 2 || !onboardingComplete) {
+      router.replace("/(onboarding)/occupation");
+      return;
+    }
+
     // Identity review is separate from access. Unverified users keep the same app access.
     // Education, occupation, campus and community invitations are optional profile details.
     router.replace("/(tabs)");
