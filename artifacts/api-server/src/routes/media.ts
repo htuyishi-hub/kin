@@ -54,6 +54,70 @@ router.get("/media/videos/me", requireAuth, async (req, res) => {
   res.json({ videos: results });
 });
 
+router.get("/media/videos/:profileId", requireAuth, async (req, res) => {
+  const viewerId = (req as AuthedRequest).userId;
+  const profileId = String(req.params.profileId);
+  if (!profileId || profileId === viewerId) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_PROFILE_ID" });
+    return;
+  }
+
+  const [viewer] = await db.select({
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+  }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1);
+  if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" ||
+      viewer.profileActive === false || viewer.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE" });
+    return;
+  }
+
+  const [owner] = await db.select({
+    id: profilesTable.id,
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+  }).from(profilesTable).where(eq(profilesTable.id, profileId)).limit(1);
+  if (!owner || owner.accountStatus !== "active" || owner.profileActive === false || owner.profilePaused === true) {
+    res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
+    return;
+  }
+
+  const [blocked] = await db.select({ id: reportsTable.id }).from(reportsTable)
+    .where(or(
+      and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, profileId)),
+      and(eq(reportsTable.reporterId, profileId), eq(reportsTable.reportedId, viewerId)),
+    )).limit(1);
+  if (blocked) {
+    res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
+    return;
+  }
+
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const videos = await db.select().from(profileVideosTable)
+    .where(eq(profileVideosTable.userId, profileId))
+    .orderBy(asc(profileVideosTable.sortOrder), asc(profileVideosTable.createdAt));
+  const results = await Promise.all(videos.map(async (video) => {
+    const { data, error } = await admin.storage.from(VIDEO_BUCKET).createSignedUrl(video.storagePath, 300);
+    return {
+      id: video.id,
+      url: error || !data ? null : data.signedUrl,
+      caption: video.caption,
+      mimeType: video.mimeType,
+      fileSizeBytes: video.fileSizeBytes,
+      sortOrder: video.sortOrder,
+      createdAt: video.createdAt.toISOString(),
+    };
+  }));
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ videos: results });
+});
+
 router.post("/media/video/upload-url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase() : "";
