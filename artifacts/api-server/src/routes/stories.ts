@@ -371,12 +371,21 @@ router.get("/stories/highlights", requireAuth, async (req, res) => {
   );
 
   const albumsMap = new Map<string, any[]>();
+  const storageAdmin = getStorageAdmin();
   for (const r of rowsRes?.rows ?? []) {
     const cat = r.highlight_category || "Highlights";
     const list = albumsMap.get(cat) ?? [];
+    let mediaUrl = String(r.media_url ?? "");
+    if (storageAdmin && mediaUrl && !/^https?:\\/\\//i.test(mediaUrl)) {
+      const bucket = mediaUrl.startsWith("stories/") ? STORY_BUCKET : "profile-photos";
+      const { data } = await storageAdmin.storage.from(bucket).createSignedUrl(mediaUrl, 300);
+      if (data?.signedUrl) mediaUrl = data.signedUrl;
+    }
+    const extension = String(r.media_url ?? "").split("?")[0]?.split(".").pop()?.toLowerCase() ?? "";
     list.push({
       id: r.id,
-      mediaUrl: r.media_url,
+      mediaUrl,
+      mediaType: ["mp4", "mov", "webm"].includes(extension) ? "video" : "image",
       caption: r.caption ?? null,
       locationName: r.location_name ?? null,
       createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
