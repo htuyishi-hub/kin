@@ -116,8 +116,8 @@
       "whereDoYouStudy": "WIGA HEHE?",
       "urUniversity": "Kaminuza y'u Rwanda (UR)",
       "otherUniversity": "Indi kaminuza",
-      "city": "UMUJI",
-      "cityPlaceholder": "urugero: Kigali",
+      "city": "AGACE / UMUJI",
+      "cityPlaceholder": "Andika agace cyangwa umujyi utuyemo",
       "lookingFor": "URASHAKA IKI?",
       "photoLabel": "Ifoto yawe",
       "uploadPhoto": "Shyiraho Ifoto",
@@ -174,7 +174,7 @@
   "discover": {
     "doubleDate": "Double Date",
     "tabTitle": "Vumbura",
-    "subtitle": "Menya abantu ukwiye kumenya.",
+    "subtitle": "Ahantu hahuza Abanyafurika, hagafasha abantu kumenyana no kubaka umubano ufite ireme.",
     "loading": "Turimo gushaka abantu mufite intego zihuye...",
     "refresh": "Ongera ugerageze",
     "goldenPriorityBid": "UBUTUMIRE BW’UMWANYA W’IMBERE",
@@ -185,7 +185,7 @@
     "vibeCampus": "Kaminuza",
     "vibeCampusSub": "Kwiga n’ubuzima bw’abanyeshuri",
     "vibeCoffee": "Ikawa",
-    "vibeCoffeeSub": "Guhurira i Kigali bisanzwe",
+    "vibeCoffeeSub": "Guhurira ahantu mwemeranyije",
     "vibeSerious": "Umubano ukomeye",
     "vibeSeriousSub": "Umubano ugamije kubaka ejo hazaza",
     "goldenBidToggle": "Ohereza Golden Bid",
@@ -291,8 +291,8 @@
     "activeNow": "Ariho ubu",
     "activeAgo": "Yaherukaga {{minutes}}m",
     "streakDays": "🔥 Iminsi {{count}}",
-    "icebreaker1": "Ku wa Gatandatu mwiza i Kigali?",
-    "icebreaker2": "Indirimbo mu muhanda wa Nyabugogo?",
+    "icebreaker1": "Ni iki gituma ahantu wumva ari iwanyu?",
+    "icebreaker2": "Ni iyihe ndirimbo igutera akanyamuneza?",
     "icebreaker3": "Ahantu ukunda kurya?",
     "questionGame": "Umukino w'Ikibazo",
     "answerToReveal": "Subiza kugira ngo ufunguke",
@@ -339,9 +339,11 @@
     "incognito": "Incognito Mode"
   },
   "dates": {
-    "title": "Ahantu ho Guhurira",
-    "timePlaceholder": "Ku wa Gatandatu 4:00 PM",
-    "sendInvite": "Tumira",
+    "title": "Hitamo aho muzahurira",
+    "spotNamePlaceholder": "Izina ry’ahantu cyangwa aho muzahurira",
+    "spotAreaPlaceholder": "Agace, umujyi cyangwa ikimenyetso cyegereye (si ngombwa)",
+    "timePlaceholder": "Hitamo umunsi n’isaha",
+    "sendInvite": "Ohereza ubutumire",
     "accept": "Emera ☕",
     "decline": "Oya",
     "accepted": "Byemewe ☕",
@@ -362,11 +364,11 @@
     "bulkPastePlaceholder": "0788123456, 0799887766",
     "blockSelected": "Funga Zahiswemo",
     "blockedCount": "{{count}} zafunzwe",
-    "phoneRequired": "Nimero yo mu Rwanda irakenewe"
+    "phoneRequired": "Andika nimero ya telefone yemewe"
   },
   "leaderboard": {
     "title": "Abakunzwe",
-    "allRwanda": "U Rwanda Rwose",
+    "allRwanda": "Abanyamuryango ba KINN",
     "spotlight": "VIP Spotlight",
     "mostWanted": "Abakunzwe Cyane",
     "points": "amanota",
@@ -409,7 +411,9 @@
   },
   "passport": {
     "title": "Passport ✈️",
-    "activeIn": "Ahantu: {{city}}"
+    "activeIn": "Uherereye: {{city}}",
+    "destinationPlaceholder": "Andika agace cyangwa umujyi uwo ari wo wose",
+    "activate": "Hitamo aho uzaba mu masaha 48"
   },
   "safety": {
     "shareDateBestie": "🛡️ Menyesha Inshuti",
@@ -431,7 +435,8 @@
     "confirmCta": "Emeza ✓",
     "updateLocation": "Hindura Aho Uri",
     "keepCurrent": "Gumana Aho Wari Uri",
-    "unsupported": "Ukeneye kuba uri mu Rwanda"
+    "unsupported": "Ntitwashoboye kwemeza aho uri. Ushobora gukomeza udasangiye aho uri.",
+    "yourArea": "Aho uherereye"
   },
   "activity": {
     "title": "Ibikorwa",
