@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 import { getSupabaseClient } from '../lib/supabase';
 
 const API_URL =
@@ -64,6 +65,7 @@ export async function getPhotoSignedUrl(photoId: string, forceRefresh = false): 
 }
 
 export async function requestMediaPermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return true;
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   return status === 'granted';
 }
@@ -124,13 +126,24 @@ export async function uploadToStorage(
   const { path, token: uploadToken, slotIndex: returnedSlot } = await uploadUrlRes.json();
 
   // 2. Read compressed file binary
-  const fileBase64 = await FileSystem.readAsStringAsync(compressedUri, {
-    encoding: 'base64',
-  });
-
-  const binary = Uint8Array.from(
-    atob(fileBase64).split('').map(c => c.charCodeAt(0))
-  );
+  let binary: Uint8Array;
+  if (Platform.OS === 'web') {
+    const fileResponse = await fetch(compressedUri);
+    if (!fileResponse.ok) throw new Error('Could not read the selected image.');
+    binary = new Uint8Array(await fileResponse.arrayBuffer());
+  } else {
+    const fileBase64 = await FileSystem.readAsStringAsync(compressedUri, {
+      encoding: 'base64',
+    });
+    const binaryString = atob(fileBase64);
+    binary = new Uint8Array(binaryString.length);
+    for (let index = 0; index < binaryString.length; index++) {
+      binary[index] = binaryString.charCodeAt(index);
+    }
+  }
+  if (binary.length === 0 || binary.length > 2 * 1024 * 1024) {
+    throw new Error('Photo must be smaller than 2 MB after compression.');
+  }
 
   // 3. Upload binary directly to signed upload URL
   const { error: uploadError } = await client.storage
