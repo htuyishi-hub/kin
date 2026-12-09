@@ -156,7 +156,7 @@ router.post("/media/video/upload-url", requireAuth, async (req, res) => {
     res.status(500).json({ error: "storage_error", message: error?.message });
     return;
   }
-  res.json({ uploadUrl: data.signedUrl, token: data.token, path, mimeType, maxBytes: MAX_PROFILE_VIDEO_BYTES, expiresIn: 120 });
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, mimeType, maxBytes: MAX_PROFILE_VIDEO_BYTES, expiresIn: 7200 });
 });
 
 router.post("/media/video/confirm", requireAuth, async (req, res) => {
