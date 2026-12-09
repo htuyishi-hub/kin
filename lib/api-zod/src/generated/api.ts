@@ -419,22 +419,6 @@ export const DeleteVoiceIntroResponse = zod.object({
 
 
 /**
- * @summary Verify University of Rwanda registration number
- */
-export const VerifyURRegistrationBody = zod.object({
-  "registration_number": zod.string().describe('Student registration number (9 digits)'),
-  "campus": zod.string().describe('UR campus (e.g. Huye)')
-})
-
-export const VerifyURRegistrationResponse = zod.object({
-  "status": zod.enum(['verified', 'invalid_format', 'not_found', 'already_claimed']),
-  "institution": zod.enum(['university_of_rwanda']).nullish(),
-  "campus": zod.string().nullish(),
-  "message": zod.string().nullish()
-})
-
-
-/**
  * @summary Pause or unpause profile
  */
 export const PauseProfileBody = zod.object({
