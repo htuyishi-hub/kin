@@ -28,7 +28,6 @@ router.get("/people/search", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      occupation: profilesTable.occupation,
       selfieStatus: profilesTable.selfieStatus,
       primaryIntent: profilesTable.primaryIntent,
     })
@@ -90,7 +89,7 @@ router.get("/people/search", requireAuth, async (req, res) => {
       id: m.id,
       firstName: m.fullName?.trim().split(" ")[0] ?? "kinn Member",
       campus: "Across KINN",
-      occupation: m.occupation ?? null,
+      occupation: null,
       primaryIntent: m.primaryIntent ?? "Still figuring it out",
       isVerified: m.selfieStatus === "verified",
       photoUrl: photoMap.get(m.id) ?? null,
