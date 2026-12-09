@@ -1304,8 +1304,20 @@ export default function ProfileScreen() {
                   {profileVideos.map((video) => (
                     <View key={video.id} style={{ width: "48%", minHeight: 132, borderRadius: 12, backgroundColor: Colors.inkRaised, overflow: "hidden", borderWidth: 1, borderColor: Colors.divider }}>
                       <TouchableOpacity
-                        onPress={() => video.url && Linking.openURL(video.url).catch(() => Alert.alert(t("errors.generic")))}
-                        disabled={!video.url}
+                        onPress={async () => {
+                          if (!token) return;
+                          try {
+                            const response = await fetch(`${apiBaseUrl}/api/media/video/${encodeURIComponent(video.id)}/url`, {
+                              headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const data = await response.json().catch(() => ({}));
+                            if (!response.ok || !data.url) throw new Error("VIDEO_URL_FAILED");
+                            await Linking.openURL(data.url);
+                          } catch {
+                            Alert.alert(t("errors.generic"));
+                          }
+                        }}
+                        disabled={!video.id}
                         style={{ flex: 1, minHeight: 94, alignItems: "center", justifyContent: "center", gap: 6 }}
                       >
                         <Feather name="play-circle" size={34} color={Colors.trust} />
