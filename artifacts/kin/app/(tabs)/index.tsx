@@ -169,7 +169,7 @@ export default function DiscoverScreen() {
     firstName: item.firstName ?? item.fullName?.split(" ")[0] ?? "Member",
     fullName: item.fullName,
     age: item.age ?? null,
-    location: item.location ?? item.campusName ?? item.city ?? null,
+    location: item.location ?? item.city ?? item.district ?? null,
     occupation: item.occupation ?? null,
     isVerified: Boolean(item.isVerified),
     photos: item.photos?.length > 0 ? item.photos : item.primaryPhotoPath ? [item.primaryPhotoPath] : [],
