@@ -479,7 +479,8 @@
     "addStory": "Your Story",
     "replyPlaceholder": "Reply to story...",
     "sendRose": "Send reply",
-    "postCta": "Post Story"
+    "postCta": "Post Story",
+    "locationOptional": "Optional location"
   },
   "crush": {
     "title": "Secret Crush 💘",
