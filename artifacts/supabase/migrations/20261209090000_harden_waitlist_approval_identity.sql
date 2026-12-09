@@ -22,6 +22,7 @@ DECLARE
   v_min_distinct_approvers CONSTANT INT := 2;
   v_approval_score_threshold CONSTANT INT := 5;
   v_authenticated_approver UUID;
+  v_new_vouch_id UUID;
 BEGIN
   v_authenticated_approver := auth.uid();
 
@@ -88,8 +89,12 @@ BEGIN
 
   INSERT INTO public.vouches (vouched_user, voucher, status, confirmed_at)
   VALUES (p_candidate_id, v_authenticated_approver, 'confirmed', now())
-  ON CONFLICT (vouched_user, voucher)
-  DO UPDATE SET status = 'confirmed', confirmed_at = now();
+  ON CONFLICT (vouched_user, voucher) DO NOTHING
+  RETURNING id INTO v_new_vouch_id;
+
+  IF v_new_vouch_id IS NULL THEN
+    RAISE EXCEPTION 'This approver has already approved this candidate';
+  END IF;
 
   UPDATE public.profiles
   SET
