@@ -622,12 +622,12 @@
     "educationYearInvalid": "Andika umwaka w'amashuri wemewe (1–10).",
     "yearShort": "Umwaka wa {{year}}",
     "addVideo": "Ongeraho videwo",
-    "videoUploadHint": "MP4, MOV cyangwa WebM · amasegonda 30 ntarengwa · 6 MB kuri buri videwo.",
+    "videoUploadHint": "MP4, MOV cyangwa WebM · amasegonda 30 ntarengwa · 25 MB kuri buri videwo.",
     "videoUploadFailed": "Videwo ntiyoherejwe",
     "videoDelete": "Siba videwo",
     "videoDeleteConfirm": "Urashaka gukura iyi videwo kuri porofayili yawe?",
     "videoPlay": "Reba videwo",
-    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 6 MB ntarengwa kuri buri imwe.",
+    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 25 MB ntarengwa kuri buri imwe.",
     "intentHint": "Intego yawe igira uruhare gusa mu gushyira imbere abo ushobora guhuza na bo. Ntabwo ikubuza kubona, gukunda cyangwa kuvugana n'abandi."
   },
   "tags": {
