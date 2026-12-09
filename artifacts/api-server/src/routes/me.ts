@@ -8,7 +8,7 @@ import type { Request } from "express";
 import { generateInviteCode } from "../lib/inviteCode.js";
 import { verifyURRegistration } from "./urVerification.js";
 import { haversineKm } from "../lib/geo.js";
-import { isWithinRwanda, detectRwandaHub } from "../lib/location.js";
+import { isValidCoordinates, getLocationAreaLabel } from "../lib/location.js";
 import { containsContactInfo, containsExternalLink } from "../lib/contentPolicy.js";
 
 const VOUCH_THRESHOLD = 1000;
@@ -1114,20 +1114,12 @@ router.post("/me/location", requireAuth, async (req, res) => {
     longitude?: number;
     confirm?: boolean;
   };
-  if (typeof latitude !== "number" || typeof longitude !== "number" || Number.isNaN(latitude) || Number.isNaN(longitude)) {
+  if (typeof latitude !== "number" || typeof longitude !== "number" || !isValidCoordinates(latitude, longitude)) {
     res.status(400).json({ error: "invalid_coordinates" });
     return;
   }
 
-  if (!isWithinRwanda(latitude, longitude)) {
-    res.status(403).json({
-      error: "LOCATION_UNSUPPORTED",
-      message: "Kinn is exclusively available for verified daters physically inside Rwanda.",
-    });
-    return;
-  }
-
-  const detectedNeighborhood = detectRwandaHub(latitude, longitude);
+  const detectedNeighborhood = getLocationAreaLabel(latitude, longitude);
   const [existing] = await db
     .select({
       latitude: profilesTable.latitude,
