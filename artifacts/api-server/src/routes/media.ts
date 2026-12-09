@@ -220,6 +220,31 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
   }
+
+  // Confirmation is safe to retry if the client lost the first response.
+  // Never delete an already-registered video during a duplicate confirmation.
+  const [alreadyConfirmed] = await db.select().from(profileVideosTable)
+    .where(and(eq(profileVideosTable.userId, userId), eq(profileVideosTable.storagePath, path)))
+    .limit(1);
+  if (alreadyConfirmed) {
+    const { data: signed, error: signedError } = await admin.storage.from(VIDEO_BUCKET)
+      .createSignedUrl(alreadyConfirmed.storagePath, 300);
+    if (signedError || !signed) {
+      res.status(502).json({ error: "signed_url_failed", code: "VIDEO_URL_FAILED" });
+      return;
+    }
+    res.status(200).json({
+      id: alreadyConfirmed.id,
+      url: signed.signedUrl,
+      caption: alreadyConfirmed.caption,
+      mimeType: alreadyConfirmed.mimeType,
+      fileSizeBytes: alreadyConfirmed.fileSizeBytes,
+      sortOrder: alreadyConfirmed.sortOrder,
+      createdAt: alreadyConfirmed.createdAt.toISOString(),
+    });
+    return;
+  }
+
   const { data: blob, error } = await admin.storage.from(VIDEO_BUCKET).download(path);
   if (error || !blob) {
     res.status(400).json({ error: "file_not_found", code: "VIDEO_NOT_FOUND" });
