@@ -294,12 +294,12 @@ export function TeaserSwipeDeck({
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json().catch(() => ({}));
-      if (response.ok && data.url) {
-        setPlayingVideoUrl(data.url);
-        return;
-      }
-    } catch {}
-    if (video.url) setPlayingVideoUrl(video.url);
+      if (!response.ok) return;
+      if (data.url) setPlayingVideoUrl(data.url);
+    } catch {
+      // A still-valid signed URL may be used only when the refresh request itself fails.
+      if (video.url) setPlayingVideoUrl(video.url);
+    }
   }
 
   useEffect(() => {
