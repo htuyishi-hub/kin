@@ -110,7 +110,7 @@ export default function PersonalScreen() {
 
   function handleNext() {
     if (!fullName.trim()) { setError(t("onboarding.personal.enterFullName")); return; }
-    const cleanPhone = phoneNumber.trim().replace(/[\s()-]/g, "");
+    const cleanPhone = phoneNumber.trim().replace(/[\s().-]/g, "");
     if (cleanPhone && !/^\+[1-9]\d{7,14}$/.test(cleanPhone) && !/^0\d{7,13}$/.test(cleanPhone)) {
       setError(t("onboarding.personal.phoneInvalid"));
       return;
