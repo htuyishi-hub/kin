@@ -26,10 +26,6 @@ function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
   profilePaused?: boolean | null;
-  institutionVerified?: boolean | null;
-  isVerified?: boolean | null;
-  invitedByProfile?: string | null;
-  vouchCount?: number | null;
 }): boolean {
   return profile.accountStatus !== "banned" && profile.accountStatus !== "suspended" &&
     profile.profileActive !== false && profile.profilePaused !== true;
