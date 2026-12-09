@@ -235,7 +235,6 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
       id: profilesTable.id,
       selfiePath: profilesTable.selfiePath,
       selfieStatus: profilesTable.selfieStatus,
-      isVerified: profilesTable.isVerified,
     })
     .from(profilesTable)
     .where(eq(profilesTable.id, String(req.params.userId)))
