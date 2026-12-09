@@ -345,11 +345,14 @@ router.patch("/me", requireAuth, async (req, res) => {
       : (await db.select({ phoneNumber: profilesTable.phoneNumber }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1))[0]?.phoneNumber ?? "";
     const cleanPhone = String(candidatePhone).replace(/\s+/g, "");
     const hasRealPhone = Boolean(cleanPhone) && !cleanPhone.startsWith("user:");
-    const rwPhoneRegex = /^(07[2389]\d{7}|\+2507[2389]\d{7})$/;
-    if (hasRealPhone && !rwPhoneRegex.test(cleanPhone)) {
+    // KINN is designed for African communities; accept international phone
+    // formats rather than restricting accounts to one country's numbering plan.
+    const internationalPhoneRegex = /^\\+[1-9]\\d{7,14}$/;
+    const localPhoneRegex = /^0\\d{7,13}$/;
+    if (hasRealPhone && !internationalPhoneRegex.test(cleanPhone) && !localPhoneRegex.test(cleanPhone)) {
       res.status(400).json({
         error: "INVALID_PHONE_NUMBER",
-        message: "Enter a valid Rwandan MTN or Airtel phone number, or leave it blank.",
+        message: "Enter a valid phone number with country code, or leave it blank.",
       });
       return;
     }
