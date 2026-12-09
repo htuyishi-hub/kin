@@ -30,7 +30,7 @@ export function PhotoGrid({ slots, onChange }: Props) {
     if (!token || ordered.length < 2 || savingOrder) return;
     setSavingOrder(true);
     try {
-      const response = await fetch(API_URL + '/media/photo/reorder', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ photoIds: ordered.map(s => s.id) }) });
+      const response = await fetch(API_URL + '/api/media/photo/reorder', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ photoIds: ordered.map(s => s.id) }) });
       if (!response.ok) throw new Error('PHOTO_ORDER_FAILED');
       const updated = Array.from({ length: MAX_PHOTOS }, (_, i) => { const item = ordered[i]; return item ? { ...item, sortOrder: i, isPrimary: i === 0 } : { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: i }; });
       onChange(updated);
@@ -42,7 +42,7 @@ export function PhotoGrid({ slots, onChange }: Props) {
   const removePhoto = async (slot: PhotoSlot) => {
     if (!slot.id || !token) return;
     try {
-      const response = await fetch(API_URL + '/media/photo/' + encodeURIComponent(slot.id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      const response = await fetch(API_URL + '/api/media/photo/' + encodeURIComponent(slot.id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
       if (!response.ok) { const body = await response.json().catch(() => ({})); Alert.alert(body.code === 'MINIMUM_PHOTOS_REQUIRED' ? t('profile.minimumPhotos') : t('profile.photoUpdateFailed')); return; }
       const remaining = occupied.filter(s => s.id !== slot.id).map((s, i) => ({ ...s, sortOrder: i, isPrimary: i === 0 }));
       onChange(Array.from({ length: MAX_PHOTOS }, (_, i) => remaining[i] ?? { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: i }));
