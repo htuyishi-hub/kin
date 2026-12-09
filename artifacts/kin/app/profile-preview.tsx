@@ -27,7 +27,7 @@ export default function ProfilePreviewScreen() {
   useEffect(() => {
     if (!token) { setPhotosLoading(false); return; }
     let active = true;
-    fetch(`${API_BASE_URL}/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${API_BASE_URL}/api/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error("PHOTO_LIST_FAILED");
         return response.json();
