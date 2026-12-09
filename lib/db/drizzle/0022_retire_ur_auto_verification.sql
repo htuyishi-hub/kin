@@ -28,14 +28,21 @@ $function$;
 
 -- Trigger functions still run when their triggers fire. They should not be
 -- callable as public RPC functions, and their search paths must be fixed.
-ALTER FUNCTION public.protect_privileged_profile_columns()
-  SET search_path = public, auth, pg_temp;
-ALTER FUNCTION public.trg_cascade_report_confirmation()
-  SET search_path = public, pg_temp;
-ALTER FUNCTION public.rls_auto_enable()
-  SET search_path = pg_catalog;
-
 REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.protect_privileged_profile_columns() FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.trg_cascade_report_confirmation() FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+
+DO $secure_trigger_functions$
+BEGIN
+  IF to_regprocedure('public.protect_privileged_profile_columns()') IS NOT NULL THEN
+    EXECUTE 'ALTER FUNCTION public.protect_privileged_profile_columns() SET search_path = public, auth, pg_temp';
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.protect_privileged_profile_columns() FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regprocedure('public.trg_cascade_report_confirmation()') IS NOT NULL THEN
+    EXECUTE 'ALTER FUNCTION public.trg_cascade_report_confirmation() SET search_path = public, pg_temp';
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.trg_cascade_report_confirmation() FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    EXECUTE 'ALTER FUNCTION public.rls_auto_enable() SET search_path = pg_catalog';
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+  END IF;
+END;
+$secure_trigger_functions$;
