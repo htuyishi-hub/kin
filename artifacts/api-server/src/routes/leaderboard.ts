@@ -75,7 +75,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     id: p.id,
     rank: idx + 1,
     firstName: p.fullName?.trim().split(" ")[0] ?? "kinn Member",
-    zone: p.campusZone ?? p.campusName ?? p.city ?? "Your area",
+    zone: "Across KINN",
     popularityScore: p.popularityScore ?? 0,
     isSpotlight: Boolean(p.spotlightUntil && p.spotlightUntil > now),
     isVerified: p.selfieStatus === "verified",
