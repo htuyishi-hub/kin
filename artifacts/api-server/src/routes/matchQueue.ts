@@ -38,8 +38,9 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 function normalizeIntent(intent: string | null | undefined): string {
   const normalized = (intent ?? "").trim().toLowerCase().replace(/[,_-]+/g, " ").replace(/\s+/g, " ");
   // Map historical values into the current KINN intent vocabulary.
-  if (normalized === "serious") return "long term partner";
-  if (normalized === "casual") return "short term fun";
+  if (normalized === "serious" || normalized === "long term relationship") return "long term partner";
+  if (normalized === "serious marriage") return "marriage";
+  if (normalized === "casual" || normalized === "casual dating") return "short term fun";
   return normalized;
 }
 
