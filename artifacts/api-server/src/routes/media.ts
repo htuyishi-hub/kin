@@ -16,7 +16,7 @@ function isVoiceIntroEnabled(): boolean {
 /* =============================================================================
  * PROFILE VIDEO ENDPOINTS
  * Videos are private in Supabase Storage and are served through short-lived
- * signed URLs. Each member can keep up to six videos, maximum 50 MB each.
+ * signed URLs. Each member can keep up to six videos, maximum 6 MB each.
  * ============================================================================= */
 
 const VIDEO_BUCKET = "profile-videos";
