@@ -98,7 +98,6 @@ router.get("/people", requireAuth, async (req, res) => {
   // - Candidate is not the viewer
   // - Candidate has not hidden themselves from People list
   // - Candidate active
-  // - Strictly identical intent
   // - Matchable under hidden tier & crossing rules
   // - Neither has reported or blocked the other
   // - No existing active match
@@ -125,7 +124,7 @@ router.get("/people", requireAuth, async (req, res) => {
       ))
     ),
 
-    // Candidate active and verified
+    // Candidate active
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
