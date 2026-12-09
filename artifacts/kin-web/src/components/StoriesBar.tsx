@@ -238,7 +238,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               type="text"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              placeholder={t("stories.locationOptional", { defaultValue: "Optional location" })}
+              placeholder={t("stories.captionPlaceholder", { defaultValue: "Add a caption..." })}
               maxLength={140}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
             />
@@ -246,7 +246,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               type="text"
               value={locationName}
               onChange={(e) => setLocationName(e.target.value)}
-              placeholder="Kimihurura"
+              placeholder={t("stories.locationOptional", { defaultValue: "Optional location" })}
               maxLength={60}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
             />
