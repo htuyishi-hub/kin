@@ -8,7 +8,6 @@ const required = [
   "KINN_E2E_USER_A2_TOKEN",
   "KINN_E2E_USER_B1_TOKEN",
   "KINN_E2E_USER_B2_TOKEN",
-  "KINN_E2E_CITY",
 ];
 for (const name of required) {
   if (!process.env[name]) {
@@ -41,7 +40,7 @@ function subjectFromJwt(token) {
 }
 const userIds = { b1: subjectFromJwt(tokens.b1), b2: subjectFromJwt(tokens.b2) };
 const runId = randomUUID().slice(0, 8);
-const city = process.env.KINN_E2E_CITY.trim();
+const city = process.env.KINN_E2E_CITY?.trim() || "Across KINN";
 const results = [];
 
 async function call(token, path, { method = "GET", body } = {}) {
