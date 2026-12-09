@@ -809,6 +809,11 @@ export default function ProfileScreen() {
   const handleAddProfileVideo = async () => {
     if (!token || uploadingVideo || profileVideos.length >= 6) return;
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(t("errors.generic"));
+        return;
+      }
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["videos"],
         allowsEditing: false,
