@@ -6,7 +6,6 @@ import { getStorageAdmin } from "../lib/storage.js";
 import type { Request } from "express";
 
 import { generateInviteCode } from "../lib/inviteCode.js";
-import { verifyURRegistration } from "./urVerification.js";
 import { haversineKm } from "../lib/geo.js";
 import { isValidCoordinates, getLocationAreaLabel } from "../lib/location.js";
 import { containsContactInfo, containsExternalLink } from "../lib/contentPolicy.js";
@@ -1153,6 +1152,5 @@ router.post("/me/verify-voice", requireAuth, async (req, res) => {
 });
 
 // UR registration verification
-router.post("/me/ur/verify-registration", requireAuth, verifyURRegistration);
 
 export default router;
