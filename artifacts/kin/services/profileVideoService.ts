@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
+import { getSupabaseClient } from "../lib/supabase";
 
 export type ProfileVideo = {
   id: string;
@@ -59,35 +60,36 @@ export async function uploadProfileVideo(
     throw new Error(uploadInfo.message || "Could not prepare video upload.");
   }
 
-  // Send the original file directly to the signed Storage URL. Native uploads use
-  // the file URI so large videos are not expanded into base64 in JavaScript memory.
+  // Upload through the Supabase SDK with the signed token. This is the
+  // supported signed-upload flow and behaves consistently on native and web.
+  const storageClient = getSupabaseClient();
+  if (!storageClient) throw new Error("Media storage is not configured.");
+
+  let uploadBody: Blob | Uint8Array;
   if (Platform.OS === "web") {
     const file = asset.file ?? await fetch(asset.uri).then((response) => {
       if (!response.ok) throw new Error("Could not read the selected video.");
       return response.blob();
     });
     if (!file || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
-      throw new Error("Choose a video smaller than 6 MB.");
+      throw new Error("Choose a video that is 6 MB or smaller.");
     }
-    const storageResponse = await fetch(uploadInfo.uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": mimeType },
-      body: file,
-    });
-    if (!storageResponse.ok) {
-      const message = await storageResponse.text().catch(() => "");
-      throw new Error(message || "Video upload failed. Please try again.");
-    }
+    uploadBody = file;
   } else {
-    const storageResponse = await FileSystem.uploadAsync(uploadInfo.uploadUrl, asset.uri, {
-      httpMethod: "PUT",
-      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-      headers: { "Content-Type": mimeType },
-    });
-    if (storageResponse.status < 200 || storageResponse.status >= 300) {
-      throw new Error(storageResponse.body || "Video upload failed. Please try again.");
+    const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
+    const binaryString = atob(base64);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let index = 0; index < binaryString.length; index++) bytes[index] = binaryString.charCodeAt(index);
+    if (bytes.length <= 0 || bytes.length > MAX_VIDEO_BYTES) {
+      throw new Error("Choose a video that is 6 MB or smaller.");
     }
+    uploadBody = bytes;
   }
+
+  const { error: uploadError } = await storageClient.storage
+    .from("profile-videos")
+    .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, uploadBody, { contentType: mimeType });
+  if (uploadError) throw new Error(uploadError.message || "Video upload failed. Please try again.");
 
   const confirmResponse = await fetch(`${apiBaseUrl}/api/media/video/confirm`, {
     method: "POST",
