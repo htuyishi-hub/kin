@@ -672,8 +672,20 @@ function CreatePostModal({
         const { path, token: uploadToken } = await uploadUrlRes.json();
 
         // Read binary and upload
-        const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
-        const binary = Uint8Array.from(atob(base64).split("").map((c) => c.charCodeAt(0)));
+        let binary: Uint8Array;
+        if (Platform.OS === "web") {
+          const imageResponse = await fetch(manip.uri);
+          if (!imageResponse.ok) throw new Error("Could not read the selected image.");
+          binary = new Uint8Array(await imageResponse.arrayBuffer());
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
+          const binaryString = atob(base64);
+          binary = new Uint8Array(binaryString.length);
+          for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
+        }
+        if (binary.length === 0 || binary.length > 2 * 1024 * 1024) {
+          throw new Error("Post images must be smaller than 2 MB after compression.");
+        }
 
         const storageClient = getSupabaseClient();
         const { error: uploadError } = await storageClient.storage
