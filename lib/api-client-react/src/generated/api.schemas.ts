@@ -58,8 +58,12 @@ export type MyProfilePrimaryIntent = typeof MyProfilePrimaryIntent[keyof typeof 
 
 export const MyProfilePrimaryIntent = {
   Marriage: 'Marriage',
-  Serious: 'Serious',
-  Casual: 'Casual',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
 
 export type MyProfilePreferredGender = typeof MyProfilePreferredGender[keyof typeof MyProfilePreferredGender];
@@ -84,7 +88,6 @@ export interface MyProfile {
   city?: string | null;
   district?: string | null;
   primaryIntent?: MyProfilePrimaryIntent;
-  vouchCount: number;
   tokensRemaining: number;
   crossingFeePaid: boolean;
   profileActive: boolean;
@@ -257,8 +260,12 @@ export type MatchCandidatePrimaryIntent = typeof MatchCandidatePrimaryIntent[key
 
 export const MatchCandidatePrimaryIntent = {
   Marriage: 'Marriage',
-  Serious: 'Serious',
-  Casual: 'Casual',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
 
 export interface MatchCandidate {
@@ -272,12 +279,7 @@ export interface MatchCandidate {
   hostelName?: string | null;
   city?: string | null;
   primaryIntent?: MatchCandidatePrimaryIntent;
-  vouchCount: number;
   primaryPhotoPath?: string | null;
-  /** Shared milieu score for ordering */
-  milieuScore: number;
-  /** Number of shared vouchers */
-  vouchOverlap: number;
   bio?: string | null;
   tags?: string[];
   voiceIntroPath?: string | null;
