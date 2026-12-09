@@ -1,11 +1,13 @@
 import { Router } from "express";
-import { eq, and, ne, ilike, desc, inArray, asc, gt, sql } from "drizzle-orm";
+import { eq, and, ne, ilike, desc, inArray, asc, gt, sql, or, notExists } from "drizzle-orm";
 import {
   db,
   profilesTable,
   profilePhotosTable,
   nameSearchesTable,
   photoCommentsTable,
+  reportsTable,
+  hiddenProfilesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
@@ -36,9 +38,20 @@ router.get("/people/search", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
-        ne(profilesTable.accountStatus, "banned"),
-        ne(profilesTable.accountStatus, "suspended"),
+        eq(profilesTable.accountStatus, "active"),
+        sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
+        sql`(${profilesTable.hideFromPeople} IS FALSE OR ${profilesTable.hideFromPeople} IS NULL)`,
+        or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
+        sql`${profilesTable.dateOfBirth} <= CURRENT_DATE - INTERVAL '18 years'`,
         eq(profilesTable.isIncognito, false),
+        notExists(db.select().from(reportsTable).where(or(
+          and(eq(reportsTable.reporterId, userId), eq(reportsTable.reportedId, profilesTable.id)),
+          and(eq(reportsTable.reporterId, profilesTable.id), eq(reportsTable.reportedId, userId)),
+        ))),
+        notExists(db.select().from(hiddenProfilesTable).where(or(
+          and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, profilesTable.id)),
+          and(eq(hiddenProfilesTable.userId, profilesTable.id), eq(hiddenProfilesTable.hiddenUserId, userId)),
+        ))),
         ilike(profilesTable.fullName, `%${q}%`)
       )
     )
