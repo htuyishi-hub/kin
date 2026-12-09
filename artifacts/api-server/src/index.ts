@@ -528,7 +528,7 @@ async function ensureDatabaseSchema() {
     if (admin) {
       const requiredBuckets = [
         { name: "profile-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
-        { name: "profile-videos", fileSizeLimit: 6 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
+        { name: "profile-videos", fileSizeLimit: 25 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
         { name: "post-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
         { name: "chat-media", fileSizeLimit: 20 * 1024 * 1024 },
         { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
