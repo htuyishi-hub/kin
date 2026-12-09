@@ -292,7 +292,7 @@ router.post("/requests", requireAuth, async (req, res) => {
     return;
   }
 
-  // Verify recipient eligibility and intent matching
+  // Verify active-account eligibility only; intent never blocks a request.
   const [recipient] = await db.select().from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1);
   if (!recipient || !isActiveMember(recipient)) {
     res.status(400).json({ error: "bad_request", message: "Recipient is not eligible" });
