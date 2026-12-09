@@ -769,7 +769,7 @@ router.get("/media/voice/:userId/url", requireAuth, async (req, res) => {
       .where(eq(profilesTable.id, requesterId))
       .limit(1);
 
-    if (!viewer || viewer.isVerified !== true || viewer.accountStatus !== "active" || viewer.profileActive === false || viewer.profilePaused === true) {
+    if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" || viewer.profileActive === false || viewer.profilePaused === true) {
       res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE" });
       return;
     }
