@@ -760,7 +760,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    fetch(`${apiBaseUrl}/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${apiBaseUrl}/api/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error("PHOTO_LIST_FAILED");
         return response.json();
