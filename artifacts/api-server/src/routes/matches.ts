@@ -28,7 +28,7 @@ async function resolveMatchPhotos(userIds: string[]): Promise<Map<string, string
         }
       } catch {}
     }
-    if (p.publicUrl) {
+    if (!p.storagePath && p.publicUrl) {
       photoMap.set(p.userId, p.publicUrl);
     }
   }
@@ -44,21 +44,10 @@ function calculateAge(dateOfBirth: string): number {
   return age;
 }
 
-function buildMilieuCards(me: typeof profilesTable.$inferSelect, other: typeof profilesTable.$inferSelect): string[] {
-  const cards: string[] = [];
-  if (me.campusName && me.campusName === other.campusName) {
-    cards.push(`You both study at ${me.campusName}.`);
-  }
-  if (me.faculty && me.faculty === other.faculty) {
-    cards.push(`You are both in the Faculty of ${me.faculty}.`);
-  }
-  if (me.hostelName && me.hostelName === other.hostelName) {
-    cards.push(`You both live in ${me.hostelName}.`);
-  }
-  if (me.yearOfStudy && me.yearOfStudy === other.yearOfStudy) {
-    cards.push(`You are both in Year ${me.yearOfStudy}.`);
-  }
-  return cards;
+function buildMilieuCards(): string[] {
+  // Education, faculty and community identity are optional profile details,
+  // not a basis for ranking or presenting members to one another.
+  return [];
 }
 
 function mapMatch(
