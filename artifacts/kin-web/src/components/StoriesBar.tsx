@@ -48,7 +48,7 @@ export function StoriesBar({ token }: { token: string | null }) {
   const [replyText, setReplyText] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState('');
-  const [locationName, setLocationName] = useState('Kigali');
+  const [locationName, setLocationName] = useState('');
   const [posting, setPosting] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [viewers, setViewers] = useState<StoryViewerItem[]>([]);
@@ -238,7 +238,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               type="text"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              placeholder="..."
+              placeholder={t("stories.locationOptional", { defaultValue: "Optional location" })}
               maxLength={140}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
             />
