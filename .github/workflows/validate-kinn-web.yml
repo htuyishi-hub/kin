@@ -39,6 +39,8 @@ jobs:
         run: pnpm --filter @workspace/api-server run typecheck
       - name: Build API server
         run: pnpm --filter @workspace/api-server run build
+      - name: Typecheck KINN Android app
+        run: pnpm --filter @workspace/kin run typecheck
       - name: Validate group dating E2E script syntax
         run: node --check artifacts/api-server/scripts/group-dating-e2e.mjs
       - name: Build KINN web
