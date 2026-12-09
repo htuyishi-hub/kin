@@ -65,11 +65,11 @@ export function AvatarUpload({
   onUploadSuccess,
   size = 120,
 }: Props) {
-  const { token } = useAuth();
+  const { token, userId } = useAuth();
   const [uploading, setUploading] = useState(false);
 
   const handleTap = async () => {
-    if (!token) return;
+    if (!token || !userId) return;
     setUploading(true);
     const result = await handlePhotoUpload(userId, true, 0);
     setUploading(false);
