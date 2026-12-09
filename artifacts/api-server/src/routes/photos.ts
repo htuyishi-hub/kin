@@ -6,11 +6,20 @@ import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
-function mapPhoto(p: typeof profilePhotosTable.$inferSelect) {
+async function mapPhoto(p: typeof profilePhotosTable.$inferSelect) {
+  let publicUrl: string | null = null;
+  const admin = getStorageAdmin();
+  if (admin && p.storagePath) {
+    const { data } = await admin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+    publicUrl = data?.signedUrl ?? null;
+  } else if (!p.storagePath && p.publicUrl) {
+    publicUrl = p.publicUrl;
+  }
   return {
     id:          p.id,
     storagePath: p.storagePath,
-    publicUrl:   p.publicUrl ?? null,
+    publicUrl,
+    url:          publicUrl,
     isPrimary:   p.isPrimary ?? false,
     isBlurred:   p.isBlurred ?? true,
     sortOrder:   p.sortOrder ?? 0,
@@ -25,7 +34,7 @@ router.get("/me/photos", requireAuth, async (req, res) => {
     .select()
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, userId));
-  res.json(photos.map(mapPhoto));
+  res.json(await Promise.all(photos.map(mapPhoto)));
 });
 
 // PATCH /me/photos/reorder — persist the member's chosen photo order
@@ -63,7 +72,8 @@ router.patch("/me/photos/reorder", requireAuth, async (req, res) => {
   }
   res.json(updated
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-    .map(mapPhoto));
+    .map(mapPhoto)));
+
 });
 
 // PATCH /me/photos/:photoId/primary — make an owned photo the primary profile photo
@@ -92,7 +102,7 @@ router.patch("/me/photos/:photoId/primary", requireAuth, async (req, res) => {
     res.status(404).json({ error: "not_found", code: "PHOTO_NOT_FOUND" });
     return;
   }
-  res.json(mapPhoto(updated));
+  res.json(await mapPhoto(updated));
 });
 
 // POST /me/photos — accepts Supabase Storage URL or legacy base64
@@ -145,7 +155,7 @@ router.post("/me/photos", requireAuth, async (req, res) => {
     })
     .returning();
 
-  res.status(201).json(mapPhoto(photo!));
+  res.status(201).json(await mapPhoto(photo!));
 });
 
 // DELETE /me/photos/:photoId
