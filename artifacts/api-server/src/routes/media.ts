@@ -232,14 +232,46 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
 });
 
 router.get("/media/video/:videoId/url", requireAuth, async (req, res) => {
-  const userId = (req as AuthedRequest).userId;
+  const viewerId = (req as AuthedRequest).userId;
   const [video] = await db.select().from(profileVideosTable)
-    .where(and(eq(profileVideosTable.id, String(req.params.videoId)), eq(profileVideosTable.userId, userId)))
+    .where(eq(profileVideosTable.id, String(req.params.videoId)))
     .limit(1);
   if (!video) {
     res.status(404).json({ error: "not_found", code: "VIDEO_NOT_FOUND" });
     return;
   }
+
+  if (video.userId !== viewerId) {
+    const [viewer] = await db.select({
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      profilePaused: profilesTable.profilePaused,
+    }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1);
+    if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" ||
+        viewer.profileActive === false || viewer.profilePaused === true) {
+      res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE" });
+      return;
+    }
+    const [owner] = await db.select({
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      profilePaused: profilesTable.profilePaused,
+    }).from(profilesTable).where(eq(profilesTable.id, video.userId)).limit(1);
+    if (!owner || owner.accountStatus !== "active" || owner.profileActive === false || owner.profilePaused === true) {
+      res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
+      return;
+    }
+    const [blocked] = await db.select({ id: reportsTable.id }).from(reportsTable)
+      .where(or(
+        and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, video.userId)),
+        and(eq(reportsTable.reporterId, video.userId), eq(reportsTable.reportedId, viewerId)),
+      )).limit(1);
+    if (blocked) {
+      res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
+      return;
+    }
+  }
+
   const admin = getStorageAdmin();
   if (!admin) {
     res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
