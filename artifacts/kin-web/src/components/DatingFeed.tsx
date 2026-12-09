@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '@/lib/api';
+import { getSupabaseClient } from '@/lib/supabase';
 
 export interface FeedPostItem {
   postId: string;
@@ -49,6 +50,32 @@ interface DatingFeedProps {
   onReport?: (userId: string) => void;
 }
 
+type UploadedPostPhoto = { path: string; previewUrl: string };
+
+async function compressPostImage(file: File): Promise<Blob> {
+  const sourceUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = sourceUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Could not read the selected image.'));
+    });
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Image processing is not available in this browser.');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not compress the selected image.')), 'image/jpeg', 0.82);
+    });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 const LIFESTYLE_TAGS = ['Afrobeats', 'Coffee', 'Fashion', 'Travel', 'Fitness', 'Tech'];
 
 const VIBE_TRACKS = [
@@ -78,7 +105,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
   const [newLocation, setNewLocation] = useState('');
   const [newMusic, setNewMusic] = useState('Bruce Melodie — Katapilla');
   const [newTags, setNewTags] = useState<string[]>(['Coffee']);
-  const [newPhotoUrls, setNewPhotoUrls] = useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = useState<{ path: string; previewUrl: string }[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
