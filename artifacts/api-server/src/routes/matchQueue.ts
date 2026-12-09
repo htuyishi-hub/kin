@@ -63,12 +63,32 @@ function intentCompatibilityScore(viewerIntent: string | null | undefined, candi
   const candidate = normalizeIntent(candidateIntent);
   if (!viewer || !candidate) return 0;
   if (viewer === candidate) return 80;
-  if (viewer === "still figuring it out" || candidate === "still figuring it out") return 0;
 
+  // Intent contributes to recommendation order only. It must never remove a
+  // candidate from Discover, Likes, matching, or communication eligibility.
   const pair = [viewer, candidate].sort().join("|");
-  if (pair === ["long term partner", "long term open to short"].sort().join("|")) return 45;
-  if (pair === ["long term partner", "short term open to long"].sort().join("|")) return 20;
-  return 0;
+  const compatibility: Record<string, number> = {
+    "long term partner|long term open to short": 60,
+    "long term partner|marriage": 65,
+    "long term partner|short term open to long": 30,
+    "long term open to short|marriage": 50,
+    "long term open to short|short term fun": 35,
+    "long term open to short|short term open to long": 50,
+    "marriage|short term open to long": 25,
+    "new friends|short term fun": 10,
+    "new friends|short term open to long": 10,
+    "new friends|long term open to short": 10,
+    "new friends|long term partner": 5,
+    "marriage|new friends": 0,
+    "short term fun|short term open to long": 60,
+  };
+  if (pair === "still figuring it out|new friends" ||
+      pair === "long term partner|still figuring it out" ||
+      pair === "long term open to short|still figuring it out" ||
+      pair === "marriage|still figuring it out" ||
+      pair === "short term fun|still figuring it out" ||
+      pair === "short term open to long|still figuring it out") return 15;
+  return compatibility[pair] ?? 0;
 }
 
 // GET /match-queue — Preference-ranked swipe deck
