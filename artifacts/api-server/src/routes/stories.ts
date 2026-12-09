@@ -160,7 +160,7 @@ router.post("/stories", requireAuth, async (req, res) => {
       .where(eq(profilePhotosTable.userId, userId))
       .orderBy(asc(profilePhotosTable.sortOrder))
       .limit(1);
-    resolvedUrl = ph?.publicUrl || ph?.storagePath || "";
+    resolvedUrl = ph?.storagePath || ph?.publicUrl || "";
   }
 
   if (!resolvedUrl) {
