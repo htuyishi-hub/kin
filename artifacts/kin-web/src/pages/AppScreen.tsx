@@ -789,8 +789,8 @@ export default function AppScreen() {
       const uploadedPaths: string[] = [];
 
       for (const file of createPostPhotos) {
-        if (file.size > 500 * 1024) {
-          throw new Error('Photo exceeds 500 KB');
+        if (file.size > 2 * 1024 * 1024) {
+          throw new Error('Photo exceeds 2 MB');
         }
 
         const urlRes = await apiFetch('/api/posts/media/upload-url', {
@@ -798,14 +798,12 @@ export default function AppScreen() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!urlRes.ok) throw new Error('Failed to get upload URL');
-        const { uploadUrl, path } = await urlRes.json();
+        const { path, token: uploadToken } = await urlRes.json();
 
-        const putRes = await fetch(uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'image/jpeg' },
-          body: file,
-        });
-        if (!putRes.ok) throw new Error('Upload failed');
+        const { error: postPhotoUploadError } = await getSupabaseClient().storage
+          .from('post-photos')
+          .uploadToSignedUrl(path, uploadToken, file, { contentType: 'image/jpeg' });
+        if (postPhotoUploadError) throw new Error(postPhotoUploadError.message || 'Upload failed');
 
         const confRes = await apiFetch('/api/posts/media/confirm', {
           method: 'POST',
