@@ -471,7 +471,7 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
     dateOfBirth: profilesTable.dateOfBirth,
   }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
-      profile.profileActive === false || profile.profilePaused === true) {
+      profile.profileActive === false || profile.profilePaused === true || !isAdult(profile.dateOfBirth)) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE", message: "Account must be active" });
     return;
   }
