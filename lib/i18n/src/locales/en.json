@@ -600,7 +600,14 @@
     "yearOfStudy": "Year of study",
     "yearOfStudyPlaceholder": "e.g. 2",
     "educationYearInvalid": "Enter a valid year of study (1–10).",
-    "yearShort": "Year {{year}}"
+    "yearShort": "Year {{year}}",
+    "addVideo": "Add video",
+    "videoUploadHint": "Share short videos on your profile.",
+    "videoUploadFailed": "Video upload failed",
+    "videoDelete": "Delete video",
+    "videoDeleteConfirm": "Remove this video from your profile?",
+    "videoPlay": "Play video",
+    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 60 seconds · 50 MB maximum each."
   },
   "tags": {
     "faith": "Faith",
