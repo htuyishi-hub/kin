@@ -151,8 +151,8 @@ router.get("/likes/received", requireAuth, async (req, res) => {
         photoUrl: photoMap.get(p.id) ?? null,
         primaryIntent: p.intentClass ?? p.primaryIntent ?? "Serious",
         occupation: p.faculty ?? null,
-        campus: p.campusName ?? p.campus ?? p.city ?? "Kigali",
-        isVerified: Boolean(p.isVerified || p.institutionVerified),
+        campus: p.campusName ?? p.campus ?? p.city ?? "Your area",
+        isVerified: p.selfieStatus === "verified",
         isGoldenBid: Boolean(inc.isGoldenBid),
         introduction: inc.introduction ?? null,
       };
