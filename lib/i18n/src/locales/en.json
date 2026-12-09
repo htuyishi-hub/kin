@@ -1,4 +1,7 @@
 {
+  "brand": {
+    "africanFocused": "African-focused connections"
+  },
   "welcome": {
     "tagline": "The person you will marry is here.",
     "studentSignUp": "Student Sign Up",
