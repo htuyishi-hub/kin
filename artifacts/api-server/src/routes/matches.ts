@@ -188,7 +188,7 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
 
   const milieuCards = buildMilieuCards(me[0], other[0]);
 
-  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} has been vouched for by people in their community and is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and community trust."}\n\nWe think you two should talk.`;
+  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and community trust."}\n\nWe think you two should talk.`;
 
   const baseMatch = mapMatch(match, userId, other[0], primaryPhotoUrl, 0);
 
@@ -205,7 +205,6 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
       hostelName: other[0].hostelName ?? null,
       city: other[0].city ?? null,
       primaryIntent: other[0].primaryIntent ?? null,
-      vouchCount: other[0].vouchCount ?? 0,
       primaryPhotoPath: primaryPhotoUrl,
       bio: other[0].bio ?? null,
       tags: (other[0].tags as string[]) ?? [],
