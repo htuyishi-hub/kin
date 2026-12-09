@@ -670,7 +670,7 @@ function CreatePostModal({
     const trimmed = text.trim();
     if (trimmed.length === 0 || trimmed.length > 200) return;
     if (photoUris.length === 0) {
-      setErrorMessage("Add at least one photo before publishing.");
+      setErrorMessage(t("posts.photoRequired"));
       return;
     }
 
