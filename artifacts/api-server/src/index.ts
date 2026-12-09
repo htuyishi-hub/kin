@@ -47,6 +47,35 @@ async function ensureDatabaseSchema() {
         ADD COLUMN IF NOT EXISTS profile_paused BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS onboarding_complete BOOLEAN NOT NULL DEFAULT FALSE;
     `);
+    // Profile videos use private storage and a 25 MB cap for short mobile clips.
+    // Keep Render's live schema aligned even when Drizzle migrations are not run at deploy time.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.profile_videos (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+        storage_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        caption VARCHAR(140),
+        sort_order SMALLINT NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT profile_videos_file_size_check CHECK (file_size_bytes > 0 AND file_size_bytes <= 26214400)
+      );
+      ALTER TABLE public.profile_videos DROP CONSTRAINT IF EXISTS profile_videos_file_size_check;
+      ALTER TABLE public.profile_videos ADD CONSTRAINT profile_videos_file_size_check
+        CHECK (file_size_bytes > 0 AND file_size_bytes <= 26214400);
+      CREATE INDEX IF NOT EXISTS profile_videos_user_sort_idx
+        ON public.profile_videos(user_id, sort_order, created_at);
+      ALTER TABLE public.profile_videos ENABLE ROW LEVEL SECURITY;
+      INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      VALUES ('profile-videos', 'profile-videos', FALSE, 26214400,
+        ARRAY['video/mp4', 'video/quicktime', 'video/webm'])
+      ON CONFLICT (id) DO UPDATE SET
+        public = FALSE,
+        file_size_limit = EXCLUDED.file_size_limit,
+        allowed_mime_types = EXCLUDED.allowed_mime_types;
+    `);
+
     // Group dating is bootstrapped here as well as tracked in Drizzle SQL files:
     // this API currently deploys without running drizzle-kit migrate/push.
     await pool.query(`
