@@ -13,7 +13,6 @@ import paymentsRouter from "./payments.js";
 import mediaRouter from "./media.js";
 import invitesRouter from "./invites.js";
 import passesRouter from "./passes.js";
-import moderationRouter from "./moderation.js";
 import postsRouter from "./posts.js";
 import peopleRouter from "./people.js";
 import requestsRouter from "./requests.js";
@@ -35,7 +34,6 @@ import profilePromptsRouter from "./profilePrompts.js";
 import groupDatingRouter from "./groupDating.js";
 import callsRouter from "./calls.js";
 import { requireAuth } from "../middlewares/auth.js";
-import { verifyURRegistration } from "./urVerification.js";
 
 const router: IRouter = Router();
 
@@ -53,7 +51,6 @@ router.use(photosRouter);
 router.use(mediaRouter);
 router.use(invitesRouter);
 router.use(passesRouter);
-router.use(moderationRouter);
 router.use(matchQueueRouter);
 router.use(interestsRouter);
 router.use(matchesRouter);
@@ -74,9 +71,6 @@ router.use(storiesRouter);
 router.use(crushRouter);
 router.use(aiRouter);
 router.use(feedRouter);
-
-// Phase 2: UR registration verification
-router.post("/me/ur/verify-registration", requireAuth, verifyURRegistration);
 
 export default router;
 
