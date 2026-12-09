@@ -273,7 +273,7 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
         } as any)
         .where(eq(profilesTable.id, userId));
 
-      // Update inviter's inviteCount and trust score
+      // Update the inviter's optional referral count only
       await tx
         .update(profilesTable)
         .set({
