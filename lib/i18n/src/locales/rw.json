@@ -485,7 +485,13 @@
     "sendRose": "Ohereza igisubizo",
     "postCta": "Shyiraho Story",
     "locationOptional": "Ahantu (si ngombwa)",
-    "captionPlaceholder": "Andika amagambo aherekeza story..."
+    "captionPlaceholder": "Andika amagambo aherekeza story...",
+    "chooseMedia": "Hitamo ifoto cyangwa videwo",
+    "mediaSelected": "Itangazamakuru ryatoranyijwe",
+    "mediaPermission": "Emera KINN kubona amafoto na videwo byawe kugira ngo ushyireho story.",
+    "unsupportedMedia": "Hitamo dosiye ya JPEG, PNG, WebP, MP4, MOV cyangwa WebM.",
+    "videoDurationLimit": "Hitamo videwo itarengeje amasegonda 30.",
+    "mediaSizeLimit": "Hitamo ifoto cyangwa videwo itarengeje MB 6."
   },
   "crush": {
     "title": "Secret Crush 💘",
