@@ -509,11 +509,11 @@ async function ensureDatabaseSchema() {
         sort_order SMALLINT NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         CONSTRAINT profile_videos_file_size_check
-          CHECK (file_size_bytes > 0 AND file_size_bytes <= 6291456)
+          CHECK (file_size_bytes > 0 AND file_size_bytes <= 26214400)
       );
       ALTER TABLE profile_videos DROP CONSTRAINT IF EXISTS profile_videos_file_size_check;
       ALTER TABLE profile_videos ADD CONSTRAINT profile_videos_file_size_check
-        CHECK (file_size_bytes > 0 AND file_size_bytes <= 6291456);
+        CHECK (file_size_bytes > 0 AND file_size_bytes <= 26214400);
       CREATE INDEX IF NOT EXISTS profile_videos_user_sort_idx
         ON profile_videos(user_id, sort_order, created_at);
       ALTER TABLE profile_videos ENABLE ROW LEVEL SECURITY;
@@ -523,7 +523,7 @@ async function ensureDatabaseSchema() {
     if (admin) {
       const requiredBuckets = [
         { name: "profile-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
-        { name: "profile-videos", fileSizeLimit: 6 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
+        { name: "profile-videos", fileSizeLimit: 25 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
         { name: "post-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
         { name: "chat-media", fileSizeLimit: 20 * 1024 * 1024 },
         { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
