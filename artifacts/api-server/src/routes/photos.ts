@@ -105,57 +105,14 @@ router.patch("/me/photos/:photoId/primary", requireAuth, async (req, res) => {
   res.json(await mapPhoto(updated));
 });
 
-// POST /me/photos — accepts Supabase Storage URL or legacy base64
-router.post("/me/photos", requireAuth, async (req, res) => {
-  const userId = (req as AuthedRequest).userId;
-  const {
-    publicUrl,
-    storagePath: storagePathParam,
-    base64Data,
-    isPrimary   = false,
-    sortOrder: sortOrderParam,
-  } = req.body as {
-    publicUrl?:   string;
-    storagePath?: string;
-    base64Data?:  string;
-    isPrimary?:   boolean;
-    sortOrder?:   number;
-  };
-
-  const storagePath = storagePathParam ?? base64Data;
-  if (!storagePath && !publicUrl) {
-    res.status(400).json({ error: "bad_request", message: "publicUrl or base64Data is required" });
-    return;
-  }
-
-  if (isPrimary) {
-    await db
-      .update(profilePhotosTable)
-      .set({ isPrimary: false })
-      .where(eq(profilePhotosTable.userId, userId));
-  }
-
-  const existing = await db
-    .select()
-    .from(profilePhotosTable)
-    .where(eq(profilePhotosTable.userId, userId));
-
-  const shouldBePrimary = isPrimary || existing.length === 0;
-  const sortOrder       = sortOrderParam ?? existing.length;
-
-  const [photo] = await db
-    .insert(profilePhotosTable)
-    .values({
-      userId,
-      storagePath: storagePath ?? publicUrl ?? "",
-      publicUrl:   publicUrl ?? null,
-      isPrimary:   shouldBePrimary,
-      isBlurred:   !shouldBePrimary,
-      sortOrder:   sortOrder as any,
-    })
-    .returning();
-
-  res.status(201).json(await mapPhoto(photo!));
+// POST /me/photos — legacy direct inserts are disabled. All new media must
+// pass through the signed upload + server-side confirmation pipeline in media.ts.
+router.post("/me/photos", requireAuth, async (_req, res) => {
+  res.status(410).json({
+    error: "legacy_upload_disabled",
+    code: "USE_SIGNED_PHOTO_UPLOAD",
+    message: "Use /media/photo/upload-url followed by /media/photo/confirm.",
+  });
 });
 
 // DELETE /me/photos/:photoId
