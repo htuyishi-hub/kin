@@ -535,17 +535,9 @@ export function TeaserSwipeDeck({
             </View>
           )}
 
-          {/* TOP BADGES: Intent + UR Student */}
+          {/* Intent badge */}
           <View style={{ position: "absolute", top: photos.length > 1 ? 26 : 14, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center", zIndex: 15 }} pointerEvents="none">
             <View style={{ flexDirection: "row", gap: 6 }}>
-              {currentCandidate.isUrStudent && (
-                <View style={{ backgroundColor: "#2563EB", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
-                  <Text style={{ color: "#FFF", fontSize: 10, fontFamily: "Inter_700Bold" }}>
-                    {t("discover.urStudentBadge")}
-                  </Text>
-                </View>
-              )}
-            </View>
             <View style={{ backgroundColor: "rgba(13,17,23,0.8)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
               <Text style={{ color: Colors.bone, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
                 {intentBadgeText}
@@ -838,7 +830,7 @@ export function TeaserSwipeDeck({
                 <Text style={styles.modalTitle}>
                   {currentCandidate.firstName}{currentCandidate.age ? `, ${currentCandidate.age}` : ""}
                 </Text>
-                {(currentCandidate.isVerified || currentCandidate.isUrStudent) && (
+                {currentCandidate.isVerified && (
                   <Feather name="check-circle" size={18} color="#38BDF8" />
                 )}
               </View>
