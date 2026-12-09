@@ -40,6 +40,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from "@workspace/i18n";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
@@ -343,6 +344,7 @@ export default function ProfileScreen() {
   // IMPORTANT: don’t call /api/me until the auth token is restored.
   // Without this, web reloads can fire an unauthenticated request and crash the UI.
   const { token, isLoading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const { data: profile, isLoading, refetch } = useGetMe({
     query: { enabled: !authLoading && !!token },
   } as any);
@@ -956,6 +958,7 @@ export default function ProfileScreen() {
         onSuccess: () => {
           setIntentModalOpen(false);
           refetch();
+          void queryClient.invalidateQueries({ queryKey: ["/api/match-queue"] });
         },
         onError: () => Alert.alert(t("errors.generic")),
         onSettled: () => setSavingIntent(false),
