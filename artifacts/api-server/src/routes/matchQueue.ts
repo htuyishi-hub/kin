@@ -38,7 +38,6 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 router.get("/match-queue", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const limit = Math.min(Number(req.query["limit"] ?? 20), 50);
-  const intentFilter = typeof req.query["intent"] === "string" ? req.query["intent"].trim().toLowerCase() : "";
   const languageFilter = typeof req.query["language"] === "string" ? req.query["language"].trim().toLowerCase() : "";
   const interestFilter = typeof req.query["interest"] === "string" ? req.query["interest"].trim().toLowerCase() : "";
   const marriageOnly = req.query["room"] === "marriage";
@@ -192,7 +191,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const candidateIntent = c.intentClass ?? c.primaryIntent;
     const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
     if (marriageOnly && !isMarriageIntent(candidateIntent)) return false;
-    if (intentFilter && !String(candidateIntent ?? "").toLowerCase().includes(intentFilter)) return false;
     if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
     if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
@@ -289,12 +287,10 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     }
   }
 
-  // 6. Rank by mutual intent, location, distance, and profile compatibility.
+  // 6. Rank by proximity, shared interests/languages, activity, and explicit boosts.
   const ranked = visibleCandidates
     .map((c) => {
       const incoming = incomingMap.get(c.id);
-      const viewerIntent = (myProfile.intentClass ?? myProfile.primaryIntent ?? "").toLowerCase();
-      const candidateIntent = (c.intentClass ?? c.primaryIntent ?? "").toLowerCase();
       const distanceKm =
         typeof myProfile.latitude === "number" &&
         typeof myProfile.longitude === "number" &&
@@ -315,7 +311,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
       const rank =
         (incoming?.isGoldenBid ? 1000 : 0) +
-        (viewerIntent === candidateIntent ? 100 : 0) +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
         sharedLanguages * 8 +
