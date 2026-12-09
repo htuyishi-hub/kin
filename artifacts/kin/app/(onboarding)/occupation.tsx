@@ -1,11 +1,13 @@
 import {
   useGetMe,
   useCompleteOnboarding,
+  getGetMeQueryKey,
   OnboardingRequestPrimaryGoal,
   OnboardingRequestGender,
 } from "@workspace/api-client-react";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   Platform,
@@ -51,6 +53,7 @@ export default function OccupationScreen() {
   const isWeb = Platform.OS === "web";
   const { t } = useTranslation();
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const { data: profile } = useGetMe({ query: { refetchInterval: 0 } } as any);
   const { dateOfBirth, gender, fullName } = useLocalSearchParams<{
     dateOfBirth?: string;
@@ -125,7 +128,11 @@ export default function OccupationScreen() {
 
   const { mutate: complete, isPending } = useCompleteOnboarding({
     mutation: {
-      onSuccess: () => router.replace("/(tabs)"),
+      onSuccess: async () => {
+        // Refresh photoCount/onboarding state before entering the protected app.
+        await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        router.replace("/(tabs)");
+      },
       onError: (err: any) => setError(err?.data?.message ?? t("common.networkError")),
     },
   });
@@ -202,7 +209,13 @@ export default function OccupationScreen() {
         {photosLoading ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
-          <PhotoGrid slots={photoSlots} onChange={setPhotoSlots} />
+          <PhotoGrid
+            slots={photoSlots}
+            onChange={(updated) => {
+              setPhotoSlots(updated);
+              void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+            }}
+          />
         )}
         <Text style={[styles.photoCount, { color: photoCount >= 2 ? colors.primary : colors.mutedForeground }]}>
           {photoCount}/6 · {t("onboarding.occupation.minimumPhotos")}
