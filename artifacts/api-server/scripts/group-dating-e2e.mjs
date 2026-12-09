@@ -32,8 +32,9 @@ const tokens = {
 function subjectFromJwt(token) {
   try {
     const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    if (typeof payload.sub !== "string") throw new Error("JWT subject is missing");
-    return payload.sub;
+    const userId = payload.sub ?? payload.userId;
+    if (typeof userId !== "string" || userId.length === 0) throw new Error("JWT user ID is missing");
+    return userId;
   } catch {
     throw new Error("Each staging access token must be a valid JWT with a subject claim.");
   }
