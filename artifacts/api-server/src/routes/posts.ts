@@ -416,7 +416,7 @@ router.post("/posts", requireAuth, async (req, res) => {
   const firstName = userProfile.fullName?.trim().split(" ")[0] ?? "Member";
   const age = calculateAge(userProfile.dateOfBirth);
   const location = userProfile.campusName || userProfile.city || null;
-  const isVerified = Boolean(userProfile.isVerified || userProfile.institutionVerified);
+  const isVerified = userProfile.selfieStatus === "verified";
 
   res.status(201).json({
     id: newPost!.id,
@@ -505,10 +505,10 @@ router.get("/posts", requireAuth, async (req, res) => {
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
-    sql`(${profilesTable.isVerified} = TRUE OR ${profilesTable.institutionVerified} = TRUE OR ${profilesTable.invitedByProfile} IS NOT NULL OR COALESCE(${profilesTable.vouchCount}, 0) >= 1)`,
+    
 
     // Intent Gating: STRICTLY identical intent
-    eq(sql`COALESCE(${profilesTable.intentClass}, ${profilesTable.primaryIntent})`, viewerIntent),
+    
 
     // Neither has reported or blocked the other
     notExists(
@@ -628,7 +628,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     const firstName = p.authorFullName?.trim().split(" ")[0] ?? "Member";
     const age = calculateAge(p.authorDateOfBirth);
     const location = p.authorCampusName || p.authorCity || null;
-    const isVerified = Boolean(p.authorIsVerified || p.authorInstitutionVerified);
+    const isVerified = p.authorSelfieStatus === "verified";
     const photoUrls = ((p.photoPaths as string[]) ?? [])
       .map((path) => signedUrlMap.get(path))
       .filter((u): u is string => Boolean(u));
