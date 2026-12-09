@@ -107,7 +107,7 @@ router.get("/stories", requireAuth, async (req, res) => {
 
   for (const r of rows) {
     let resolvedMediaUrl = r.mediaUrl;
-    if (storageAdmin && r.mediaUrl && !/^https?:\\/\\//i.test(r.mediaUrl)) {
+    if (storageAdmin && r.mediaUrl && !/^https?:\/\//i.test(r.mediaUrl)) {
       const bucket = r.mediaUrl.startsWith("stories/") ? "story-media" : "profile-photos";
       const { data } = await storageAdmin.storage.from(bucket).createSignedUrl(r.mediaUrl, 300);
       if (data?.signedUrl) resolvedMediaUrl = data.signedUrl;
@@ -117,7 +117,7 @@ router.get("/stories", requireAuth, async (req, res) => {
         userId: r.userId,
         isOwn: r.userId === callerId,
         displayName: r.fullName?.trim().split(" ")[0] ?? "kinn Member",
-        avatarUrl: avatarMap.get(r.userId) ?? r.mediaUrl,
+        avatarUrl: avatarMap.get(r.userId) ?? resolvedMediaUrl,
         isVerified: r.selfieStatus === "verified",
         facultyFlair: r.facultyFlair ?? null,
         stories: [],
