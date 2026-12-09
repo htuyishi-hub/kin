@@ -25,13 +25,13 @@ export default function WaitingScreen() {
         <ActivityIndicator color={colors.primary} />
       ) : restricted ? (
         <>
-          <Text style={[styles.title, { color: colors.foreground }]}>{t("onboarding.waiting.accountUnavailable")}</Text>
-          <Text style={[styles.body, { color: colors.mutedForeground }]}>{t("onboarding.waiting.contactSupport")}</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>{t("waiting.accountUnavailable")}</Text>
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>{t("waiting.contactSupport")}</Text>
         </>
       ) : (
         <>
-          <Text style={[styles.title, { color: colors.foreground }]}>{t("onboarding.waiting.accountReady")}</Text>
-          <Text style={[styles.body, { color: colors.mutedForeground }]}>{t("onboarding.waiting.accountReadyDescription")}</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>{t("waiting.accountReady")}</Text>
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>{t("waiting.accountReadyDescription")}</Text>
           <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => router.replace("/(tabs)")}>
             <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>{t("common.continue")}</Text>
           </TouchableOpacity>
