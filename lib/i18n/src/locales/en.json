@@ -619,12 +619,12 @@
     "educationYearInvalid": "Enter a valid year of study (1–10).",
     "yearShort": "Year {{year}}",
     "addVideo": "Add video",
-    "videoUploadHint": "MP4, MOV or WebM · up to 30 seconds · 6 MB maximum per video.",
+    "videoUploadHint": "MP4, MOV or WebM · up to 30 seconds · 25 MB maximum per video.",
     "videoUploadFailed": "Video upload failed",
     "videoDelete": "Delete video",
     "videoDeleteConfirm": "Remove this video from your profile?",
     "videoPlay": "Play video",
-    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 30 seconds · 6 MB maximum each.",
+    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 30 seconds · 25 MB maximum each.",
     "intentHint": "Intent guides recommendation priority only. It never limits who you can discover, like or connect with."
   },
   "tags": {
