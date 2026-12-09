@@ -159,7 +159,10 @@
       "continueToWaiting": "Komeza mu Cyumba cyo Gutegereza",
       "enterCodeError": "Injiza kode y'ubutumire",
       "invalidCode": "Kode y'ubutumire ntabwo yemewe cyangwa yarangiye.",
-      "verifiedByMember": "Yemejwe n'umunyamuryango wa kinn!"
+      "verifiedByMember": "Yemejwe n'umunyamuryango wa kinn!",
+      "optionalNote": "Kode y'ubutumire si ngombwa. Yerekana gusa uwakumenyesheje KINN kandi ntigena uburenganzira bwo kuyikoresha.",
+      "skipNote": "Ushobora gusimbuka iyi ntambwe ugakomeza gukoresha KINN.",
+      "referralApplied": "Ubutumire bwanditswe. Uburenganzira bwa konti yawe ntibwahindutse."
     }
   },
   "waiting": {
