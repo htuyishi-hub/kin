@@ -16,12 +16,12 @@ function isVoiceIntroEnabled(): boolean {
 /* =============================================================================
  * PROFILE VIDEO ENDPOINTS
  * Videos are private in Supabase Storage and are served through short-lived
- * signed URLs. Each member can keep up to six videos, maximum 6 MB each.
+ * signed URLs. Each member can keep up to six videos, maximum 25 MB each.
  * ============================================================================= */
 
 const VIDEO_BUCKET = "profile-videos";
 const MAX_PROFILE_VIDEOS = 6;
-const MAX_PROFILE_VIDEO_BYTES = 6 * 1024 * 1024;
+const MAX_PROFILE_VIDEO_BYTES = 25 * 1024 * 1024;
 const VIDEO_MIME_EXTENSIONS: Record<string, string> = {
   "video/mp4": "mp4",
   "video/quicktime": "mov",
@@ -195,7 +195,7 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
     res.status(400).json({
       error: "invalid_video",
       code: buffer.length > MAX_PROFILE_VIDEO_BYTES ? "VIDEO_TOO_LARGE" : "INVALID_VIDEO_FORMAT",
-      message: buffer.length > MAX_PROFILE_VIDEO_BYTES ? "Video exceeds 6 MB." : "The uploaded file is not a valid video of the selected type.",
+      message: buffer.length > MAX_PROFILE_VIDEO_BYTES ? "Video exceeds 25 MB." : "The uploaded file is not a valid video of the selected type.",
     });
     return;
   }
