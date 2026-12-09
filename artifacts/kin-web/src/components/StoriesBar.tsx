@@ -341,7 +341,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               else setActiveGroup(null);
             }}
           >
-            {currentStory.mediaType === "video" ? <video src={currentStory.mediaUrl} controls autoPlay playsInline className="w-full h-full object-contain" /> : <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />}
+            {currentStory.mediaType === "video" ? <video src={currentStory.mediaUrl} controls autoPlay playsInline onClick={(event) => event.stopPropagation()} className="w-full h-full object-contain" /> : <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />}
             {currentStory.caption && (
               <div className="absolute bottom-4 inset-x-4 p-3 rounded-xl bg-black/65 text-white text-sm text-center">
                 {currentStory.caption}
