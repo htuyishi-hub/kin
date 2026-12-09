@@ -235,6 +235,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
   }
+  if (updates.primaryIntent !== undefined) updates.intentClass = updates.primaryIntent;
 
   if (
     updates.preferredGender !== undefined ||
@@ -470,14 +471,14 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
   // Preserve the user's existing values when optional questions are skipped.
   const intentMap: Record<string, string> = {
     "Serious Marriage": "Marriage",
-    "Long-term Relationship": "Serious",
-    "Casual Dating": "Casual",
+    "Long-term Relationship": "Long-term partner",
+    "Casual Dating": "Short-term fun",
     "marriage": "Marriage",
-    "long_term": "Serious",
-    "casual": "Casual",
+    "long_term": "Long-term partner",
+    "casual": "Short-term fun",
     "Marriage": "Marriage",
-    "Serious": "Serious",
-    "Casual": "Casual",
+    "Serious": "Long-term partner",
+    "Casual": "Short-term fun",
     "long_term_partner": "Long-term partner",
     "long_term_open_short": "Long-term, open to short",
     "short_term_open_long": "Short-term, open to long",
