@@ -420,6 +420,7 @@ export function StoriesBar() {
 
             <TouchableOpacity
               activeOpacity={0.95}
+              disabled={currentStory.mediaType === "video"}
               style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}
               onPress={() => {
                 if (storyIdx + 1 < activeGroup.stories.length) setStoryIdx(storyIdx + 1);
