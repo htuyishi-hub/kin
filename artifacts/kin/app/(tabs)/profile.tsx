@@ -1189,7 +1189,7 @@ export default function ProfileScreen() {
 
         {/* Stats */}
         <View style={styles.statsRow}>
-          <StatBox label={t('profile.statsInvites')} value={String((profile as any)?.invite_count ?? profile?.vouchCount ?? 0)} />
+          <StatBox label={t('profile.statsInvites')} value={String(profile?.inviteCount ?? (profile as any)?.invite_count ?? 0)} />
           <View style={styles.statDivider} />
           <StatBox label={t('profile.statsTokens')} value={String(profile?.tokensRemaining ?? 0)} gold />
           <View style={styles.statDivider} />
