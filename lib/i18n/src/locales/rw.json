@@ -480,7 +480,8 @@
     "replyPlaceholder": "Subiza kuri story...",
     "sendRose": "Ohereza igisubizo",
     "postCta": "Shyiraho Story",
-    "locationOptional": "Ahantu (si ngombwa)"
+    "locationOptional": "Ahantu (si ngombwa)",
+    "captionPlaceholder": "Andika amagambo aherekeza story..."
   },
   "crush": {
     "title": "Secret Crush 💘",
