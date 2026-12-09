@@ -813,7 +813,8 @@ export default function ProfileScreen() {
         mediaTypes: ["videos"],
         allowsEditing: false,
         videoMaxDuration: 30,
-        quality: 1,
+        quality: 0.65,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_960x540,
       });
       if (picked.canceled || !picked.assets?.[0]) return;
       setUploadingVideo(true);
