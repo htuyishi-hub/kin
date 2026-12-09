@@ -291,7 +291,7 @@ export function StoriesBar() {
             <TextInput
               value={caption}
               onChangeText={setCaption}
-              placeholder="..."
+              placeholder={t("stories.locationOptional")}
               placeholderTextColor={Colors.boneGhost}
               style={{ backgroundColor: Colors.ink, color: Colors.bone, borderRadius: 10, padding: 10, fontSize: 13 }}
             />
