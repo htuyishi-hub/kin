@@ -30,11 +30,14 @@ function AvatarImage({
 
   const loadUrl = async (forceRefresh = false) => {
     if (!photoRef) return;
-    if (photoRef.startsWith('http://') || photoRef.startsWith('https://')) {
+    const isUrl = photoRef.startsWith('http://') || photoRef.startsWith('https://');
+    if (isUrl && !forceRefresh) {
       setUrl(photoRef);
       return;
     }
-    const signed = await getPhotoSignedUrl(photoRef, forceRefresh);
+    // A profile photo URL is short-lived; refresh the current primary photo
+    // through the authenticated API when its signed URL expires.
+    const signed = await getPhotoSignedUrl(isUrl ? 'primary' : photoRef, forceRefresh);
     if (signed) setUrl(signed);
   };
 
