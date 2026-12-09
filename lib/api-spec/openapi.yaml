@@ -381,7 +381,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/MatchCandidate"
         "403":
-          description: Profile not ready (needs vouch)
+          description: Profile onboarding is incomplete; add at least two profile photos
           content:
             application/json:
               schema:
@@ -1277,10 +1277,8 @@ components:
           nullable: true
         primaryIntent:
           type: string
-          enum: [Marriage, Serious, Casual]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
-        vouchCount:
-          type: integer
         tokensRemaining:
           type: integer
         crossingFeePaid:
@@ -1342,7 +1340,6 @@ components:
       required:
         - id
         - phoneNumber
-        - vouchCount
         - tokensRemaining
         - crossingFeePaid
         - profileActive
@@ -1517,19 +1514,13 @@ components:
           nullable: true
         primaryIntent:
           type: string
-          enum: [Marriage, Serious, Casual]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
         vouchCount:
           type: integer
         primaryPhotoPath:
           type: string
           nullable: true
-        milieuScore:
-          type: integer
-          description: Shared milieu score for ordering
-        vouchOverlap:
-          type: integer
-          description: Number of shared vouchers
         bio:
           type: string
           nullable: true
@@ -1552,8 +1543,6 @@ components:
         - id
         - fullName
         - vouchCount
-        - milieuScore
-        - vouchOverlap
         - milieuCards
 
     # Interests
