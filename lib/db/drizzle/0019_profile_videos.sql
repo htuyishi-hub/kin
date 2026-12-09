@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS "profile_videos" (
   "caption" varchar(140),
   "sort_order" smallint DEFAULT 0 NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT "profile_videos_file_size_check" CHECK ("file_size_bytes" > 0 AND "file_size_bytes" <= 52428800)
+  CONSTRAINT "profile_videos_file_size_check" CHECK ("file_size_bytes" > 0 AND "file_size_bytes" <= 6291456)
 );
 CREATE INDEX IF NOT EXISTS "profile_videos_user_sort_idx" ON "profile_videos" ("user_id", "sort_order", "created_at");
 
