@@ -155,7 +155,6 @@ export default function DiscoverScreen() {
   }, [token]);
 
   const queueResponse = queue as any;
-  const queueStatus = Array.isArray(queueResponse) ? null : queueResponse?.status ?? null;
   const queueItems = Array.isArray(queueResponse)
     ? queueResponse
     : Array.isArray(queueResponse?.matches)
