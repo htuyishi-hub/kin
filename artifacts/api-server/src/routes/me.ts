@@ -182,6 +182,16 @@ router.get("/me", requireAuth, async (req, res) => {
       return;
     }
 
+    // Legacy waitlisted accounts are now active by default. Explicit bans/suspensions
+    // remain in force; identity review never controls ordinary app access.
+    if (p.accountStatus !== "banned" && p.accountStatus !== "suspended" && p.accountStatus !== "active") {
+      const [activated] = await db.update(profilesTable)
+        .set({ accountStatus: "active" } as any)
+        .where(eq(profilesTable.id, p.id))
+        .returning();
+      p = activated ?? { ...p, accountStatus: "active" };
+    }
+
     // Lazily provide invite code for response without writing to database during GET
     if (!p.inviteCode) {
       p.inviteCode = generateInviteCode();
@@ -411,7 +421,7 @@ router.patch("/me", requireAuth, async (req, res) => {
           inviteCode: generateInviteCode(),
           tokensRemaining: 3,
           profileActive: true,
-          accountStatus: "waitlisted",
+          accountStatus: "active",
           ...updates,
         } as any)
         .onConflictDoNothing()
