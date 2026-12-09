@@ -10,10 +10,10 @@ export function Footer() {
       <div className="container mx-auto px-4 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-10">
         <div className="col-span-1 md:col-span-2 space-y-4">
           <Link href="/" className="flex items-center gap-2.5 font-serif text-3xl font-bold text-bone"><KinnLogo size={36}/><span>kinn</span></Link>
-          <p className="text-bone-dim max-w-md text-sm leading-relaxed">Abantu bawe bari hano. A relationship and social-discovery platform built for real people, meaningful dates and community.</p>
+          <p className="text-bone-dim max-w-md text-sm leading-relaxed">Abantu bawe bari hano. An African-focused relationship and social-discovery platform built for real people, meaningful connections and community.</p>
           <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-bone-dim">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-night border border-divider"><MapPin className="w-3.5 h-3.5 text-gold"/>Kigali · Huye · Rubavu · Musanze</span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-night border border-divider"><ShieldCheck className="w-3.5 h-3.5 text-emerald-400"/>{t("marriage.price")} · {t("marriage.duration")}</span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-night border border-divider"><MapPin className="w-3.5 h-3.5 text-gold"/>Across Africa</span>
+            
           </div>
         </div>
 
@@ -42,7 +42,7 @@ export function Footer() {
         </div>
       </div>
       <div className="container mx-auto px-4 lg:px-8 mt-12 pt-8 border-t border-divider flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-bone-ghost">
-        <p>© 2026 kinn. All rights reserved.</p><p>Built for real connections 🇷🇼 · 18+ Community</p>
+        <p>© 2026 kinn. All rights reserved.</p><p>African-focused connections · 18+ Community</p>
       </div>
     </footer>
   );
