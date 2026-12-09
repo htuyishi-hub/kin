@@ -96,7 +96,9 @@
       "enterDateFormat": "Enter date as YYYY-MM-DD",
       "mustBe18": "Must be 18 or older",
       "selectGender": "Select your gender",
-      "saveFailed": "Failed to save profile. Please try again."
+      "saveFailed": "Failed to save profile. Please try again.",
+      "phonePlaceholder": "Country code + number",
+      "phoneInvalid": "Enter a valid phone number, including the country code for international numbers."
     },
     "occupation": {
       "step": "Step 2 of 3",
