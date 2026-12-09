@@ -232,7 +232,7 @@ import { KinnLogo } from '@/components/KinnLogo';
 
 export default function AppScreen() {
   const [, setLocation] = useLocation();
-  const { user, token, signOut } = useAuth();
+  const { user, token, signOut, isLoading: authLoading } = useAuth();
   const { t } = useTranslation();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
@@ -362,6 +362,10 @@ export default function AppScreen() {
   const chatVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const [wingmanLoading, setWingmanLoading] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && !token) setLocation('/welcome');
+  }, [authLoading, token, setLocation]);
 
   const refreshMarriageProfile = useCallback(async () => {
     if (!token) return;
@@ -3133,6 +3137,10 @@ export default function AppScreen() {
   ];
   const completedProfileItems = profileCompletionItems.filter((item) => item.complete).length;
   const profileCompletionPercent = Math.round((completedProfileItems / profileCompletionItems.length) * 100);
+
+  if (authLoading || !token) {
+    return <div className="min-h-screen flex items-center justify-center bg-[#101010] text-[#B7B4AC]">Loading KINN…</div>;
+  }
 
   if (accountStatus === 'banned') {
     return <AccountAppealPage token={token} onSignOut={() => void handleSignOut()} />;
