@@ -13,7 +13,7 @@ export type ProfileVideo = {
   createdAt: string;
 };
 
-const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 
 export async function uploadProfileVideo(
   asset: ImagePickerAsset,
@@ -26,11 +26,15 @@ export async function uploadProfileVideo(
     throw new Error("Choose an MP4, MOV or WebM video.");
   }
   if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-    throw new Error("Video exceeds the 6 MB limit.");
+    throw new Error("Video exceeds the 25 MB limit.");
+  }
+  if (typeof asset.duration === "number" && asset.duration > 30_000) {
+    throw new Error("Choose a video that is 30 seconds or shorter.");
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const storageClient = getSupabaseClient();
+  if (!storageClient) throw new Error("Media storage is not configured.");
   const uploadUrlResponse = await fetch(`${apiBaseUrl}/api/media/video/upload-url`, {
     method: "POST",
     headers,
