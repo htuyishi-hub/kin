@@ -61,7 +61,7 @@ export const photoCommentsTable = pgTable("photo_comments", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-// Curated Kigali date spot invitations
+// Date spot invitations
 export const dateInvitesTable = pgTable("date_invites", {
   id: uuid("id").primaryKey().defaultRandom(),
   matchId: uuid("match_id").notNull().references(() => matchesTable.id, { onDelete: "cascade" }),
