@@ -599,7 +599,14 @@
     "yearOfStudy": "Umwaka w'amashuri",
     "yearOfStudyPlaceholder": "Urugero: 2",
     "educationYearInvalid": "Andika umwaka w'amashuri wemewe (1–10).",
-    "yearShort": "Umwaka wa {{year}}"
+    "yearShort": "Umwaka wa {{year}}",
+    "addVideo": "Ongeraho videwo",
+    "videoUploadHint": "Sangiza abandi videwo ngufi kuri porofayili yawe.",
+    "videoUploadFailed": "Videwo ntiyoherejwe",
+    "videoDelete": "Siba videwo",
+    "videoDeleteConfirm": "Urashaka gukura iyi videwo kuri porofayili yawe?",
+    "videoPlay": "Reba videwo",
+    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 60 · 50 MB ntarengwa kuri buri imwe."
   },
   "tags": {
     "faith": "Ukwemera",
