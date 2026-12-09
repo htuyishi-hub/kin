@@ -157,7 +157,7 @@ router.get("/likes/received", requireAuth, async (req, res) => {
         displayName: firstName,
         age: p.dateOfBirth ? calculateAge(p.dateOfBirth) : null,
         photoUrl: photoMap.get(p.id) ?? null,
-        primaryIntent: p.intentClass ?? p.primaryIntent ?? "Serious",
+        primaryIntent: p.intentClass ?? p.primaryIntent ?? "Still figuring it out",
         occupation: p.faculty ?? null,
         campus: p.campusName ?? p.campus ?? p.city ?? "Your area",
         isVerified: p.selfieStatus === "verified",
