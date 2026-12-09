@@ -303,6 +303,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   // 4. Fetch photos (up to 6 photos per user for story-style tapping)
   const photos = await db
     .select({
+      id: profilePhotosTable.id,
       userId: profilePhotosTable.userId,
       publicUrl: profilePhotosTable.publicUrl,
       storagePath: profilePhotosTable.storagePath,
@@ -313,10 +314,13 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .orderBy(asc(profilePhotosTable.sortOrder));
 
   const photoMap = new Map<string, string[]>();
+  const photoIdMap = new Map<string, string[]>();
   const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) photoMap.set(p.userId, []);
+    if (!photoIdMap.has(p.userId)) photoIdMap.set(p.userId, []);
     const list = photoMap.get(p.userId)!;
+    const photoIds = photoIdMap.get(p.userId)!;
     let url: string | null = null;
     if (storageAdmin && p.storagePath) {
       const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
@@ -324,7 +328,10 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     } else if (!p.storagePath && p.publicUrl) {
       url = p.publicUrl;
     }
-    if (list.length < 6 && url) list.push(url);
+    if (list.length < 6 && url) {
+      list.push(url);
+      photoIds.push(p.id);
+    }
   }
 
   // 6. Rank by proximity, shared interests/languages, activity, and explicit boosts.
@@ -396,6 +403,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       isVerified,
       badges: profileBadges,
       photos: candidatePhotos,
+      photoIds: photoIdMap.get(c.id) ?? [],
       primaryPhotoPath: candidatePhotos[0] ?? null,
       is_golden_bid: isGoldenBid,
       incoming_reaction: incomingReaction,
