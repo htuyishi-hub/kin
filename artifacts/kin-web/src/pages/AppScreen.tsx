@@ -1855,12 +1855,10 @@ export default function AppScreen() {
       });
       const upload = await request.json().catch(() => ({}));
       if (!request.ok) throw new Error(upload.message || 'Could not start video upload.');
-      const uploaded = await fetch(upload.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type },
-        body: file,
-      });
-      if (!uploaded.ok) throw new Error('Video upload failed. Please try again.');
+      const { error: videoUploadError } = await getSupabaseClient().storage
+        .from('profile-videos')
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+      if (videoUploadError) throw new Error(videoUploadError.message || 'Video upload failed. Please try again.');
       const confirm = await apiFetch('/media/video/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
@@ -1906,8 +1904,10 @@ export default function AppScreen() {
       const request = await apiFetch('/media/photo/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ slotIndex }) });
       const upload = await request.json().catch(() => ({}));
       if (!request.ok) throw new Error(upload.message || 'Could not start photo upload.');
-      const uploaded = await fetch(upload.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: await file.arrayBuffer() });
-      if (!uploaded.ok) throw new Error('Photo upload failed. Please try again.');
+      const { error: photoUploadError } = await getSupabaseClient().storage
+        .from('profile-photos')
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: 'image/jpeg' });
+      if (photoUploadError) throw new Error(photoUploadError.message || 'Photo upload failed. Please try again.');
       const confirm = await apiFetch('/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
       const result = await confirm.json().catch(() => ({}));
       if (!confirm.ok) throw new Error(result.message || 'Could not save the uploaded photo.');
