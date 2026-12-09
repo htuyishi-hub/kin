@@ -51,46 +51,74 @@ function extractUserFromDecoded(decoded: any): VerifiedUser | null {
   return { userId, email, phone, fullName };
 }
 
+function isSupabaseUserClaims(decoded: any): boolean {
+  const supabaseUrl = (process.env["SUPABASE_URL"] || "https://aqxjlxxigwlfgpeityhz.supabase.co").replace(/\/+$/, "");
+  const expectedIssuer = `${supabaseUrl}/auth/v1`;
+  const audience = Array.isArray(decoded?.aud) ? decoded.aud : [decoded?.aud];
+
+  return (
+    decoded?.iss === expectedIssuer &&
+    audience.includes("authenticated") &&
+    decoded?.role === "authenticated" &&
+    typeof decoded?.exp === "number" &&
+    decoded.exp > Math.floor(Date.now() / 1000)
+  );
+}
+
 export function verifyToken(token: string): VerifiedUser {
-  // 1. Verify with Supabase JWT secret (string)
+  // 1. Verify with the legacy Supabase JWT secret while legacy HS256 tokens remain in use.
   try {
     const decoded = jwt.verify(token, SUPABASE_JWT_SECRET) as any;
     const user = extractUserFromDecoded(decoded);
     if (user) return user;
   } catch {
-    // ignore and try next
+    // Continue to the base64-decoded legacy secret and local session secret.
   }
 
-  // 1b. Verify with Supabase JWT secret (base64 decoded buffer)
+  // 1b. Some deployments store the legacy secret in base64 form.
   try {
     const decoded = jwt.verify(token, Buffer.from(SUPABASE_JWT_SECRET, "base64")) as any;
     const user = extractUserFromDecoded(decoded);
     if (user) return user;
   } catch {
-    // ignore and try next
+    // Continue to local session verification.
   }
 
-  // 2. Verify with local session secret
+  // 2. Verify KINN-issued session tokens.
   try {
     const decoded = jwt.verify(token, SESSION_SECRET) as any;
     const user = extractUserFromDecoded(decoded);
     if (user) return user;
   } catch {
-    // ignore and fail
+    // Continue to Supabase's signing-key-aware verification.
   }
 
   throw new Error("Invalid or unverified token");
 }
 
 export async function verifyTokenAsync(token: string): Promise<VerifiedUser> {
-  // 1. Try fast local signature checks
+  // Preserve fast verification for existing legacy Supabase and KINN session tokens.
   try {
     return verifyToken(token);
   } catch {
-    // ignore and proceed to online verification fallback
+    // Supabase's asymmetric signing keys cannot be verified with the retired JWT secret.
   }
 
-  // 2. Online verification with Supabase Auth service
+  // getClaims verifies the JWT against Supabase's JWKS endpoint when asymmetric
+  // signing keys are enabled, and uses the Auth service for symmetric keys.
+  try {
+    const client = getSupabaseAuthClient();
+    const { data, error } = await client.auth.getClaims(token);
+    const claims = data?.claims as Record<string, unknown> | undefined;
+    if (!error && claims && isSupabaseUserClaims(claims)) {
+      const user = extractUserFromDecoded(claims);
+      if (user) return user;
+    }
+  } catch {
+    // Fall through to the online user lookup for compatibility with older SDK responses.
+  }
+
+  // Final compatibility fallback: ask Supabase Auth to resolve the current user.
   try {
     const client = getSupabaseAuthClient();
     const { data, error } = await client.auth.getUser(token);
@@ -107,9 +135,8 @@ export async function verifyTokenAsync(token: string): Promise<VerifiedUser> {
       };
     }
   } catch {
-    // ignore
+    // Reject invalid tokens; never trust unverified JWT payloads.
   }
 
   throw new Error("Invalid or unverified token");
 }
-
