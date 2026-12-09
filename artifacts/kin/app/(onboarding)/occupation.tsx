@@ -139,13 +139,20 @@ export default function OccupationScreen() {
       setError(t("onboarding.occupation.photoRequired"));
       return;
     }
+    const resolvedName = fullName || (profile as any)?.fullName || "";
+    const resolvedGender = gender || (profile as any)?.gender || "";
+    const resolvedDateOfBirth = dateOfBirth || (profile as any)?.dateOfBirth || "";
+    if (!resolvedName.trim() || !resolvedGender || !resolvedDateOfBirth) {
+      setError(t("onboarding.occupation.personalDetailsRequired"));
+      return;
+    }
     setError("");
     complete({
       data: {
         primaryGoal: intent,
-        fullName: fullName || (profile as any)?.fullName || "",
-        gender: (gender || (profile as any)?.gender || "Male") as OnboardingRequestGender,
-        dateOfBirth: dateOfBirth || (profile as any)?.dateOfBirth || "2000-01-01",
+        fullName: resolvedName,
+        gender: resolvedGender as OnboardingRequestGender,
+        dateOfBirth: resolvedDateOfBirth,
       },
     });
   }
