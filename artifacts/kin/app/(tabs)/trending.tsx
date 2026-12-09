@@ -200,7 +200,7 @@ export default function TrendingScreen() {
         </View>
       </View>
 
-      <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12, marginBottom: 10 }}>{t("leaderboard.allRwanda")}</Text>
+      <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12, marginBottom: 10 }}>{t("leaderboard.allAfrica")}</Text>
 
       {loading ? (
         <View style={styles.center}>
