@@ -67,9 +67,6 @@ export function AvatarUpload({
 
   const handleTap = async () => {
     if (!token) return;
-    const userId = parseUserIdFromToken(token);
-    if (!userId) return;
-
     setUploading(true);
     const result = await handlePhotoUpload(userId, true, 0);
     setUploading(false);
@@ -128,15 +125,6 @@ export function AvatarUpload({
       )}
     </TouchableOpacity>
   );
-}
-
-function parseUserIdFromToken(token: string): string | null {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]!));
-    return payload.sub ?? payload.userId ?? null;
-  } catch {
-    return null;
-  }
 }
 
 const styles = StyleSheet.create({
