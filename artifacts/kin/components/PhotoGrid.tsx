@@ -57,7 +57,7 @@ export function PhotoGrid({ slots, onChange }: Props) {
     setLoadingSlot(null);
     if (result.success && result.photoId) {
       const next = [...normalized]; next[slot.sortOrder] = { id: result.photoId, publicUrl: result.signedUrl || result.publicUrl, storagePath: result.storagePath, isPrimary: occupied.length === 0, sortOrder: slot.sortOrder }; onChange(next);
-    } else if (!result.success && result.code !== 'cancelled') Alert.alert(t('profile.photoUpdateFailed'));
+    } else if (!result.success && result.code !== 'cancelled') Alert.alert(t('profile.photoUpdateFailed'), result.error);
   };
 
   return <View style={styles.grid}>{normalized.map(slot => {
