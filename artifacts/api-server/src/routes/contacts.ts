@@ -16,7 +16,7 @@ export function normalizePhoneNumber(raw: string): string {
     const digits = international.slice(1).replace(/\D/g, "");
     return digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? "+" + digits : "";
   }
-  const digits = cleaned.replace(/\\D/g, "");
+  const digits = cleaned.replace(/\D/g, "");
   return digits.length >= 6 && digits.length <= 15 ? digits : "";
 }
 
