@@ -491,7 +491,6 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
     gender,
     dateOfBirth,
     accountStatus: "active",
-    verifiedAdult: true,
     onboardingComplete: true,
   };
 
@@ -549,7 +548,6 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
         tokensRemaining: 3,
         profileActive: true,
         accountStatus: "active",
-        verifiedAdult: true,
         hiddenTier: updates.hiddenTier ?? 1,
         primaryIntent: updates.primaryIntent ?? null,
         intentClass: updates.intentClass ?? null,
