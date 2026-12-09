@@ -27,8 +27,7 @@ router.get("/stories", requireAuth, async (req, res) => {
       createdAt: storiesTable.createdAt,
       expiresAt: storiesTable.expiresAt,
       fullName: profilesTable.fullName,
-      isVerified: profilesTable.isVerified,
-      verificationStatus: profilesTable.verificationStatus,
+      selfieStatus: profilesTable.selfieStatus,
       facultyFlair: profilesTable.facultyFlair,
     })
     .from(storiesTable)
