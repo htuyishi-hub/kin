@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ShieldCheck, MapPin, Mail, Users } from "lucide-react";
+import { MapPin, Mail, Users } from "lucide-react";
 import { KinnLogo } from "@/components/KinnLogo";
 import { useTranslation } from "@workspace/i18n";
 
