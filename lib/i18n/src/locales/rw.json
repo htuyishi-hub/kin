@@ -96,7 +96,9 @@
       "enterDateFormat": "Andika itariki muri ubu buryo: YYYY-MM-DD",
       "mustBe18": "Ugomba kuba ufite nibura imyaka 18",
       "selectGender": "Hitamo igitsina cyawe",
-      "saveFailed": "Kubika amakuru byanze. Ongera ugerageze."
+      "saveFailed": "Kubika amakuru byanze. Ongera ugerageze.",
+      "phonePlaceholder": "Kode y'igihugu + nimero",
+      "phoneInvalid": "Injiza nimero ya telefoni yemewe, ushyiremo kode y'igihugu niba ari nimero mpuzamahanga."
     },
     "occupation": {
       "step": "Intambwe ya 2 kuri 3",
