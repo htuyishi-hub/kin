@@ -785,7 +785,7 @@ export default function ProfileScreen() {
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["videos"],
         allowsEditing: false,
-        videoMaxDuration: 60,
+        videoMaxDuration: 30,
         quality: 1,
       });
       if (picked.canceled || !picked.assets?.[0]) return;
