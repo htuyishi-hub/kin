@@ -23,7 +23,7 @@ const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 const MAX_HANGOUT_MEMBERS = 8;
 
 function featureEnabled(): boolean {
-  return process.env.GROUP_DATING_ENABLED === "true";
+  return process.env.GROUP_DATING_ENABLED !== "false" && process.env.GROUP_DATING_ENABLED !== "0";
 }
 
 router.use((_req, res, next) => {
@@ -51,13 +51,10 @@ function calculateAge(dateOfBirth: string | Date | null | undefined): number | n
 async function getEligibleProfile(userId: string) {
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!profile) return { profile: null, error: "PROFILE_NOT_FOUND" as const };
-  const verified = profile.accountStatus === "active" &&
-    profile.profileActive !== false &&
-    profile.profilePaused !== true &&
-    (profile.isVerified === true || profile.institutionVerified === true ||
-      Boolean(profile.invitedByProfile) || (profile.vouchCount ?? 0) >= 1);
-  if (!verified) return { profile: null, error: "ACTIVE_VERIFIED_MEMBER_REQUIRED" as const };
-  if (profile.verifiedAdult !== true || (calculateAge(profile.dateOfBirth) ?? 0) < 18) {
+  const active = profile.accountStatus !== "banned" && profile.accountStatus !== "suspended" &&
+    profile.profileActive !== false && profile.profilePaused !== true;
+  if (!active) return { profile: null, error: "ACTIVE_MEMBER_REQUIRED" as const };
+  if ((calculateAge(profile.dateOfBirth) ?? 0) < 18) {
     return { profile: null, error: "AGE_VERIFICATION_REQUIRED" as const };
   }
   return { profile, error: null };
@@ -66,7 +63,7 @@ async function getEligibleProfile(userId: string) {
 router.use(requireAuth, async (req, res, next) => {
   const { profile, error } = await getEligibleProfile((req as AuthedRequest).userId);
   if (!profile) {
-    res.status(403).json({ error: "forbidden", code: error, message: "An active, verified adult KINN account is required for group dating." });
+    res.status(403).json({ error: "forbidden", code: error, message: "An active adult KINN account is required for group dating." });
     return;
   }
   next();
@@ -215,7 +212,7 @@ router.post("/group-dating/groups", requireAuth, async (req, res) => {
       code: error,
       message: error === "AGE_VERIFICATION_REQUIRED"
         ? "Verified adult status is required for group dating."
-        : "An active verified KINN account is required.",
+        : "An active KINN account is required.",
     });
     return;
   }
@@ -236,11 +233,10 @@ router.post("/group-dating/groups", requireAuth, async (req, res) => {
     return;
   }
 
-  const city = typeof body.city === "string" ? body.city.trim().slice(0, 100) : (profile.city ?? "").trim();
-  if (!city) {
-    res.status(400).json({ error: "bad_request", code: "CITY_REQUIRED", message: "Add a city to your profile or this group." });
-    return;
-  }
+  // A city is optional. Keep the legacy non-null database column populated
+  // without restricting who can create or discover groups across regions.
+  const city = (typeof body.city === "string" ? body.city.trim().slice(0, 100) : "") ||
+    (profile.city ?? "").trim() || "Across KINN";
   const activityAt = body.activityAt ? new Date(body.activityAt) : null;
   if (groupType === "hangout") {
     if (!body.activity?.trim() || !activityAt || Number.isNaN(activityAt.getTime()) || activityAt.getTime() <= Date.now()) {
@@ -407,8 +403,7 @@ router.get("/group-dating/discover", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { profile, error } = await getEligibleProfile(userId);
   if (!profile) { res.status(403).json({ error: "forbidden", code: error }); return; }
-  const city = typeof req.query.city === "string" ? req.query.city.trim().slice(0, 100) : (profile.city ?? "").trim();
-  if (!city) { res.status(400).json({ error: "bad_request", code: "CITY_REQUIRED" }); return; }
+  const cityFilter = typeof req.query.city === "string" ? req.query.city.trim().slice(0, 100) : "";
 
   const ownMemberships = await db.select({ groupId: datingGroupMembersTable.groupId })
     .from(datingGroupMembersTable)
@@ -431,7 +426,9 @@ router.get("/group-dating/discover", requireAuth, async (req, res) => {
     ...priorMatches.flatMap((row) => [row.groupA, row.groupB]),
   ]);
   const candidates = await db.select().from(datingGroupsTable)
-    .where(and(eq(datingGroupsTable.city, city), eq(datingGroupsTable.status, "active")))
+    .where(cityFilter
+      ? and(eq(datingGroupsTable.city, cityFilter), eq(datingGroupsTable.status, "active"))
+      : eq(datingGroupsTable.status, "active"))
     .orderBy(desc(datingGroupsTable.updatedAt)).limit(100);
   const visible = [];
   for (const group of candidates) {
