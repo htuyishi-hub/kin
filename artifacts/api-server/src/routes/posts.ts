@@ -353,6 +353,36 @@ router.post("/posts", requireAuth, async (req, res) => {
     return;
   }
 
+  // Reject malformed or repeated paths rather than silently publishing with fewer photos.
+  if (!Array.isArray(photoPaths) || safePhotoPaths.length !== photoPaths.length ||
+      new Set(safePhotoPaths).size !== safePhotoPaths.length) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_POST_PHOTOS", message: "One or more post photos are invalid" });
+    return;
+  }
+
+  // A client-side confirmation call is not proof that the object still exists.
+  // Verify every uploaded object again before saving a post, so broken or
+  // unconfirmed paths can never be published into the feed.
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+
+  for (const path of safePhotoPaths) {
+    const { data: blob, error } = await admin.storage.from("post-photos").download(path);
+    if (error || !blob) {
+      res.status(400).json({ error: "invalid_media", code: "POST_PHOTO_NOT_FOUND", message: "A post photo is missing. Please upload it again." });
+      return;
+    }
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    if (bytes.length < 3 || bytes.length > 2 * 1024 * 1024 ||
+        bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+      res.status(400).json({ error: "invalid_media", code: "INVALID_POST_PHOTO", message: "A post photo is invalid. Please choose a JPEG photo under 2 MB." });
+      return;
+    }
+  }
+
   // 1. Max 1 post per day
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const recentPosts = await db
@@ -399,7 +429,6 @@ router.post("/posts", requireAuth, async (req, res) => {
     .returning();
 
   // Generate 5-minute signed URLs for own photos
-  const admin = getStorageAdmin();
   const photoUrls: string[] = [];
   if (admin && newPost!.photoPaths && newPost!.photoPaths.length > 0) {
     for (const p of newPost!.photoPaths) {
