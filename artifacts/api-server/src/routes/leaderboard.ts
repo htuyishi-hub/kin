@@ -39,8 +39,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       city: profilesTable.city,
       popularityScore: profilesTable.popularityScore,
       spotlightUntil: profilesTable.spotlightUntil,
-      isVerified: profilesTable.isVerified,
-      verificationStatus: profilesTable.verificationStatus,
+      selfieStatus: profilesTable.selfieStatus,
     })
     .from(profilesTable)
     .where(and(...conditions))
@@ -75,7 +74,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     zone: p.campusZone ?? p.campusName ?? p.city ?? "Kigali",
     popularityScore: p.popularityScore ?? 0,
     isSpotlight: Boolean(p.spotlightUntil && p.spotlightUntil > now),
-    isVerified: Boolean(p.isVerified || p.verificationStatus === "verified"),
+    isVerified: p.selfieStatus === "verified",
     photoUrl: photoMap.get(p.id) ?? null,
   }));
 
