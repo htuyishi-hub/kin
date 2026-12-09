@@ -65,7 +65,8 @@ export default function OnboardingPersonal() {
         const rawGender = (draft?.gender || profile?.gender || '').toLowerCase();
         const initialGender = rawGender === 'male' || rawGender === 'female' ? rawGender : '';
         const rawDob = draft?.dob || profile?.dateOfBirth || '';
-        const rawPhone = String(draft?.phoneNumber || profile?.phoneNumber || (draft?.phoneSuffix ? `+250${draft.phoneSuffix}` : '')).replace(/\s+/g, '');
+        const savedPhone = String(draft?.phoneNumber || profile?.phoneNumber || (draft?.phoneSuffix ? `+250${draft.phoneSuffix}` : '')).replace(/\s+/g, '');
+        const rawPhone = savedPhone.startsWith('user:') ? '' : savedPhone;
 
         if (initialName && !fullName) setFullName(initialName);
         if (initialGender && !gender) setGender(initialGender as any);
