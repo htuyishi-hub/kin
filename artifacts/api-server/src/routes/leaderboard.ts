@@ -95,7 +95,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
           id: userId,
           rank: null,
           firstName: "You",
-          zone: "Kigali",
+          zone: "Your area",
           popularityScore: 0,
           isSpotlight: false,
           isVerified: false,
