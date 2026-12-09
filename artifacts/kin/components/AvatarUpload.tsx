@@ -87,7 +87,7 @@ export function AvatarUpload({
       } else if (result.code === 'not_configured') {
         Alert.alert('Not Available', 'Photo upload requires Supabase configuration.');
       } else if (result.code !== 'cancelled') {
-        Alert.alert('Upload Failed', 'Your photo could not be uploaded. Please try again.');
+        Alert.alert('Upload Failed', result.error || 'Your photo could not be uploaded. Please try again.');
       }
       return;
     }
