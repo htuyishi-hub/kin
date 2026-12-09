@@ -125,7 +125,7 @@ router.get("/feed", requireAuth, async (req, res) => {
         if (data?.signedUrl) signed = data.signedUrl;
       } catch {}
     }
-    if (!signed && a.publicUrl) signed = a.publicUrl;
+    if (!a.storagePath && a.publicUrl) signed = a.publicUrl;
     if (!signed) continue;
 
     if (!avatarMap.has(a.userId)) avatarMap.set(a.userId, signed);
@@ -270,7 +270,7 @@ router.get("/feed", requireAuth, async (req, res) => {
           if (data?.signedUrl) url = data.signedUrl;
         } catch {}
       }
-      if (!url && ph.publicUrl) url = ph.publicUrl;
+      if (!ph.storagePath && ph.publicUrl) url = ph.publicUrl;
       if (!url) continue;
       const arr = pGalleryMap.get(ph.userId) ?? [];
       if (arr.length < 5) {
