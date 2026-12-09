@@ -214,7 +214,6 @@ export default function AppScreen() {
   const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
   const [deckLoaded, setDeckLoaded] = useState(false);
   const [webFiltersOpen, setWebFiltersOpen] = useState(false);
-  const [webIntentFilter, setWebIntentFilter] = useState('');
   const [webLanguageFilter, setWebLanguageFilter] = useState('');
   const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
@@ -2841,7 +2840,6 @@ export default function AppScreen() {
     if (!token) return;
     setDeckLoaded(false);
     const params = new URLSearchParams();
-    if (webIntentFilter) params.set('intent', webIntentFilter);
     if (webLanguageFilter) params.set('language', webLanguageFilter);
     if (webInterestFilter) params.set('interest', webInterestFilter);
     const query = params.toString();
@@ -2899,7 +2897,7 @@ export default function AppScreen() {
         }
       })
       .catch(() => {});
-  }, [token, webIntentFilter, webLanguageFilter, webInterestFilter]);
+  }, [token, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
 
@@ -5669,10 +5667,9 @@ export default function AppScreen() {
         <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-3xl border border-[#353535] bg-[#161B22] p-5 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between"><h3 className="font-serif text-xl font-bold text-[#F7F5EF]">Discovery filters</h3><button type="button" onClick={() => setWebFiltersOpen(false)} aria-label="Close filters"><X className="w-5 h-5"/></button></div>
-            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">RELATIONSHIP INTENTION</p><div className="flex flex-wrap gap-2">{[['','Any'],['marriage','Marriage'],['serious','Serious'],['casual','Casual']].map(([value,label]) => <button key={value || 'any-intent'} type="button" onClick={() => setWebIntentFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webIntentFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
             <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SPOKEN LANGUAGE</p><div className="flex flex-wrap gap-2">{[['','Any'],['Kinyarwanda','Kinyarwanda'],['English','English'],['French','French'],['Swahili','Swahili']].map(([value,label]) => <button key={value || 'any-language'} type="button" onClick={() => setWebLanguageFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webLanguageFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
             <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SHARED INTEREST</p><div className="flex flex-wrap gap-2">{ALL_TAGS.map((value) => <button key={value} type="button" onClick={() => setWebInterestFilter(webInterestFilter === value ? '' : value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webInterestFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{value}</button>)}</div></div>
-            <div className="flex gap-2"><button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
+            <div className="flex gap-2"><button type="button" onClick={() => { setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
           </div>
         </div>
       )}
@@ -5833,8 +5830,8 @@ export default function AppScreen() {
         <div className="fixed inset-0 z-[65] bg-[#080D12] flex flex-col items-center justify-center px-8 text-center">
           <div className="h-16 w-16 rounded-full border border-[#FFC629]/40 bg-[#1D2732] flex items-center justify-center text-[#FFC629] text-2xl">⌕</div>
           <h3 className="mt-5 font-serif text-2xl font-bold text-[#F7F5EF]">No matches found</h3>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your intentions, language or interest filters. New people join KINN regularly.</p>
-          <button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your language or interest filters. New people join KINN regularly.</p>
+          <button type="button" onClick={() => { setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
         </div>
       )}
       {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType={webCallType} onClose={() => setWebCallOpen(false)} />}
