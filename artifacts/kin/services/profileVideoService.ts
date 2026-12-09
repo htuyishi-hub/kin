@@ -58,7 +58,7 @@ export async function uploadProfileVideo(
     for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
   }
   if (binary.length === 0 || binary.length > MAX_VIDEO_BYTES) {
-    throw new Error("Video exceeds the 6 MB limit.");
+    throw new Error("Video exceeds the 25 MB limit.");
   }
   const { error: uploadError } = await storageClient.storage
     .from("profile-videos")
