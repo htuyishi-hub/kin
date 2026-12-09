@@ -161,9 +161,6 @@ export default function DiscoverScreen() {
     : Array.isArray(queueResponse?.matches)
       ? queueResponse.matches
       : [];
-  const requiresSelfieVerification =
-    Boolean(myProfile) && (myProfile as any).selfieStatus !== "verified";
-
   const candidates: TeaserCandidate[] = queueItems.map((item: any) => ({
     id: item.id,
     firstName: item.firstName ?? item.fullName?.split(" ")[0] ?? "Member",
@@ -414,21 +411,7 @@ export default function DiscoverScreen() {
       )}
 
       {/* Main Content Area */}
-      {requiresSelfieVerification || queueStatus === "selfie_verification_required" ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 32 }}>
-          <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 20, textAlign: "center" }}>
-            {t("discover.selfieRequired")}
-          </Text>
-          <TouchableOpacity
-            onPress={() => router.push("/(tabs)/profile")}
-            style={{ backgroundColor: Colors.trust, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999 }}
-          >
-            <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 14 }}>
-              {t("discover.completeProfile")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ) : isLoading ? (
+      {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
           <Text style={styles.loadingText}>{t("discover.loading")}</Text>
