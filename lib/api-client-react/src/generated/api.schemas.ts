@@ -88,6 +88,8 @@ export interface MyProfile {
   city?: string | null;
   district?: string | null;
   primaryIntent?: MyProfilePrimaryIntent;
+  inviteCount: number;
+  language: string;
   tokensRemaining: number;
   crossingFeePaid: boolean;
   profileActive: boolean;
@@ -170,6 +172,8 @@ export interface UpdateProfileRequest {
      * @maximum 500
      */
   preferredDistanceKm?: number;
+  language?: string;
+  primaryIntent?: MyProfilePrimaryIntent;
 }
 
 export interface UpdateProfileExtrasRequest {
