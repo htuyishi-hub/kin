@@ -16,7 +16,6 @@ const ForgotAccountScreen = lazy(() => import("@/pages/ForgotAccountScreen"));
 const OtpScreen = lazy(() => import("@/pages/OtpScreen"));
 const OnboardingPersonal = lazy(() => import("@/pages/OnboardingPersonal"));
 const OnboardingOccupation = lazy(() => import("@/pages/OnboardingOccupation"));
-const OnboardingUr = lazy(() => import("@/pages/OnboardingUr"));
 const AppScreen = lazy(() => import("@/pages/AppScreen"));
 const AuthCallback = lazy(() => import("@/pages/AuthCallback"));
 
@@ -93,7 +92,6 @@ function Router() {
         <Route path="/otp" component={OtpScreen} />
         <Route path="/onboarding/personal" component={OnboardingPersonal} />
         <Route path="/onboarding/occupation" component={OnboardingOccupation} />
-        <Route path="/onboarding/ur" component={OnboardingUr} />
         <Route path="/app" component={AppScreen} />
         <Route component={NotFound} />
       </Switch>
