@@ -65,7 +65,7 @@ export const profilesTable = pgTable("profiles", {
   isIncognito: boolean("is_incognito").default(false).notNull(),
   popularityScore: integer("popularity_score").default(0).notNull(),
   weeklyRank: integer("weekly_rank"),
-  campusZone: text("campus_zone").default("Kigali"),
+  campusZone: text("campus_zone"),
   spotlightUntil: timestamp("spotlight_until", { withTimezone: true }),
   voiceBioUrl: text("voice_bio_url"),
   heightCm: integer("height_cm"),
