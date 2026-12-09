@@ -820,11 +820,11 @@ export default function AppScreen() {
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const files = Array.from(e.target.files).slice(0, 2 - createPostPhotos.length);
-    const validJpegs = files.filter(f => f.type === 'image/jpeg' || f.type === 'image/jpg');
-    if (validJpegs.length === 0) return;
+    const validImages = files.filter(f => f.type.startsWith('image/'));
+    if (validImages.length === 0) return;
 
-    setCreatePostPhotos(prev => [...prev, ...validJpegs].slice(0, 2));
-    const previews = validJpegs.map(f => URL.createObjectURL(f));
+    setCreatePostPhotos(prev => [...prev, ...validImages].slice(0, 2));
+    const previews = validImages.map(f => URL.createObjectURL(f));
     setCreatePostPhotoPreviews(prev => [...prev, ...previews].slice(0, 2));
   };
 
@@ -842,9 +842,7 @@ export default function AppScreen() {
       const uploadedPaths: string[] = [];
 
       for (const file of createPostPhotos) {
-        if (file.size > 2 * 1024 * 1024) {
-          throw new Error('Photo exceeds 2 MB');
-        }
+        const compressedFile = await compressProfileImage(file);
 
         const urlRes = await apiFetch('/api/posts/media/upload-url', {
           method: 'POST',
@@ -855,7 +853,7 @@ export default function AppScreen() {
 
         const { error: postPhotoUploadError } = await getSupabaseClient().storage
           .from('post-photos')
-          .uploadToSignedUrl(path, uploadToken, file, { contentType: 'image/jpeg' });
+          .uploadToSignedUrl(path, uploadToken, compressedFile, { contentType: 'image/jpeg' });
         if (postPhotoUploadError) throw new Error(postPhotoUploadError.message || 'Upload failed');
 
         const confRes = await apiFetch('/api/posts/media/confirm', {
@@ -6066,7 +6064,7 @@ export default function AppScreen() {
                     <span className="text-[10px] font-semibold">{t('posts.addPhoto')}</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/jpg"
+                      accept="image/*"
                       onChange={handlePhotoSelect}
                       className="hidden"
                     />
