@@ -49,6 +49,27 @@ import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
 import { PhotoGrid, PhotoSlot } from "@/components/PhotoGrid";
 import { uploadProfileVideo, type ProfileVideo } from "@/services/profileVideoService";
 
+function decodeBase64ToBytes(base64: string): Uint8Array {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, "").replace(/=+$/, "");
+  const output = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let accumulator = 0;
+  let bits = 0;
+  let offset = 0;
+  for (let index = 0; index < clean.length; index++) {
+    const value = alphabet.indexOf(clean[index]);
+    if (value < 0) continue;
+    accumulator = (accumulator << 6) | value;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      output[offset++] = (accumulator >> bits) & 0xff;
+      accumulator &= (1 << bits) - 1;
+    }
+  }
+  return output.slice(0, offset);
+}
+
 function ProfileVideoPlayerModal({ url, onClose }: { url: string; onClose: () => void }) {
   const player = useVideoPlayer(url, (instance) => {
     instance.loop = false;
@@ -691,9 +712,7 @@ export default function ProfileScreen() {
         bytes = new Uint8Array(await imageResponse.arrayBuffer());
       } else {
         const base64 = await FileSystem.readAsStringAsync(compressed.uri, { encoding: "base64" });
-        const binaryString = atob(base64);
-        bytes = new Uint8Array(binaryString.length);
-        for (let index = 0; index < binaryString.length; index++) bytes[index] = binaryString.charCodeAt(index);
+        bytes = decodeBase64ToBytes(base64);
       }
       const uploadRes = await fetch(uploadUrl, {
         method: "PUT",

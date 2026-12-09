@@ -41,6 +41,28 @@ export type PostItem = {
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
+function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, "").replace(/=+$/, "");
+  const output = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let accumulator = 0;
+  let bits = 0;
+  let offset = 0;
+  for (let index = 0; index < clean.length; index++) {
+    const value = alphabet.indexOf(clean[index]);
+    if (value < 0) continue;
+    accumulator = (accumulator << 6) | value;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      output[offset++] = (accumulator >> bits) & 0xff;
+      accumulator &= (1 << bits) - 1;
+    }
+  }
+  return output.slice(0, offset).buffer;
+}
+
+
 function formatRelativeTime(isoDateStr: string): string {
   const d = new Date(isoDateStr);
   const now = Date.now();
@@ -647,6 +669,10 @@ function CreatePostModal({
     if (!token || !userId) return;
     const trimmed = text.trim();
     if (trimmed.length === 0 || trimmed.length > 200) return;
+    if (photoUris.length === 0) {
+      setErrorMessage(t("posts.photoRequired"));
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -684,18 +710,21 @@ function CreatePostModal({
           binary = new Uint8Array(await imageResponse.arrayBuffer());
         } else {
           const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
-          const binaryString = atob(base64);
-          binary = new Uint8Array(binaryString.length);
-          for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
+          binary = new Uint8Array(decodeBase64ToArrayBuffer(base64));
         }
         if (binary.length === 0 || binary.length > 2 * 1024 * 1024) {
           throw new Error("Post images must be smaller than 2 MB after compression.");
         }
 
         const storageClient = getSupabaseClient();
+        if (!storageClient) throw new Error("Storage is not configured. Please try again later.");
+        const fileBody = binary.buffer.slice(
+          binary.byteOffset,
+          binary.byteOffset + binary.byteLength,
+        ) as ArrayBuffer;
         const { error: uploadError } = await storageClient.storage
           .from("post-photos")
-          .uploadToSignedUrl(path, uploadToken, binary, { contentType: "image/jpeg" });
+          .uploadToSignedUrl(path, uploadToken, fileBody, { contentType: "image/jpeg" });
 
         if (uploadError) throw new Error(uploadError.message || "Failed to upload image");
 
@@ -709,7 +738,10 @@ function CreatePostModal({
           body: JSON.stringify({ path }),
         });
 
-        if (!confirmRes.ok) throw new Error("Failed to confirm image");
+        if (!confirmRes.ok) {
+          const err = await confirmRes.json().catch(() => ({}));
+          throw new Error(err.message || err.code || "Failed to confirm image");
+        }
         uploadedPaths.push(path);
       }
 
@@ -747,8 +779,8 @@ function CreatePostModal({
       resetForm();
       Alert.alert(t("posts.pendingReview"));
       onSuccess();
-    } catch {
-      setErrorMessage(t("errors.generic"));
+    } catch (error) {
+      setErrorMessage(error instanceof Error && error.message ? error.message : t("errors.generic"));
       setIsSubmitting(false);
     }
   };
