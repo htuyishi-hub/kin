@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "crypto";
 import { asc, desc, eq, gt, inArray, sql, and, or, exists } from "drizzle-orm";
 import {
   db,
@@ -138,6 +139,54 @@ router.get("/stories", requireAuth, async (req, res) => {
   res.json(Array.from(grouped.values()));
 });
 
+// Private story uploads are validated before they are attached to a 24-hour story.
+const STORY_BUCKET = "story-media";
+const MAX_STORY_MEDIA_BYTES = 6 * 1024 * 1024;
+const STORY_MEDIA_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+};
+
+function isValidStoryMedia(buffer: Buffer, mimeType: string): boolean {
+  if (mimeType === "image/jpeg") return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimeType === "image/png") return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (mimeType === "image/webp") return buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
+  if (mimeType === "video/webm") return buffer.length >= 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3;
+  return (mimeType === "video/mp4" || mimeType === "video/quicktime") && buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp";
+}
+
+router.post("/stories/upload-url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase() : "";
+  const extension = STORY_MEDIA_EXTENSIONS[mimeType];
+  if (!extension) {
+    res.status(400).json({ error: "invalid_format", code: "UNSUPPORTED_STORY_MEDIA" });
+    return;
+  }
+  const [profile] = await db.select({ accountStatus: profilesTable.accountStatus, profileActive: profilesTable.profileActive, profilePaused: profilesTable.profilePaused })
+    .from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" || profile.profileActive === false || profile.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
+    return;
+  }
+  const storage = getStorageAdmin();
+  if (!storage) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const path = `stories/${userId}/${randomUUID()}.${extension}`;
+  const { data, error } = await storage.storage.from(STORY_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) {
+    res.status(500).json({ error: "storage_error", message: error?.message });
+    return;
+  }
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, mimeType, maxBytes: MAX_STORY_MEDIA_BYTES, expiresIn: 7200 });
+});
+
 // POST /stories — Post a 24h ephemeral story
 router.post("/stories", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
@@ -153,7 +202,31 @@ router.post("/stories", requireAuth, async (req, res) => {
   }
 
   let resolvedUrl = mediaUrl?.trim();
-  if (!resolvedUrl) {
+  if (resolvedUrl) {
+    // A selected story must be an object uploaded to this member's own story folder.
+    if (!resolvedUrl.startsWith(`stories/${userId}/`) || resolvedUrl.includes("..")) {
+      res.status(400).json({ error: "invalid_path", code: "INVALID_STORY_MEDIA_PATH" });
+      return;
+    }
+    const extension = resolvedUrl.split(".").pop()?.toLowerCase() ?? "";
+    const mimeType = Object.entries(STORY_MEDIA_EXTENSIONS).find(([, ext]) => ext === extension)?.[0];
+    const storage = getStorageAdmin();
+    if (!mimeType || !storage) {
+      res.status(400).json({ error: "invalid_format", code: "UNSUPPORTED_STORY_MEDIA" });
+      return;
+    }
+    const { data: blob, error } = await storage.storage.from(STORY_BUCKET).download(resolvedUrl);
+    if (error || !blob) {
+      res.status(400).json({ error: "file_not_found", code: "STORY_MEDIA_NOT_FOUND" });
+      return;
+    }
+    const buffer = Buffer.from(await blob.arrayBuffer());
+    if (buffer.length <= 0 || buffer.length > MAX_STORY_MEDIA_BYTES || !isValidStoryMedia(buffer, mimeType)) {
+      await storage.storage.from(STORY_BUCKET).remove([resolvedUrl]);
+      res.status(400).json({ error: "invalid_media", code: buffer.length > MAX_STORY_MEDIA_BYTES ? "STORY_MEDIA_TOO_LARGE" : "INVALID_STORY_MEDIA" });
+      return;
+    }
+  } else {
     const [ph] = await db
       .select({ publicUrl: profilePhotosTable.publicUrl, storagePath: profilePhotosTable.storagePath })
       .from(profilePhotosTable)
