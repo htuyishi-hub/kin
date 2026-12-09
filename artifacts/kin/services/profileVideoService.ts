@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system";
 import type { ImagePickerAsset } from "expo-image-picker";
+import { getSupabaseClient } from "../lib/supabase";
 
 export type ProfileVideo = {
   id: string;
@@ -11,7 +12,7 @@ export type ProfileVideo = {
   createdAt: string;
 };
 
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
 
 export async function uploadProfileVideo(
   asset: ImagePickerAsset,
@@ -28,6 +29,7 @@ export async function uploadProfileVideo(
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const storageClient = getSupabaseClient();
   const uploadUrlResponse = await fetch(`${apiBaseUrl}/api/media/video/upload-url`, {
     method: "POST",
     headers,
@@ -38,12 +40,10 @@ export async function uploadProfileVideo(
 
   const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
   const binary = Uint8Array.from(atob(base64).split("").map((character) => character.charCodeAt(0)));
-  const uploadResponse = await fetch(uploadInfo.uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": mimeType },
-    body: binary,
-  });
-  if (!uploadResponse.ok) throw new Error("Video upload failed. Please try again.");
+  const { error: uploadError } = await storageClient.storage
+    .from("profile-videos")
+    .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, binary, { contentType: mimeType });
+  if (uploadError) throw new Error(uploadError.message || "Video upload failed. Please try again.");
 
   const confirmResponse = await fetch(`${apiBaseUrl}/api/media/video/confirm`, {
     method: "POST",
