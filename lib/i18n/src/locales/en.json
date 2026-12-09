@@ -159,7 +159,10 @@
       "continueToWaiting": "Continue to Waiting Room",
       "enterCodeError": "Please enter an invite code",
       "invalidCode": "Invalid or expired invite code.",
-      "verifiedByMember": "Verified by community member!"
+      "verifiedByMember": "Verified by community member!",
+      "optionalNote": "A referral code is optional. It only records who introduced you and never controls access to KINN.",
+      "skipNote": "You can skip this step and continue using KINN.",
+      "referralApplied": "Referral recorded. Your account access is unchanged."
     }
   },
   "waiting": {
