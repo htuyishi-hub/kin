@@ -147,8 +147,25 @@ function RootLayoutNav() {
       (currentProfile as any)?.accountStatus ?? (currentProfile as any)?.account_status;
     if (accountStatus === "banned" && !pathname.endsWith("/appeal")) {
       router.replace("/(onboarding)/appeal");
+      return;
     }
-  }, [currentProfile, pathname]);
+
+    // A member without the required two saved photos may only remain in
+    // onboarding/profile setup; deep links into app features are redirected.
+    const isOnboardingRoute =
+      pathname === "/" ||
+      pathname.includes("(onboarding)") ||
+      pathname.startsWith("/onboarding") ||
+      pathname.startsWith("/callback");
+    if (token && currentProfile && !isOnboardingRoute) {
+      const photoCount = Number(
+        (currentProfile as any).photoCount ??
+        (currentProfile as any).photo_count ??
+        0
+      );
+      if (photoCount < 2) router.replace("/(onboarding)/occupation");
+    }
+  }, [currentProfile, pathname, token]);
 
   useEffect(() => {
     async function loadSavedLanguage() {
