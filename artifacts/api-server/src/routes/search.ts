@@ -9,6 +9,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -30,8 +31,7 @@ router.get("/people/search", requireAuth, async (req, res) => {
       campusName: profilesTable.campusName,
       city: profilesTable.city,
       faculty: profilesTable.faculty,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
       primaryIntent: profilesTable.primaryIntent,
     })
     .from(profilesTable)
@@ -71,9 +71,16 @@ router.get("/people/search", requireAuth, async (req, res) => {
     : [];
 
   const photoMap = new Map<string, string>();
+  const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) {
-      const url = p.publicUrl || p.storagePath;
+      let url: string | null = null;
+      if (storageAdmin && p.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+        url = data?.signedUrl ?? null;
+      } else if (!p.storagePath && p.publicUrl) {
+        url = p.publicUrl;
+      }
       if (url) photoMap.set(p.userId, url);
     }
   }
@@ -82,10 +89,10 @@ router.get("/people/search", requireAuth, async (req, res) => {
     results: matched.map((m) => ({
       id: m.id,
       firstName: m.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: m.campusName ?? m.city ?? "Kigali",
+      campus: m.campusName ?? m.city ?? "Across KINN",
       occupation: m.faculty ?? null,
-      primaryIntent: m.primaryIntent ?? "Serious",
-      isVerified: Boolean(m.isVerified || m.institutionVerified),
+      primaryIntent: m.primaryIntent ?? "Still figuring it out",
+      isVerified: m.selfieStatus === "verified",
       photoUrl: photoMap.get(m.id) ?? null,
     })),
   });
@@ -141,7 +148,7 @@ router.get("/notifications/searches", requireAuth, async (req, res) => {
     searchers: profiles.map((p) => ({
       id: p.id,
       firstName: p.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: p.campusName ?? p.city ?? "Kigali",
+      campus: p.campusName ?? p.city ?? "Across KINN",
     })),
   });
 });
