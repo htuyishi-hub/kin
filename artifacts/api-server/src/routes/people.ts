@@ -235,7 +235,7 @@ router.get("/people", requireAuth, async (req, res) => {
           // ignore error and fallback
         }
       }
-      if (p.publicUrl) {
+      if (!p.storagePath && p.publicUrl) {
         photoMap.set(p.userId, p.publicUrl);
       }
     }
