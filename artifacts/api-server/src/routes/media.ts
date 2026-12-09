@@ -457,88 +457,100 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
     res.status(400).json({ error: "invalid_path", code: "INVALID_PATH", message: "Invalid photo path" });
     return;
   }
+  const slot = typeof slotIndex === "number" ? slotIndex : 0;
+  if (!Number.isInteger(slot) || slot < 0 || slot >= 6) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_SLOT", message: "Photo slot must be between 1 and 6" });
+    return;
+  }
+
+  const [profile] = await db.select({
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
+      profile.profileActive === false || profile.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE", message: "Account must be active" });
+    return;
+  }
 
   const admin = getStorageAdmin();
   if (!admin) {
     res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
     return;
   }
-
-  const { data: blob, error: downloadError } = await admin.storage
-    .from("profile-photos")
-    .download(path);
-
+  const { data: blob, error: downloadError } = await admin.storage.from("profile-photos").download(path);
   if (downloadError || !blob) {
     res.status(400).json({ error: "file_not_found", code: "FILE_NOT_FOUND", message: "Uploaded file not found" });
     return;
   }
 
-  const arrayBuffer = await blob.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  // Enforce the profile photo bucket's 2 MB per-file limit.
-  if (buffer.length > 2 * 1024 * 1024) {
+  const buffer = Buffer.from(await blob.arrayBuffer());
+  if (buffer.length === 0 || buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("profile-photos").remove([path]);
-    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
+    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo must be between 1 byte and 2 MB" });
     return;
   }
-
-  // Check JPEG magic bytes: 0xFF, 0xD8, 0xFF
   if (buffer.length < 3 || buffer[0] !== 0xFF || buffer[1] !== 0xD8 || buffer[2] !== 0xFF) {
     await admin.storage.from("profile-photos").remove([path]);
     res.status(400).json({ error: "invalid_format", code: "INVALID_IMAGE_FORMAT", message: "Only JPEG images are permitted" });
     return;
   }
 
-  const slot = typeof slotIndex === "number" ? slotIndex : 0;
-  if (!Number.isInteger(slot) || slot < 0 || slot >= 6) {
-    await admin.storage.from("profile-photos").remove([path]);
-    res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_SLOT", message: "Photo slot must be between 1 and 6" });
+  const [alreadyConfirmed] = await db.select().from(profilePhotosTable)
+    .where(and(eq(profilePhotosTable.userId, userId), eq(profilePhotosTable.storagePath, path)))
+    .limit(1);
+  if (alreadyConfirmed) {
+    res.status(200).json({ id: alreadyConfirmed.id, path: alreadyConfirmed.storagePath, isPrimary: alreadyConfirmed.isPrimary, sortOrder: alreadyConfirmed.sortOrder });
     return;
   }
-  const isPrimary = slot === 0;
 
-  // If replacing existing photo in this slot, delete old object from storage
-  const existing = await db
-    .select()
-    .from(profilePhotosTable)
-    .where(and(eq(profilePhotosTable.userId, userId), eq(profilePhotosTable.sortOrder, slot)))
-    .limit(1);
+  try {
+    const saved = await db.transaction(async (tx) => {
+      const currentPhotos = await tx.select().from(profilePhotosTable)
+        .where(eq(profilePhotosTable.userId, userId));
+      const existingSlot = currentPhotos.find((photo) => photo.sortOrder === slot);
+      if (!existingSlot && currentPhotos.length >= 6) return { kind: "limit" as const };
+      if (slot === 0) {
+        await tx.update(profilePhotosTable).set({ isPrimary: false, isBlurred: true })
+          .where(eq(profilePhotosTable.userId, userId));
+      }
+      const [created] = await tx.insert(profilePhotosTable).values({
+        userId,
+        storagePath: path,
+        isPrimary: slot === 0,
+        isBlurred: slot !== 0,
+        sortOrder: slot as any,
+      }).returning();
+      if (existingSlot) {
+        await tx.delete(profilePhotosTable).where(and(
+          eq(profilePhotosTable.id, existingSlot.id),
+          eq(profilePhotosTable.userId, userId),
+        ));
+      }
+      return { kind: "saved" as const, photo: created!, oldPath: existingSlot?.storagePath ?? null };
+    });
 
-  if (existing[0]) {
-    if (existing[0].storagePath && existing[0].storagePath !== path) {
-      await admin.storage.from("profile-photos").remove([existing[0].storagePath]);
+    if (saved.kind === "limit") {
+      await admin.storage.from("profile-photos").remove([path]);
+      res.status(400).json({ error: "limit_reached", code: "MAX_PHOTOS_REACHED", message: "Maximum six profile photos." });
+      return;
     }
-    await db.delete(profilePhotosTable).where(eq(profilePhotosTable.id, existing[0].id));
+    if (saved.oldPath && saved.oldPath !== path) {
+      await admin.storage.from("profile-photos").remove([saved.oldPath]);
+    }
+    res.status(201).json({
+      id: saved.photo.id,
+      path: saved.photo.storagePath,
+      isPrimary: saved.photo.isPrimary,
+      sortOrder: saved.photo.sortOrder,
+    });
+  } catch (error) {
+    await admin.storage.from("profile-photos").remove([path]);
+    throw error;
   }
-
-  if (isPrimary) {
-    await db
-      .update(profilePhotosTable)
-      .set({ isPrimary: false })
-      .where(eq(profilePhotosTable.userId, userId));
-  }
-
-  const [newPhoto] = await db
-    .insert(profilePhotosTable)
-    .values({
-      userId,
-      storagePath: path,
-      isPrimary,
-      isBlurred: !isPrimary,
-      sortOrder: slot as any,
-    })
-    .returning();
-
-  res.status(201).json({
-    id: newPhoto!.id,
-    path: newPhoto!.storagePath,
-    isPrimary: newPhoto!.isPrimary,
-    sortOrder: newPhoto!.sortOrder,
-  });
 });
 
-// GET /media/photo/:photoId/url
 router.get("/media/photo/:photoId/url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const rawPhotoId = String(req.params.photoId);
