@@ -632,7 +632,7 @@ export default function ProfileScreen() {
     );
   };
 
-  const handleVerifySelfie = async () => {
+  const handleCaptureLivePhoto = async () => {
     if (!token) return;
     setVerifyingSelfie(true);
     try {
@@ -1431,7 +1431,7 @@ export default function ProfileScreen() {
             {isSnoozing && <ActivityIndicator size="small" color={Colors.boneDim} />}
           </TouchableOpacity>
 
-          {/* Selfie Verification */}
+          {/* Optional front-camera live photo review; never gates app access */}
           <TouchableOpacity
             style={styles.actionRow}
             onPress={() => {
@@ -1477,7 +1477,7 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
                 <TouchableOpacity
-                  onPress={handleVerifySelfie}
+                  onPress={handleCaptureLivePhoto}
                   disabled={verifyingSelfie}
                   style={{ backgroundColor: "#38BDF8", paddingVertical: 13, borderRadius: 999, alignItems: "center" }}
                   activeOpacity={0.85}
