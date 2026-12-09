@@ -155,6 +155,16 @@ const STORY_MEDIA_EXTENSIONS: Record<string, string> = {
   "video/webm": "webm",
 };
 
+function isAdult(dateOfBirth: Date | string | null | undefined): boolean {
+  if (!dateOfBirth) return false;
+  const dob = new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return false;
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) age--;
+  return age >= 18;
+}
+
 function isValidStoryMedia(buffer: Buffer, mimeType: string): boolean {
   if (mimeType === "image/jpeg") return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   if (mimeType === "image/png") return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -171,9 +181,9 @@ router.post("/stories/upload-url", requireAuth, async (req, res) => {
     res.status(400).json({ error: "invalid_format", code: "UNSUPPORTED_STORY_MEDIA" });
     return;
   }
-  const [profile] = await db.select({ accountStatus: profilesTable.accountStatus, profileActive: profilesTable.profileActive, profilePaused: profilesTable.profilePaused })
+  const [profile] = await db.select({ accountStatus: profilesTable.accountStatus, profileActive: profilesTable.profileActive, profilePaused: profilesTable.profilePaused, dateOfBirth: profilesTable.dateOfBirth })
     .from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" || profile.profileActive === false || profile.profilePaused === true) {
+  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" || profile.profileActive === false || profile.profilePaused === true || !isAdult(profile.dateOfBirth)) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
   }
@@ -202,6 +212,18 @@ router.post("/stories", requireAuth, async (req, res) => {
 
   if (containsExternalLink(caption ?? "") || containsExternalLink(locationName ?? "")) {
     res.status(400).json({ error: "bad_request", code: "LINKS_NOT_ALLOWED" });
+    return;
+  }
+
+  const [storyAuthor] = await db.select({
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+    dateOfBirth: profilesTable.dateOfBirth,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!storyAuthor || storyAuthor.accountStatus === "banned" || storyAuthor.accountStatus === "suspended" ||
+      storyAuthor.profileActive === false || storyAuthor.profilePaused === true || !isAdult(storyAuthor.dateOfBirth)) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
   }
 
