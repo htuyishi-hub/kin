@@ -22,7 +22,7 @@ function isPeopleEnabled(): boolean {
 }
 
 // Verification and active status helper
-function isMemberVerified(profile: {
+function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
   profilePaused?: boolean | null;
@@ -59,11 +59,11 @@ router.get("/people", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!viewer || !isMemberVerified(viewer)) {
+  if (!viewer || !isActiveMember(viewer)) {
     res.status(403).json({
       error: "forbidden",
       code: "VIEWER_NOT_ELIGIBLE",
-      message: "Active verified status required",
+      message: "An active account is required",
     });
     return;
   }
@@ -101,7 +101,7 @@ router.get("/people", requireAuth, async (req, res) => {
   // 2. Build visibility conditions:
   // - Candidate is not the viewer
   // - Candidate has not hidden themselves from People list
-  // - Candidate active and verified
+  // - Candidate active
   // - Strictly identical intent
   // - Matchable under hidden tier & crossing rules
   // - Neither has reported or blocked the other
