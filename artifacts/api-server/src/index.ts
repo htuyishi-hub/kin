@@ -165,7 +165,8 @@ async function ensureDatabaseSchema() {
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_incognito BOOLEAN NOT NULL DEFAULT FALSE;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS popularity_score INTEGER NOT NULL DEFAULT 0;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_rank INTEGER DEFAULT NULL;");
-    await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS campus_zone TEXT DEFAULT 'Kigali';");
+    await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS campus_zone TEXT;");
+    await pool.query("ALTER TABLE profiles ALTER COLUMN campus_zone DROP DEFAULT;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS spotlight_until TIMESTAMPTZ DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS voice_bio_url TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS height_cm INTEGER DEFAULT NULL;");
@@ -184,7 +185,8 @@ async function ensureDatabaseSchema() {
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_weekend TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_first_date TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_getaway TEXT DEFAULT NULL;");
-    await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS location_name TEXT DEFAULT 'Kigali';");
+    await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS location_name TEXT;");
+    await pool.query("ALTER TABLE posts ALTER COLUMN location_name DROP DEFAULT;");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}';");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS music_title TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'approved';");
