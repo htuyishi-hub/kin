@@ -121,7 +121,6 @@ interface Candidate {
   isUrStudent: boolean;
   isVerified?: boolean;
   intent: string;
-  trustScore: number;
   photoUrl: string;
   photos: string[];
   bio?: string | null;
@@ -149,7 +148,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     isUrStudent: true,
     isVerified: true,
     intent: 'Serious Marriage',
-    trustScore: 85,
     photoUrl: '/images/couple1.jpg',
     photos: ['/images/couple1.jpg', '/images/couple2.jpg', '/images/couple3.jpg'],
     tags: ['technology', 'faith', 'reading'],
@@ -166,7 +164,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     isUrStudent: true,
     isVerified: true,
     intent: 'Long-term Relationship',
-    trustScore: 92,
     photoUrl: '/images/couple2.jpg',
     photos: ['/images/couple2.jpg', '/images/couple3.jpg'],
     tags: ['education', 'fitness', 'music'],
@@ -183,7 +180,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     isUrStudent: false,
     isVerified: true,
     intent: 'Serious Marriage',
-    trustScore: 78,
     photoUrl: '/images/couple3.jpg',
     photos: ['/images/couple3.jpg', '/images/couple1.jpg'],
     tags: ['art', 'travel', 'cooking'],
@@ -2797,7 +2793,6 @@ export default function AppScreen() {
               isUrStudent: Boolean(c.isUrStudent),
               isVerified: Boolean(c.isVerified),
               intent: c.primaryIntent || c.intent_class || 'Serious',
-              trustScore: c.trustScore ?? 1,
               photoUrl: photos[0] || '/images/couple1.jpg',
               photos,
               bio: c.bio ?? null,
@@ -3636,10 +3631,6 @@ export default function AppScreen() {
                                 {t('discover.urStudentBadge')}
                               </span>
                             )}
-                            <span className="bg-[#101010]/80 backdrop-blur-sm text-[#3FB950] text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border border-[#3FB950]/30">
-                              <ShieldCheck className="w-3 h-3" />
-                              {t('discover.trustBadge', { score: currentProfile.trustScore })}
-                            </span>
                           </div>
                           <div className="flex items-center gap-1.5 pointer-events-auto">
                             <span className="bg-[#101010]/80 backdrop-blur-sm text-[#F7F5EF] text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-[#353535]">
