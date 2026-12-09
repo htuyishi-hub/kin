@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
-import { eq, and, or, gte } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, matchesTable, reportsTable } from "@workspace/db";
+import { eq, and, or, gte, asc } from "drizzle-orm";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, reportsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
@@ -11,6 +11,178 @@ const router = Router();
 function isVoiceIntroEnabled(): boolean {
   return process.env.VOICE_INTRO_ENABLED !== "false" && process.env.VOICE_INTRO_ENABLED !== "0";
 }
+
+
+/* =============================================================================
+ * PROFILE VIDEO ENDPOINTS
+ * Videos are private in Supabase Storage and are served through short-lived
+ * signed URLs. Each member can keep up to six videos, maximum 50 MB each.
+ * ============================================================================= */
+
+const VIDEO_BUCKET = "profile-videos";
+const MAX_PROFILE_VIDEOS = 6;
+const MAX_PROFILE_VIDEO_BYTES = 50 * 1024 * 1024;
+const VIDEO_MIME_EXTENSIONS: Record<string, string> = {
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+};
+
+router.get("/media/videos/me", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const videos = await db.select().from(profileVideosTable)
+    .where(eq(profileVideosTable.userId, userId))
+    .orderBy(asc(profileVideosTable.sortOrder), asc(profileVideosTable.createdAt));
+  const results = await Promise.all(videos.map(async (video) => {
+    const { data, error } = await admin.storage.from(VIDEO_BUCKET).createSignedUrl(video.storagePath, 300);
+    return {
+      id: video.id,
+      url: error || !data ? null : data.signedUrl,
+      caption: video.caption,
+      mimeType: video.mimeType,
+      fileSizeBytes: video.fileSizeBytes,
+      sortOrder: video.sortOrder,
+      createdAt: video.createdAt.toISOString(),
+    };
+  }));
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ videos: results });
+});
+
+router.post("/media/video/upload-url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase() : "";
+  const extension = VIDEO_MIME_EXTENSIONS[mimeType];
+  if (!extension) {
+    res.status(400).json({ error: "invalid_format", code: "UNSUPPORTED_VIDEO_TYPE", message: "Choose an MP4, MOV or WebM video." });
+    return;
+  }
+  const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
+      profile.profileActive === false || profile.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
+    return;
+  }
+  const existing = await db.select({ id: profileVideosTable.id }).from(profileVideosTable)
+    .where(eq(profileVideosTable.userId, userId));
+  if (existing.length >= MAX_PROFILE_VIDEOS) {
+    res.status(400).json({ error: "limit_reached", code: "MAX_PROFILE_VIDEOS", message: "Maximum six profile videos." });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const path = `videos/${userId}/${randomUUID()}.${extension}`;
+  const { data, error } = await admin.storage.from(VIDEO_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) {
+    res.status(500).json({ error: "storage_error", message: error?.message });
+    return;
+  }
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, mimeType, maxBytes: MAX_PROFILE_VIDEO_BYTES, expiresIn: 120 });
+});
+
+router.post("/media/video/confirm", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const path = typeof req.body?.path === "string" ? req.body.path : "";
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase() : "";
+  const extension = VIDEO_MIME_EXTENSIONS[mimeType];
+  const caption = typeof req.body?.caption === "string" ? req.body.caption.trim().slice(0, 140) : null;
+  if (!extension || !path.startsWith(`videos/${userId}/`) || !path.endsWith(`.${extension}`)) {
+    res.status(400).json({ error: "invalid_path", code: "INVALID_VIDEO_PATH" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
+      profile.profileActive === false || profile.profilePaused === true) {
+    await admin.storage.from(VIDEO_BUCKET).remove([path]);
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
+    return;
+  }
+  const { data: blob, error } = await admin.storage.from(VIDEO_BUCKET).download(path);
+  if (error || !blob) {
+    res.status(400).json({ error: "file_not_found", code: "VIDEO_NOT_FOUND" });
+    return;
+  }
+  const buffer = Buffer.from(await blob.arrayBuffer());
+  const isMp4Family = buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp";
+  const isWebm = buffer.length >= 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3;
+  const validSignature = mimeType === "video/webm" ? isWebm : isMp4Family;
+  if (buffer.length === 0 || buffer.length > MAX_PROFILE_VIDEO_BYTES || !validSignature) {
+    await admin.storage.from(VIDEO_BUCKET).remove([path]);
+    res.status(400).json({
+      error: "invalid_video",
+      code: buffer.length > MAX_PROFILE_VIDEO_BYTES ? "VIDEO_TOO_LARGE" : "INVALID_VIDEO_FORMAT",
+      message: buffer.length > MAX_PROFILE_VIDEO_BYTES ? "Video exceeds 50 MB." : "The uploaded file is not a valid video of the selected type.",
+    });
+    return;
+  }
+  const existing = await db.select({ id: profileVideosTable.id }).from(profileVideosTable)
+    .where(eq(profileVideosTable.userId, userId));
+  if (existing.length >= MAX_PROFILE_VIDEOS) {
+    await admin.storage.from(VIDEO_BUCKET).remove([path]);
+    res.status(400).json({ error: "limit_reached", code: "MAX_PROFILE_VIDEOS" });
+    return;
+  }
+  try {
+    const [video] = await db.insert(profileVideosTable).values({
+      userId,
+      storagePath: path,
+      mimeType,
+      fileSizeBytes: buffer.length,
+      caption,
+      sortOrder: existing.length,
+    }).returning();
+    const { data: signed } = await admin.storage.from(VIDEO_BUCKET).createSignedUrl(path, 300);
+    res.status(201).json({
+      id: video!.id,
+      url: signed?.signedUrl ?? null,
+      caption: video!.caption,
+      mimeType: video!.mimeType,
+      fileSizeBytes: video!.fileSizeBytes,
+      sortOrder: video!.sortOrder,
+      createdAt: video!.createdAt.toISOString(),
+    });
+  } catch (insertError) {
+    await admin.storage.from(VIDEO_BUCKET).remove([path]);
+    throw insertError;
+  }
+});
+
+router.delete("/media/video/:videoId", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const videoId = String(req.params.videoId);
+  const [video] = await db.select().from(profileVideosTable)
+    .where(and(eq(profileVideosTable.id, videoId), eq(profileVideosTable.userId, userId)))
+    .limit(1);
+  if (!video) {
+    res.status(404).json({ error: "not_found", code: "VIDEO_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const { error } = await admin.storage.from(VIDEO_BUCKET).remove([video.storagePath]);
+  if (error) {
+    res.status(502).json({ error: "storage_error", code: "VIDEO_DELETE_FAILED", message: error.message });
+    return;
+  }
+  await db.delete(profileVideosTable).where(and(eq(profileVideosTable.id, videoId), eq(profileVideosTable.userId, userId)));
+  res.json({ success: true });
+});
 
 // =============================================================================
 // PHOTO ENDPOINTS
