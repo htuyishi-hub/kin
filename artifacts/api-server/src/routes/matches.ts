@@ -175,7 +175,7 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
   const photoMap = await resolveMatchPhotos([otherId]);
   const primaryPhotoUrl = photoMap.get(otherId) ?? null;
 
-  const milieuCards = buildMilieuCards(me[0], other[0]);
+  const milieuCards = buildMilieuCards();
 
   const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and meaningful conversation."}\n\nWe think you two should talk.`;
 
