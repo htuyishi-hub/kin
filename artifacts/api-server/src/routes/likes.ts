@@ -9,6 +9,7 @@ import {
   matchesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -130,9 +131,14 @@ router.get("/likes/received", requireAuth, async (req, res) => {
   ]);
 
   const photoMap = new Map<string, string>();
+  const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) {
-      const url = p.publicUrl || p.storagePath;
+      let url = p.publicUrl || null;
+      if (storageAdmin && p.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+        if (data?.signedUrl) url = data.signedUrl;
+      }
       if (url) photoMap.set(p.userId, url);
     }
   }
