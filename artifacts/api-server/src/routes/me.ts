@@ -15,7 +15,7 @@ const router = Router();
 function mapProfile(p: typeof profilesTable.$inferSelect) {
   const isVerified = p.selfieStatus === "verified";
   const rawIntent = p.primaryIntent ?? p.intentClass ?? null;
-  const primaryIntent = rawIntent === "Serious" ? "Long-term partner" : rawIntent === "Casual" ? "Short-term fun" : rawIntent;
+  const primaryIntent = rawIntent === "Serious" || rawIntent === "Long-term Relationship" ? "Long-term partner" : rawIntent === "Casual" || rawIntent === "Casual Dating" ? "Short-term fun" : rawIntent === "Serious Marriage" ? "Marriage" : rawIntent;
 
   return {
     id: p.id,
