@@ -59,46 +59,8 @@ export default function IndexScreen() {
       return;
     }
 
-    // A submitted selfie under review is enough to continue onboarding and use the app.
-    // Discovery queues still require verified status on the server.
-    const selfieStatus = (profile as any)?.selfieStatus ?? "none";
-    if (selfieStatus !== "verified" && selfieStatus !== "pending") {
-      router.replace("/(tabs)/profile");
-      return;
-    }
-
-    const hasOccupation = Boolean(
-      profile?.faculty?.trim() &&
-      profile?.primaryIntent?.trim()
-    );
-
-    if (!hasOccupation && !profile?.onboardingComplete) {
-      router.replace("/(onboarding)/occupation");
-      return;
-    }
-
-    const isUrStudent =
-      profile?.faculty === "Student" &&
-      (profile?.campusName === "University of Rwanda" || (profile as any)?.institution === "university_of_rwanda");
-
-    if (isUrStudent && !(profile as any)?.campus) {
-      router.replace("/(onboarding)/ur-campus");
-      return;
-    }
-
-    const earlyAccess = (profile as any).earlyAccess === true;
-    const isVerified = Boolean(
-      (profile as any)?.is_verified ||
-      (profile as any)?.institution_verified ||
-      (profile as any)?.invited_by_profile ||
-      ((profile as any)?.vouchCount ?? 0) >= 1
-    );
-
-    if (!earlyAccess && !isVerified) {
-      router.replace("/(onboarding)/invite");
-      return;
-    }
-
+    // Identity review is separate from access. Unverified users keep the same app access.
+    // Education, occupation, campus and community invitations are optional profile details.
     router.replace("/(tabs)");
   }, [authLoading, token, profileLoading, profile, profileError, signOut]);
 
