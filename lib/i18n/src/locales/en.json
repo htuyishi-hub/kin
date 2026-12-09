@@ -1,4 +1,7 @@
 {
+  "brand": {
+    "africanFocused": "African-focused connections"
+  },
   "welcome": {
     "tagline": "The person you will marry is here.",
     "studentSignUp": "Student Sign Up",
@@ -116,8 +119,8 @@
       "whereDoYouStudy": "WHERE DO YOU STUDY?",
       "urUniversity": "University of Rwanda",
       "otherUniversity": "Other university",
-      "city": "CITY",
-      "cityPlaceholder": "e.g. Kigali",
+      "city": "AREA / TOWN / CITY",
+      "cityPlaceholder": "Enter your area, town or city",
       "lookingFor": "WHAT ARE YOU LOOKING FOR?",
       "photoLabel": "Profile Photo",
       "uploadPhoto": "Upload Photo",
@@ -174,7 +177,7 @@
   "discover": {
     "doubleDate": "Double Date",
     "tabTitle": "Discover",
-    "subtitle": "Meet people worth knowing.",
+    "subtitle": "An African-focused space to meet, build community and make meaningful connections.",
     "loading": "Finding people who share your intentions...",
     "refresh": "Refresh",
     "goldenPriorityBid": "GOLDEN PRIORITY BID",
@@ -185,7 +188,7 @@
     "vibeCampus": "Campus",
     "vibeCampusSub": "Study & Student Life",
     "vibeCoffee": "Coffee",
-    "vibeCoffeeSub": "Casual Kigali Meetup",
+    "vibeCoffeeSub": "A relaxed meetup, wherever you are",
     "vibeSerious": "Serious",
     "vibeSeriousSub": "Intentional Partnership",
     "goldenBidToggle": "Boost as Golden Bid",
@@ -291,8 +294,8 @@
     "activeNow": "Active now",
     "activeAgo": "Active {{minutes}}m ago",
     "streakDays": "🔥 {{count}}d",
-    "icebreaker1": "Perfect Saturday in Kigali?",
-    "icebreaker2": "Nyabugogo traffic song?",
+    "icebreaker1": "What makes a place feel like home?",
+    "icebreaker2": "What song always lifts your mood?",
     "icebreaker3": "Favorite local food spot?",
     "questionGame": "Question Game",
     "answerToReveal": "Answer to reveal",
@@ -339,9 +342,11 @@
     "incognito": "Incognito Mode"
   },
   "dates": {
-    "title": "Date Spot",
-    "timePlaceholder": "Saturday 4:00 PM",
-    "sendInvite": "Invite",
+    "title": "Plan a place to meet",
+    "spotNamePlaceholder": "Place name or meeting point",
+    "spotAreaPlaceholder": "Area, town or nearby landmark (optional)",
+    "timePlaceholder": "Choose a day and time",
+    "sendInvite": "Send invitation",
     "accept": "Accept ☕",
     "decline": "Decline",
     "accepted": "Accepted ☕",
@@ -362,11 +367,11 @@
     "bulkPastePlaceholder": "0788123456, 0799887766",
     "blockSelected": "Block Selected",
     "blockedCount": "{{count}} blocked",
-    "phoneRequired": "Rwandan phone number required"
+    "phoneRequired": "Valid phone number required"
   },
   "leaderboard": {
     "title": "Trending",
-    "allRwanda": "All Rwanda",
+    "allRwanda": "Across KINN",
     "spotlight": "VIP Spotlight",
     "mostWanted": "Most Wanted",
     "points": "pts",
@@ -409,7 +414,9 @@
   },
   "passport": {
     "title": "Passport ✈️",
-    "activeIn": "Active: {{city}}"
+    "activeIn": "Active in: {{city}}",
+    "destinationPlaceholder": "Enter any town, city or area",
+    "activate": "Set 48-hour passport"
   },
   "safety": {
     "shareDateBestie": "🛡️ Share Date with Bestie",
@@ -431,7 +438,8 @@
     "confirmCta": "Confirm ✓",
     "updateLocation": "Update Location",
     "keepCurrent": "Keep Current",
-    "unsupported": "Rwanda GPS required"
+    "unsupported": "Your location could not be confirmed. You can continue without sharing it.",
+    "yourArea": "Your area"
   },
   "activity": {
     "title": "Activity",

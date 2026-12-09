@@ -8,7 +8,7 @@ import type { Request } from "express";
 import { generateInviteCode } from "../lib/inviteCode.js";
 import { verifyURRegistration } from "./urVerification.js";
 import { haversineKm } from "../lib/geo.js";
-import { isWithinRwanda, detectRwandaHub } from "../lib/location.js";
+import { isValidCoordinates, getLocationAreaLabel } from "../lib/location.js";
 import { containsContactInfo, containsExternalLink } from "../lib/contentPolicy.js";
 
 const VOUCH_THRESHOLD = 1000;
@@ -345,11 +345,14 @@ router.patch("/me", requireAuth, async (req, res) => {
       : (await db.select({ phoneNumber: profilesTable.phoneNumber }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1))[0]?.phoneNumber ?? "";
     const cleanPhone = String(candidatePhone).replace(/\s+/g, "");
     const hasRealPhone = Boolean(cleanPhone) && !cleanPhone.startsWith("user:");
-    const rwPhoneRegex = /^(07[2389]\d{7}|\+2507[2389]\d{7})$/;
-    if (hasRealPhone && !rwPhoneRegex.test(cleanPhone)) {
+    // KINN is designed for African communities; accept international phone
+    // formats rather than restricting accounts to one country's numbering plan.
+    const internationalPhoneRegex = /^\\+[1-9]\\d{7,14}$/;
+    const localPhoneRegex = /^0\\d{7,13}$/;
+    if (hasRealPhone && !internationalPhoneRegex.test(cleanPhone) && !localPhoneRegex.test(cleanPhone)) {
       res.status(400).json({
         error: "INVALID_PHONE_NUMBER",
-        message: "Enter a valid Rwandan MTN or Airtel phone number, or leave it blank.",
+        message: "Enter a valid phone number with country code, or leave it blank.",
       });
       return;
     }
@@ -510,11 +513,11 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, targetPhotoUserId));
 
-  if ((photoCountRow?.count ?? 0) === 0) {
+  if ((photoCountRow?.count ?? 0) < 2) {
     res.status(400).json({
       error: "photo_required",
       code: "PHOTO_REQUIRED",
-      message: "At least 1 profile photo is required.",
+      message: "At least 2 profile photos are required before using KINN.",
     });
     return;
   }
@@ -1077,9 +1080,9 @@ router.patch("/me/free-tonight", requireAuth, async (req, res) => {
 router.post("/me/passport", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { city } = req.body as { city?: string };
-  const cleanCity = String(city || "Rubavu").trim();
+  const cleanCity = String(city || "").trim();
   if (!cleanCity || cleanCity.length > 100) {
-    res.status(400).json({ error: "bad_request", message: "Invalid city" });
+    res.status(400).json({ error: "bad_request", message: "Invalid destination" });
     return;
   }
   const [updated] = await db
@@ -1114,20 +1117,12 @@ router.post("/me/location", requireAuth, async (req, res) => {
     longitude?: number;
     confirm?: boolean;
   };
-  if (typeof latitude !== "number" || typeof longitude !== "number" || Number.isNaN(latitude) || Number.isNaN(longitude)) {
+  if (typeof latitude !== "number" || typeof longitude !== "number" || !isValidCoordinates(latitude, longitude)) {
     res.status(400).json({ error: "invalid_coordinates" });
     return;
   }
 
-  if (!isWithinRwanda(latitude, longitude)) {
-    res.status(403).json({
-      error: "LOCATION_UNSUPPORTED",
-      message: "Kinn is exclusively available for verified daters physically inside Rwanda.",
-    });
-    return;
-  }
-
-  const detectedNeighborhood = detectRwandaHub(latitude, longitude);
+  const detectedNeighborhood = getLocationAreaLabel(latitude, longitude);
   const [existing] = await db
     .select({
       latitude: profilesTable.latitude,

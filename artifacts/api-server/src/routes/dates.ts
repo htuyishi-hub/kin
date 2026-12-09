@@ -7,18 +7,10 @@ import { haversineKm } from "../lib/geo.js";
 
 const router = Router();
 
-export const CURATED_DATE_SPOTS = [
-  { id: "question_coffee", name: "Question Coffee", area: "Gishushu", emoji: "☕" },
-  { id: "rubia_roasters", name: "Rubia Coffee Roasters", area: "Kimihurura", emoji: "☕" },
-  { id: "inka_steakhouse", name: "Inka Steakhouse", area: "Kimihurura", emoji: "🍸" },
-  { id: "kigali_heights", name: "Kigali Heights Rooftop", area: "Kacyiru", emoji: "🌇" },
-  { id: "sole_luna", name: "Sole Luna", area: "Gikondo", emoji: "🍕" },
-  { id: "huye_hub", name: "Huye Campus Hub", area: "UR Huye", emoji: "🎓" },
-];
-
-// GET /dates/spots — Curated Kigali & Huye date spots
+// Date venues are chosen by the people planning the date, so the feature works
+// across different African countries, towns, and communities.
 router.get("/dates/spots", requireAuth, (_req, res) => {
-  res.json(CURATED_DATE_SPOTS);
+  res.json([]);
 });
 
 // POST /matches/:matchId/date-invite — Send a curated date spot invitation
@@ -65,7 +57,7 @@ router.post("/matches/:matchId/date-invite", requireAuth, async (req, res) => {
   }
 
   const recipientId = match.userA === userId ? match.userB : match.userA;
-  const area = spotArea || "Kigali";
+  const area = spotArea?.trim() || "Shared location";
 
   const [invite] = await db
     .insert(dateInvitesTable)

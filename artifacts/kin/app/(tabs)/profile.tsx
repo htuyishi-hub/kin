@@ -461,6 +461,7 @@ export default function ProfileScreen() {
   const [contactSearch, setContactSearch] = useState("");
   const [isFreeTonight, setIsFreeTonight] = useState(false);
   const [passportCity, setPassportCity] = useState<string | null>(null);
+  const [passportDestination, setPassportDestination] = useState("");
 
   const handleToggleFreeTonight = async () => {
     if (!token) return;
@@ -632,7 +633,7 @@ export default function ProfileScreen() {
     );
   };
 
-  const handleVerifySelfie = async () => {
+  const handleCaptureLivePhoto = async () => {
     if (!token) return;
     setVerifyingSelfie(true);
     try {
@@ -840,8 +841,6 @@ export default function ProfileScreen() {
     });
   };
 
-  const isURVerified = Boolean((profile as any)?.institutionVerified);
-  const vouchScore = Math.min(100, (profile?.vouchCount ?? 0) * 30);
   const isPaused = profile?.profilePaused ?? false;
 
   const profileCompletionItems = [
@@ -961,25 +960,11 @@ export default function ProfileScreen() {
             <Text style={styles.name}>
               {profile?.fullName ?? "—"}{profile?.age ? `, ${profile.age}` : ""}
             </Text>
-            <View style={styles.vouchRow}>
-              {isURVerified ? (
-                <>
-                  <View style={[styles.goldDot, { backgroundColor: Colors.trust }]} />
-                  <Text style={styles.vouchText}>{t('profile.urStudentVerified')}</Text>
-                  {profile?.campusName && (
-                    <Text style={styles.vouchDim}> · {profile.campusName}</Text>
-                  )}
-                </>
-              ) : (
-                <>
-                  <View style={styles.goldDot} />
-                  <Text style={styles.vouchText}>{t('profile.verifiedMember')}</Text>
-                  {profile?.campusName && (
-                    <Text style={styles.vouchDim}> · {profile.campusName}</Text>
-                  )}
-                </>
-              )}
-            </View>
+            {(verificationStatus === "verified") ? (
+              <Text style={styles.trustBadge}>{t("trust.verified")}</Text>
+            ) : verificationStatus === "pending" ? (
+              <Text style={styles.trustBadge}>{t("trust.verificationPending")}</Text>
+            ) : null}
           </View>
         </View>
 
@@ -1171,7 +1156,7 @@ export default function ProfileScreen() {
           <View style={styles.trustHeaderRow}>
             <Text style={styles.trustLabel}>{t('profile.inviteLink')}</Text>
             <Text style={styles.trustBadge}>
-              {t('profile.invitedCount', { count: String((profile as any)?.invite_count ?? profile?.vouchCount ?? 0) })}
+              {t('profile.invitedCount', { count: String(profile?.inviteCount ?? (profile as any)?.invite_count ?? 0) })}
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
@@ -1205,7 +1190,7 @@ export default function ProfileScreen() {
 
         {/* Stats */}
         <View style={styles.statsRow}>
-          <StatBox label={t('profile.statsInvites')} value={String((profile as any)?.invite_count ?? profile?.vouchCount ?? 0)} />
+          <StatBox label={t('profile.statsInvites')} value={String(profile?.inviteCount ?? (profile as any)?.invite_count ?? 0)} />
           <View style={styles.statDivider} />
           <StatBox label={t('profile.statsTokens')} value={String(profile?.tokensRemaining ?? 0)} gold />
           <View style={styles.statDivider} />
@@ -1312,51 +1297,6 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Vibe Check & Faculty Flair */}
-          <View style={{ backgroundColor: Colors.inkRaised, borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }}>
-            <Text style={{ color: Colors.bone, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>{t('vibe.faculty')}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {["🩺 Medicine / CHUK", "⚖️ Law / UR Huye", "💻 Software Eng / CST"].map((fl) => (
-                <TouchableOpacity
-                  key={fl}
-                  onPress={() => {
-                    if (!token) return;
-                    fetch(`${apiBaseUrl}/api/me/vibe`, {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                      body: JSON.stringify({ facultyFlair: fl }),
-                    }).catch(() => {});
-                  }}
-                  style={{ backgroundColor: Colors.ink, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}
-                >
-                  <Text style={{ color: Colors.bone, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{fl}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {[
-                { key: "vibeWeekend", val: "kimihurura", label: t("vibe.weekend") },
-                { key: "vibeFirstDate", val: "coffee", label: t("vibe.firstDate") },
-                { key: "vibeGetaway", val: "rubavu", label: t("vibe.getaway") },
-              ].map((v) => (
-                <TouchableOpacity
-                  key={v.key}
-                  onPress={() => {
-                    if (!token) return;
-                    fetch(`${apiBaseUrl}/api/me/vibe`, {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                      body: JSON.stringify({ [v.key]: v.val }),
-                    }).catch(() => {});
-                  }}
-                  style={{ flex: 1, backgroundColor: Colors.ink, paddingVertical: 7, borderRadius: 10, alignItems: "center" }}
-                >
-                  <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{v.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
           {/* Free Tonight Switch */}
           <View style={styles.actionRow}>
             <Feather name="moon" size={18} color="#3FB950" />
@@ -1370,35 +1310,29 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Free weekend travel passport */}
+          {/* Flexible destination passport — not limited to a preset city list */}
           <View style={{ backgroundColor: Colors.inkRaised, borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ color: Colors.bone, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>{t('passport.title')}</Text>
-              {passportCity && (
-                <Text style={{ color: "#38BDF8", fontSize: 11, fontFamily: "Inter_700Bold" }}>
-                  {t('passport.activeIn', { city: passportCity })}
-                </Text>
-              )}
-            </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {["Rubavu", "Musanze", "Huye"].map((city) => (
-                <TouchableOpacity
-                  key={city}
-                  onPress={() => handleActivatePassport(city)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 7,
-                    borderRadius: 10,
-                    alignItems: "center",
-                    backgroundColor: passportCity === city ? Colors.gold : Colors.ink,
-                  }}
-                >
-                  <Text style={{ color: passportCity === city ? "#0D1117" : Colors.bone, fontSize: 12, fontFamily: "Inter_700Bold" }}>
-                    {city}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={{ color: Colors.bone, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>{t('passport.title')}</Text>
+            {passportCity && (
+              <Text style={{ color: "#38BDF8", fontSize: 11, fontFamily: "Inter_700Bold" }}>
+                {t('passport.activeIn', { city: passportCity })}
+              </Text>
+            )}
+            <TextInput
+              value={passportDestination}
+              onChangeText={setPassportDestination}
+              placeholder={t('passport.destinationPlaceholder')}
+              placeholderTextColor={Colors.boneDim}
+              maxLength={100}
+              style={{ backgroundColor: Colors.ink, color: Colors.bone, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 }}
+            />
+            <TouchableOpacity
+              onPress={() => void handleActivatePassport(passportDestination.trim())}
+              disabled={!passportDestination.trim()}
+              style={{ backgroundColor: Colors.gold, borderRadius: 10, paddingVertical: 11, alignItems: "center", opacity: passportDestination.trim() ? 1 : 0.45 }}
+            >
+              <Text style={{ color: "#0D1117", fontSize: 12, fontFamily: "Inter_700Bold" }}>{t('passport.activate')}</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Incognito Mode Switch */}
@@ -1431,7 +1365,7 @@ export default function ProfileScreen() {
             {isSnoozing && <ActivityIndicator size="small" color={Colors.boneDim} />}
           </TouchableOpacity>
 
-          {/* Selfie Verification */}
+          {/* Optional front-camera live photo review; never gates app access */}
           <TouchableOpacity
             style={styles.actionRow}
             onPress={() => {
@@ -1477,7 +1411,7 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
                 <TouchableOpacity
-                  onPress={handleVerifySelfie}
+                  onPress={handleCaptureLivePhoto}
                   disabled={verifyingSelfie}
                   style={{ backgroundColor: "#38BDF8", paddingVertical: 13, borderRadius: 999, alignItems: "center" }}
                   activeOpacity={0.85}
@@ -1670,16 +1604,6 @@ export default function ProfileScreen() {
             <Feather name={isPaused ? "play" : "pause"} size={18} color={Colors.bone} />
             <Text style={styles.actionText}>{isPaused ? t('profile.resumeProfile') : t('profile.pauseProfile')}</Text>
             {isPausing && <ActivityIndicator size="small" color={Colors.boneDim} />}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionRow}
-            onPress={() => router.push("/(onboarding)/invite")}
-            activeOpacity={0.8}
-          >
-            <Feather name="user-plus" size={18} color={Colors.bone} />
-            <Text style={styles.actionText}>{t('profile.inviteFriends')}</Text>
-            <Feather name="chevron-right" size={16} color={Colors.boneGhost} />
           </TouchableOpacity>
 
           <TouchableOpacity

@@ -7,7 +7,6 @@ import {
   interestsTable,
   matchesTable,
   reportsTable,
-  vouchesTable,
   passesTable,
   blockedContactsTable,
   hiddenProfilesTable,
@@ -39,7 +38,6 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 router.get("/match-queue", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const limit = Math.min(Number(req.query["limit"] ?? 20), 50);
-  const intentFilter = typeof req.query["intent"] === "string" ? req.query["intent"].trim().toLowerCase() : "";
   const languageFilter = typeof req.query["language"] === "string" ? req.query["language"].trim().toLowerCase() : "";
   const interestFilter = typeof req.query["interest"] === "string" ? req.query["interest"].trim().toLowerCase() : "";
   const marriageOnly = req.query["room"] === "marriage";
@@ -64,8 +62,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     return;
   }
 
-  // Users may use discovery after submitting a selfie; only approved profiles
-  // are eligible to appear as candidates in other users' discovery decks.
+  // Identity verification is not an access requirement for discovery.
 
   if (!myProfile.onboardingComplete) {
     res.json({
@@ -90,7 +87,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         eq(profilesTable.profileActive, true),
         or(eq(profilesTable.hideFromPeople, false), sql`${profilesTable.hideFromPeople} IS NULL`),
         eq(profilesTable.onboardingComplete, true),
-        eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
         eq(profilesTable.profilePaused, false),
         or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
@@ -194,8 +190,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   const visibleCandidates = candidates.filter((c) => {
     const candidateIntent = c.intentClass ?? c.primaryIntent;
     const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
-    if (marriageOnly && !isMarriageIntent(candidateIntent)) return false;
-    if (intentFilter && !String(candidateIntent ?? "").toLowerCase().includes(intentFilter)) return false;
+    // Intent is displayed as a profile badge; it never excludes a person from discovery.
     if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
     if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
@@ -292,36 +287,10 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     }
   }
 
-  // 5. Fetch confirmed approvals / vouchers for candidate profiles
-  const vouchRows = await db
-    .select({
-      voucheeId: vouchesTable.vouchedUser,
-      voucherName: profilesTable.fullName,
-      voucherIsVerified: profilesTable.isVerified,
-      voucherInstitutionVerified: profilesTable.institutionVerified,
-    })
-    .from(vouchesTable)
-    .innerJoin(profilesTable, eq(vouchesTable.voucher, profilesTable.id))
-    .where(and(inArray(vouchesTable.vouchedUser, candidateIds), eq(vouchesTable.status, "confirmed")));
-
-  const approvedByMap = new Map<string, { fullName: string; firstName: string; isVerified: boolean }>();
-  for (const v of vouchRows) {
-    if (!approvedByMap.has(v.voucheeId)) {
-      const fn = v.voucherName?.trim().split(" ")[0] ?? "Member";
-      approvedByMap.set(v.voucheeId, {
-        fullName: v.voucherName ?? "Community Member",
-        firstName: fn,
-        isVerified: Boolean(v.voucherIsVerified || v.voucherInstitutionVerified),
-      });
-    }
-  }
-
-  // 6. Rank by mutual intent, location, distance, and profile compatibility.
+  // 6. Rank by proximity, shared interests/languages, activity, and explicit boosts.
   const ranked = visibleCandidates
     .map((c) => {
       const incoming = incomingMap.get(c.id);
-      const viewerIntent = (myProfile.intentClass ?? myProfile.primaryIntent ?? "").toLowerCase();
-      const candidateIntent = (c.intentClass ?? c.primaryIntent ?? "").toLowerCase();
       const distanceKm =
         typeof myProfile.latitude === "number" &&
         typeof myProfile.longitude === "number" &&
@@ -342,7 +311,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
       const rank =
         (incoming?.isGoldenBid ? 1000 : 0) +
-        (viewerIntent === candidateIntent ? 100 : 0) +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
         sharedLanguages * 8 +
@@ -359,18 +327,12 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
     const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
-    const isUrStudent = Boolean(c.institutionVerified);
-    const isVerified = Boolean(
-      c.institutionVerified ||
-      c.isVerified ||
-      c.invitedByProfile ||
-      (c.vouchCount ?? 0) >= 1
-    );
+    const isVerified = c.selfieStatus === "verified";
+    // Only the front-camera identity review can produce the identity-verified badge.
     const profileBadges = [
       ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
       ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
       ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
-      ...(approvedByMap.has(c.id) ? [{ key: "community", label: "Community vouched" }] : []),
     ];
     const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
@@ -380,13 +342,12 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       firstName,
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
       location,
-      areaName: (c as any).neighborhoodName ?? c.district ?? c.campusName ?? c.city ?? "Kigali",
+      areaName: (c as any).neighborhoodName ?? c.district ?? c.campusName ?? c.city ?? "Your area",
       distanceKm: roundedDistanceKm,
       campusName: c.campusName ?? c.campus ?? null,
       city: c.city ?? null,
       district: c.district ?? null,
       occupation: c.faculty ?? null,
-      isUrStudent,
       isVerified,
       badges: profileBadges,
       photos: candidatePhotos,
@@ -395,7 +356,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       incoming_reaction: incomingReaction,
       intent_class: candidateIntent,
       primaryIntent: candidateIntent,
-      trustScore: c.trustScore ?? 1,
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       voiceIntroPath: c.voiceIntroPath ?? null,
@@ -414,8 +374,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         ((myProfile as any).vibeWeekend && (myProfile as any).vibeWeekend === (c as any).vibeWeekend ? 1 : 0) +
         ((myProfile as any).vibeFirstDate && (myProfile as any).vibeFirstDate === (c as any).vibeFirstDate ? 1 : 0) +
         ((myProfile as any).vibeGetaway && (myProfile as any).vibeGetaway === (c as any).vibeGetaway ? 1 : 0),
-      approvedBy: approvedByMap.get(c.id) ?? null,
-      vouchedBy: approvedByMap.get(c.id) ?? null,
     };
   });
 
@@ -434,7 +392,6 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
         eq(profilesTable.onboardingComplete, true),
-        eq(profilesTable.selfieStatus, "verified"),
       ),
     )
     .limit(5);
@@ -459,9 +416,9 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
       id: c.id,
       firstName: c.fullName?.trim().split(" ")[0] ?? "kinn Member",
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
-      location: c.campusName ?? c.city ?? "Kigali",
+      location: c.campusName ?? c.city ?? "Your area",
       primaryIntent: c.primaryIntent ?? "Serious",
-      isVerified: Boolean(c.isVerified || c.institutionVerified),
+      isVerified: c.selfieStatus === "verified",
       photos: pMap.get(c.id) ?? [],
       isFreeTonight: Boolean((c as any).isFreeTonight),
     }))
@@ -492,7 +449,7 @@ router.get("/deck/second-chance", requireAuth, async (req, res) => {
     rows.map((r) => ({
       id: r.id,
       firstName: r.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      location: r.campusName ?? r.city ?? "Kigali",
+      location: r.campusName ?? r.city ?? "Your area",
     }))
   );
 });

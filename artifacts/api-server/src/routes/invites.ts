@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { eq, and, sql } from "drizzle-orm";
-import { db, profilesTable, invitesTable, trustEventsTable } from "@workspace/db";
+import { db, profilesTable, invitesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { generateInviteCode } from "../lib/inviteCode.js";
 
 const router = Router();
 
-// GET /invites/my-code — returns user's invite code and link
+// GET /invites/my-code — optional referral link; never an access or verification requirement
 router.get("/invites/my-code", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
 
@@ -16,13 +16,12 @@ router.get("/invites/my-code", requireAuth, async (req, res) => {
     return;
   }
 
-  const isVerifiedActive =
-    profile[0].isVerified === true &&
+  const canShareInvite =
     profile[0].accountStatus === "active" &&
     profile[0].profileActive !== false &&
     profile[0].profilePaused !== true;
 
-  if (!isVerifiedActive) {
+  if (!canShareInvite) {
     res.json({
       inviteCode: null,
       inviteLink: null,
@@ -97,7 +96,6 @@ router.get("/invites/validate/:code", async (req, res) => {
       id: profilesTable.id,
       fullName: profilesTable.fullName,
       campusName: profilesTable.campusName,
-      isVerified: profilesTable.isVerified,
       accountStatus: profilesTable.accountStatus,
       profileActive: profilesTable.profileActive,
       profilePaused: profilesTable.profilePaused,
@@ -112,7 +110,6 @@ router.get("/invites/validate/:code", async (req, res) => {
   }
 
   if (
-    inviter[0].isVerified !== true ||
     inviter[0].accountStatus !== "active" ||
     inviter[0].profileActive === false ||
     inviter[0].profilePaused === true
@@ -147,7 +144,7 @@ router.get("/invites/validate/:code", async (req, res) => {
   });
 });
 
-// POST /invites/claim — claim an invite code and become verified
+// POST /invites/claim — record an optional referral; does not verify or unlock the account
 router.post("/invites/claim", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { code } = req.body as { code?: string };
@@ -222,7 +219,7 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
   try {
     // Atomic update within transaction
     await db.transaction(async (tx) => {
-      // 1. Verify inviter is active, verified, not banned, and not paused inside the same transaction
+      // 1. Confirm inviter is active and not paused inside the same transaction
       const [inviterRecord] = await tx
         .select()
         .from(profilesTable)
@@ -231,7 +228,6 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
 
       if (
         !inviterRecord ||
-        inviterRecord.isVerified !== true ||
         inviterRecord.accountStatus !== "active" ||
         inviterRecord.profileActive === false ||
         inviterRecord.profilePaused === true
@@ -265,28 +261,23 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
         throw new Error("MAX_CLAIMS_REACHED");
       }
 
-      // 4. Assign an invite code upon verification if user doesn't already have one
+      // 4. Keep a referral code available for optional sharing
       const newInviteCode = me[0]!.inviteCode ?? generateInviteCode();
 
-      // Update user profile to mark verified and active
+      // Record referral attribution only. Access and identity status stay unchanged.
       await tx
         .update(profilesTable)
         .set({
           invitedByProfile: inviterRecord.id,
-          isVerified: true,
-          accountStatus: "active",
-          verificationMethod: "invite",
           inviteCode: newInviteCode,
-          trustScore: Math.min(100, (me[0]!.trustScore ?? 50) + 15),
         } as any)
         .where(eq(profilesTable.id, userId));
 
-      // Update inviter's inviteCount and trust score
+      // Update the inviter's optional referral count only
       await tx
         .update(profilesTable)
         .set({
           inviteCount: sql`${profilesTable.inviteCount} + 1`,
-          trustScore: Math.min(100, (inviterRecord.trustScore ?? 50) + 10),
         } as any)
         .where(eq(profilesTable.id, inviterRecord.id));
 
@@ -299,21 +290,6 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
         acceptedAt: new Date(),
       });
 
-      // Audit trust events
-      await tx.insert(trustEventsTable).values([
-        {
-          userId,
-          eventType: "invited_by_member",
-          delta: 15 as any,
-          sourceId: inviterRecord.id,
-        },
-        {
-          userId: inviterRecord.id,
-          eventType: "successful_invite",
-          delta: 10 as any,
-          sourceId: userId,
-        },
-      ]);
     });
   } catch (err: any) {
     if (err?.message === "INVITER_NOT_ACTIVE") {
@@ -345,9 +321,8 @@ router.post("/invites/claim", requireAuth, async (req, res) => {
 
   res.json({
     success: true,
-    isVerified: true,
     inviterName: inviter[0].fullName ?? "A kinn Member",
-    message: "Invite accepted! Your account is now verified.",
+    message: "Invite recorded. Your access and verification status are unchanged."
   });
 });
 

@@ -146,9 +146,6 @@ export async function verifyURRegistration(req: Request, res: Response) {
           campus: selectedCampus,
           registrationNumber: reg,
           institutionVerified: true,
-          isVerified: true,
-          accountStatus: "active",
-          verificationMethod: "ur_registry",
           inviteCode: assignedInviteCode,
         } as any)
         .where(eq(profilesTable.id, targetId));

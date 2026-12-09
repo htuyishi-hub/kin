@@ -2,7 +2,6 @@ import {
   useGetMe,
   useCompleteOnboarding,
   OnboardingRequestOccupation,
-  OnboardingRequestLocationType,
   OnboardingRequestPrimaryGoal,
   OnboardingRequestGender,
 } from "@workspace/api-client-react";
@@ -108,44 +107,23 @@ export default function OccupationScreen() {
   });
 
   function handleNext() {
-    if (!occupation) { setError(t("onboarding.occupation.selectOccupation")); return; }
     if (!intent) { setError(t("onboarding.occupation.selectIntent")); return; }
     if (!hasPhoto) { setError(t("onboarding.occupation.photoRequired")); return; }
-    if (occupation === "Student" && !campusName.trim()) { setError(t("onboarding.occupation.chooseCampus")); return; }
 
+    // Education, occupation, and campus are optional profile details.
     saveDraft(occupation, intent, campusName);
-
-    // Phase 1: UR branch navigation (no verification logic yet)
-    if (occupation === "Student" && (campusName === "University of Rwanda" || campusName === t("onboarding.occupation.urUniversity"))) {
-      setError("");
-      router.push({
-        pathname: "/(onboarding)/ur-campus",
-        params: {
-          dateOfBirth: finalDob,
-          gender: finalGender,
-          fullName: finalFullName,
-          occupation,
-          intent,
-        },
-      });
-      return;
-    }
-
     setError("");
-
-    const locationType: OnboardingRequestLocationType =
-      occupation === "Student" ? "Campus" : "City";
 
     complete({
       data: {
-        occupation,
-        locationType,
+        ...(occupation ? { occupation } : {}),
+        ...(occupation ? { locationType: occupation === "Student" ? "Campus" : "City" } : {}),
         primaryGoal: intent,
-        campusName: occupation === "Student" ? campusName.trim() : undefined,
+        ...(occupation === "Student" && campusName.trim() ? { campusName: campusName.trim() } : {}),
         fullName: finalFullName,
         gender: finalGender as OnboardingRequestGender,
         dateOfBirth: finalDob,
-      },
+      } as any,
     });
   }
 
