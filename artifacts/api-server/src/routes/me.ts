@@ -1077,9 +1077,9 @@ router.patch("/me/free-tonight", requireAuth, async (req, res) => {
 router.post("/me/passport", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { city } = req.body as { city?: string };
-  const cleanCity = String(city || "Rubavu").trim();
+  const cleanCity = String(city || "").trim();
   if (!cleanCity || cleanCity.length > 100) {
-    res.status(400).json({ error: "bad_request", message: "Invalid city" });
+    res.status(400).json({ error: "bad_request", message: "Invalid destination" });
     return;
   }
   const [updated] = await db
