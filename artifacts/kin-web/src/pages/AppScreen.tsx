@@ -260,6 +260,8 @@ export default function AppScreen() {
   const [profileIndex, setProfileIndex] = useState(0);
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
+  const [currentProfileVideos, setCurrentProfileVideos] = useState<any[]>([]);
+  const [currentProfileVideosLoading, setCurrentProfileVideosLoading] = useState(false);
   const [swipeHistory, setSwipeHistory] = useState<Array<{ index: number; candidateId: string }>>([]);
   const [swipesRemaining, setSwipesRemaining] = useState<number>(25);
   const [outOfSwipesOpen, setOutOfSwipesOpen] = useState(false);
@@ -1900,6 +1902,19 @@ export default function AppScreen() {
     } catch {}
   }
 
+  async function refreshCandidateVideoUrl(videoId: string) {
+    if (!token) return;
+    try {
+      const response = await apiFetch(`/api/media/video/${encodeURIComponent(videoId)}/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
+        setCurrentProfileVideos((current) => current.map((video: any) => video.id === videoId ? { ...video, url: data.url } : video));
+      }
+    } catch {}
+  }
+
   async function handleProfileVideoUpload(file?: File) {
     if (!file || !token) return;
     const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -2970,6 +2985,23 @@ export default function AppScreen() {
     setShowProfileDetail(false);
   }, [profileIndex, currentProfile?.id]);
 
+  useEffect(() => {
+    if (!showProfileDetail || !token || !currentProfile?.id) {
+      setCurrentProfileVideos([]);
+      return;
+    }
+    let active = true;
+    setCurrentProfileVideosLoading(true);
+    apiFetch(`/api/media/videos/${encodeURIComponent(currentProfile.id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => response.ok ? response.json() : { videos: [] })
+      .then((data) => { if (active) setCurrentProfileVideos(Array.isArray(data?.videos) ? data.videos : []); })
+      .catch(() => { if (active) setCurrentProfileVideos([]); })
+      .finally(() => { if (active) setCurrentProfileVideosLoading(false); });
+    return () => { active = false; };
+  }, [showProfileDetail, token, currentProfile?.id]);
+
   async function handleLanguageSelect(lang: SupportedLanguage) {
     await changeLanguage(lang);
     setCurrentLang(lang);
@@ -3998,6 +4030,31 @@ export default function AppScreen() {
                             >
                               #{t(`tags.${tag}`, { defaultValue: tag })}
                             </span>
+                          ))}
+                        </div>
+                      )}
+                      {currentProfileVideosLoading && <p className="text-xs text-[#B7B4AC]">Loading profile videos…</p>}
+                      {currentProfileVideos.length > 0 && (
+                        <div className="flex flex-col gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#B7B4AC]">Profile videos</p>
+                          {currentProfileVideos.map((video: any) => (
+                            <div key={video.id} className="rounded-xl overflow-hidden border border-[#353535] bg-[#101010]">
+                              {video.url ? (
+                                <video
+                                  src={video.url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full aspect-video bg-black"
+                                  onError={(event) => {
+                                    const element = event.currentTarget;
+                                    if (element.dataset.urlRefreshAttempted === "true") return;
+                                    element.dataset.urlRefreshAttempted = "true";
+                                    void refreshCandidateVideoUrl(video.id);
+                                  }}
+                                />
+                              ) : <p className="p-3 text-xs text-[#B7B4AC]">Video preview unavailable.</p>}
+                            </div>
                           ))}
                         </div>
                       )}
