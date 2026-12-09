@@ -136,8 +136,6 @@ router.get("/notifications/searches", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      city: profilesTable.city,
     })
     .from(profilesTable)
     .where(inArray(profilesTable.id, uniqueSearcherIds));
@@ -148,7 +146,7 @@ router.get("/notifications/searches", requireAuth, async (req, res) => {
     searchers: profiles.map((p) => ({
       id: p.id,
       firstName: p.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: p.campusName ?? p.city ?? "Across KINN",
+      campus: "Across KINN",
     })),
   });
 });
