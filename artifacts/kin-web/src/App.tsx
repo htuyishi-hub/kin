@@ -25,6 +25,7 @@ const FeaturePage = lazy(() => import("@/pages/FeaturePage"));
 const Terms = lazy(() => import("@/pages/terms"));
 const SupportPage = lazy(() => import("@/pages/SupportPage"));
 const DownloadPage = lazy(() => import("@/pages/DownloadPage"));
+const InviteLinkPage = lazy(() => import("@/pages/InviteLinkPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -56,6 +57,7 @@ function Router() {
      location === "/features" ||
      location.startsWith("/features/") ||
      location === "/group-dating" ||
+     location.startsWith("/invite/") ||
      (isMarketingHost && location === "/"));
 
   if (isMarketingRoute) {
@@ -72,6 +74,7 @@ function Router() {
             <Route path="/terms" component={Terms} />
             <Route path="/support" component={SupportPage} />
             <Route path="/download" component={DownloadPage} />
+            <Route path="/invite/:code" component={InviteLinkPage} />
           </Switch>
         </div>
         <Footer />
