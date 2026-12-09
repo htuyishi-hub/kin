@@ -16,7 +16,6 @@ const router = Router();
 // GET /leaderboard — Most Wanted Trending Leaderboard
 router.get("/leaderboard", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
-  const zone = String(req.query["zone"] ?? "All");
   const now = new Date();
 
   const conditions = [
@@ -27,9 +26,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     eq(profilesTable.isIncognito, false),
   ];
 
-  if (zone && zone !== "All") {
-    conditions.push(eq(profilesTable.campusZone, zone));
-  }
 
   const allProfiles = await db
     .select({
