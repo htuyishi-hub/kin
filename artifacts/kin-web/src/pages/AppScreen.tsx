@@ -1858,12 +1858,12 @@ export default function AppScreen() {
     if (!token) return;
     setManagedPhotosLoading(true); setManagedPhotosError('');
     try {
-      const response = await apiFetch('/me/photos', { headers: { Authorization: `Bearer ${token}` } });
+      const response = await apiFetch('/api/me/photos', { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error('Could not load your photos.');
       const rows = await response.json();
       const photos = await Promise.all((Array.isArray(rows) ? rows : []).map(async (photo: any) => {
         try {
-          const signed = await apiFetch(`/media/photo/${encodeURIComponent(photo.id)}/url`, { headers: { Authorization: `Bearer ${token}` } });
+          const signed = await apiFetch(`/api/media/photo/${encodeURIComponent(photo.id)}/url`, { headers: { Authorization: `Bearer ${token}` } });
           const data = signed.ok ? await signed.json() : {};
           return { ...photo, previewUrl: data.url || photo.publicUrl || '' };
         } catch { return { ...photo, previewUrl: photo.publicUrl || '' }; }
@@ -1879,7 +1879,7 @@ export default function AppScreen() {
     setManagedVideosLoading(true);
     setManagedVideosError("");
     try {
-      const response = await apiFetch('/media/videos/me', { headers: { Authorization: "Bearer " + token } });
+      const response = await apiFetch('/api/media/videos/me', { headers: { Authorization: "Bearer " + token } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not load your videos.');
       setManagedVideos(Array.isArray(data.videos) ? data.videos : []);
@@ -1893,7 +1893,7 @@ export default function AppScreen() {
   async function refreshProfileVideoUrl(videoId: string) {
     if (!token) return;
     try {
-      const response = await apiFetch(`/media/video/${encodeURIComponent(videoId)}/url`, {
+      const response = await apiFetch(`/api/media/video/${encodeURIComponent(videoId)}/url`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json().catch(() => ({}));
@@ -1928,7 +1928,7 @@ export default function AppScreen() {
       if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) {
         throw new Error('Choose a video that is 30 seconds or shorter.');
       }
-      const request = await apiFetch('/media/video/upload-url', {
+      const request = await apiFetch('/api/media/video/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
         body: JSON.stringify({ mimeType: file.type }),
@@ -1939,7 +1939,7 @@ export default function AppScreen() {
         .from('profile-videos')
         .uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
       if (videoUploadError) throw new Error(videoUploadError.message || 'Video upload failed. Please try again.');
-      const confirm = await apiFetch('/media/video/confirm', {
+      const confirm = await apiFetch('/api/media/video/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
         body: JSON.stringify({ path: upload.path, mimeType: file.type, caption: '' }),
@@ -1959,7 +1959,7 @@ export default function AppScreen() {
     if (!token || !window.confirm('Delete this video permanently?')) return;
     setManagedVideosError('');
     try {
-      const response = await apiFetch('/media/video/' + encodeURIComponent(videoId), {
+      const response = await apiFetch('/api/media/video/' + encodeURIComponent(videoId), {
         method: 'DELETE',
         headers: { Authorization: "Bearer " + token },
       });
@@ -1981,14 +1981,14 @@ export default function AppScreen() {
       let slotIndex = 0;
       while (usedSlots.has(slotIndex) && slotIndex < 6) slotIndex += 1;
       if (slotIndex >= 6) throw new Error('You can upload up to six photos.');
-      const request = await apiFetch('/media/photo/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ slotIndex }) });
+      const request = await apiFetch('/api/media/photo/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ slotIndex }) });
       const upload = await request.json().catch(() => ({}));
       if (!request.ok) throw new Error(upload.message || 'Could not start photo upload.');
       const { error: photoUploadError } = await getSupabaseClient().storage
         .from('profile-photos')
         .uploadToSignedUrl(upload.path, upload.token, compressedFile, { contentType: 'image/jpeg' });
       if (photoUploadError) throw new Error(photoUploadError.message || 'Photo upload failed. Please try again.');
-      const confirm = await apiFetch('/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
+      const confirm = await apiFetch('/api/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
       const result = await confirm.json().catch(() => ({}));
       if (!confirm.ok) throw new Error(result.message || 'Could not save the uploaded photo.');
       await refreshManagedPhotos();
@@ -2000,7 +2000,7 @@ export default function AppScreen() {
     if (!token || !window.confirm('Delete this photo permanently?')) return;
     setManagedPhotosError('');
     try {
-      const response = await apiFetch(`/me/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const response = await apiFetch(`/api/me/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || 'Could not delete this photo.');
       await refreshManagedPhotos();
@@ -2017,7 +2017,7 @@ export default function AppScreen() {
     setPhotoOrderBusy(true);
     setManagedPhotosError('');
     try {
-      const response = await apiFetch('/me/photos/reorder', {
+      const response = await apiFetch('/api/me/photos/reorder', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ photoIds: current.map((photo: any) => photo.id) }),
@@ -2036,7 +2036,7 @@ export default function AppScreen() {
     if (!token) return;
     setManagedPhotosError('');
     try {
-      const response = await apiFetch(`/me/photos/${encodeURIComponent(photoId)}/primary`, {
+      const response = await apiFetch(`/api/me/photos/${encodeURIComponent(photoId)}/primary`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
       });
