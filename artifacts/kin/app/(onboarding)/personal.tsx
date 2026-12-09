@@ -179,7 +179,7 @@ export default function PersonalScreen() {
         <Field label={t("auth.phoneLabel", { defaultValue: "Phone" }) + " (optional)"} colors={colors}>
           <TextInput
             style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
-            placeholder="+250 788 123 456"
+            placeholder={t("onboarding.personal.phonePlaceholder")}
             placeholderTextColor={colors.mutedForeground}
             keyboardType="phone-pad"
             maxLength={20}
