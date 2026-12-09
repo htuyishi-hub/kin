@@ -63,8 +63,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     return;
   }
 
-  // Users may use discovery after submitting a selfie; only approved profiles
-  // are eligible to appear as candidates in other users' discovery decks.
+  // Identity verification is not an access requirement for discovery.
 
   if (!myProfile.onboardingComplete) {
     res.json({
@@ -334,6 +333,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const candidatePhotos = photoMap.get(c.id) ?? [];
     const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
     const isUrStudent = Boolean(c.institutionVerified);
+    const isVerified = Boolean(c.isVerified || c.institutionVerified);
     // Verification badges reflect identity/institution checks only, never invitations or vouches.
     const profileBadges = [
       ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
