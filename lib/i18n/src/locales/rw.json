@@ -606,7 +606,7 @@
     "videoDelete": "Siba videwo",
     "videoDeleteConfirm": "Urashaka gukura iyi videwo kuri porofayili yawe?",
     "videoPlay": "Reba videwo",
-    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 60 · 50 MB ntarengwa kuri buri imwe."
+    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 6 MB ntarengwa kuri buri imwe."
   },
   "tags": {
     "faith": "Ukwemera",
