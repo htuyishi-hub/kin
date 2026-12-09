@@ -8,7 +8,7 @@ VALUES (
   'profile-videos',
   'profile-videos',
   false,
-  52428800,
+  6291456,
   ARRAY['video/mp4', 'video/quicktime', 'video/webm']
 )
 ON CONFLICT (id) DO UPDATE SET
