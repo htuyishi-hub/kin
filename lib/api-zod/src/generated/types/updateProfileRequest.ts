@@ -7,6 +7,7 @@
  */
 import type { UpdateProfileRequestGender } from './updateProfileRequestGender';
 import type { UpdateProfileRequestPreferredGender } from './updateProfileRequestPreferredGender';
+import type { MyProfilePrimaryIntent } from './myProfilePrimaryIntent';
 
 export interface UpdateProfileRequest {
   fullName?: string;
@@ -37,4 +38,6 @@ export interface UpdateProfileRequest {
      * @maximum 500
      */
   preferredDistanceKm?: number;
+  language?: string;
+  primaryIntent?: MyProfilePrimaryIntent;
 }
