@@ -807,7 +807,8 @@
     "likes": "likes",
     "characterCount": "{{count}}/200",
     "optionalLocation": "Optional location",
-    "photoPermissionRequired": "Allow KINN to access your photos to attach them to a post."
+    "photoPermissionRequired": "Allow KINN to access your photos to attach them to a post.",
+    "photoRequired": "Add at least one photo before publishing."
   },
   "moderation": {
     "title": "Community Moderation",
