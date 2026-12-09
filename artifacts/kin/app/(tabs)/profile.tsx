@@ -12,7 +12,7 @@ import React, { useState, useEffect } from "react";
 import { useVideoPlayer, VideoView } from "expo-video";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   useAudioRecorder,
   useAudioRecorderState,
@@ -699,8 +699,17 @@ export default function ProfileScreen() {
       });
       if (!uploadUrlRes.ok) throw new Error("SELFIE_UPLOAD_URL_FAILED");
       const { uploadUrl, path } = await uploadUrlRes.json();
-      const base64 = await FileSystem.readAsStringAsync(compressed.uri, { encoding: "base64" });
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      let bytes: Uint8Array;
+      if (Platform.OS === "web") {
+        const imageResponse = await fetch(compressed.uri);
+        if (!imageResponse.ok) throw new Error("SELFIE_FILE_READ_FAILED");
+        bytes = new Uint8Array(await imageResponse.arrayBuffer());
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(compressed.uri, { encoding: "base64" });
+        const binaryString = atob(base64);
+        bytes = new Uint8Array(binaryString.length);
+        for (let index = 0; index < binaryString.length; index++) bytes[index] = binaryString.charCodeAt(index);
+      }
       const uploadRes = await fetch(uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": "image/jpeg" },
