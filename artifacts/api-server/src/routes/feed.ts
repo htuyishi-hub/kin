@@ -330,6 +330,16 @@ router.get("/feed", requireAuth, async (req, res) => {
 // POST /api/feed/posts — Create 1-5 photo lifestyle post (Purity & Terms Policy enforced)
 router.post("/feed/posts", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
+  const [author] = await db.select({
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!author || author.accountStatus === "banned" || author.accountStatus === "suspended" ||
+      author.profileActive === false || author.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
+    return;
+  }
   const { photoUrls, caption, locationName, tags, musicTitle } = req.body as {
     photoUrls?: string[];
     caption?: string;
@@ -342,6 +352,10 @@ router.post("/feed/posts", requireAuth, async (req, res) => {
   const cleanPhotos = Array.isArray(photoUrls)
     ? photoUrls.filter((u) => typeof u === "string" && u.trim().length > 0).slice(0, 5)
     : [];
+  if (cleanPhotos.some((path) => !path.startsWith(`posts/${userId}/`) || /^https?:\/\//i.test(path))) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_POST_MEDIA", message: "Only your own confirmed post images can be attached." });
+    return;
+  }
 
   if (cleanPhotos.length === 0) {
     res.status(400).json({ error: "bad_request", message: "At least 1 photo is required (up to 5)" });
