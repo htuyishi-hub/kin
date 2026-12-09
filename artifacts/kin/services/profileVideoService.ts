@@ -1,7 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
-import { getSupabaseClient } from "../lib/supabase";
 
 export type ProfileVideo = {
   id: string;
@@ -13,7 +12,21 @@ export type ProfileVideo = {
   createdAt: string;
 };
 
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
+
+async function getSelectedVideoSize(asset: ImagePickerAsset): Promise<number | null> {
+  if (typeof asset.fileSize === "number" && Number.isFinite(asset.fileSize)) return asset.fileSize;
+  if (Platform.OS === "web" && asset.file) return asset.file.size;
+  if (Platform.OS !== "web") {
+    try {
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      if (info.exists && typeof info.size === "number") return info.size;
+    } catch {
+      // The server still enforces the limit after upload.
+    }
+  }
+  return null;
+}
 
 export async function uploadProfileVideo(
   asset: ImagePickerAsset,
@@ -25,45 +38,52 @@ export async function uploadProfileVideo(
   if (!["video/mp4", "video/quicktime", "video/webm"].includes(mimeType)) {
     throw new Error("Choose an MP4, MOV or WebM video.");
   }
-  if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-    throw new Error("Video exceeds the 25 MB limit.");
-  }
-  if (typeof asset.duration === "number" && asset.duration > 30_000) {
-    throw new Error("Choose a video that is 30 seconds or shorter.");
+
+  const selectedSize = await getSelectedVideoSize(asset);
+  if (selectedSize !== null && (selectedSize <= 0 || selectedSize > MAX_VIDEO_BYTES)) {
+    throw new Error("Choose a video smaller than 6 MB.");
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  const storageClient = getSupabaseClient();
-  if (!storageClient) throw new Error("Media storage is not configured.");
   const uploadUrlResponse = await fetch(`${apiBaseUrl}/api/media/video/upload-url`, {
     method: "POST",
     headers,
     body: JSON.stringify({ mimeType }),
   });
   const uploadInfo = await uploadUrlResponse.json().catch(() => ({}));
-  if (!uploadUrlResponse.ok) throw new Error(uploadInfo.message || "Could not prepare video upload.");
+  if (!uploadUrlResponse.ok || !uploadInfo.uploadUrl || !uploadInfo.path) {
+    throw new Error(uploadInfo.message || "Could not prepare video upload.");
+  }
 
-  let binary: Uint8Array;
+  // Send the original file directly to the signed Storage URL. Native uploads use
+  // the file URI so large videos are not expanded into base64 in JavaScript memory.
   if (Platform.OS === "web") {
-    const selectedFile = asset.file ?? await fetch(asset.uri).then((response) => {
+    const file = asset.file ?? await fetch(asset.uri).then((response) => {
       if (!response.ok) throw new Error("Could not read the selected video.");
       return response.blob();
     });
-    if (!selectedFile) throw new Error("Could not read the selected video.");
-    binary = new Uint8Array(await selectedFile.arrayBuffer());
+    if (!file || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
+      throw new Error("Choose a video smaller than 6 MB.");
+    }
+    const storageResponse = await fetch(uploadInfo.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": mimeType },
+      body: file,
+    });
+    if (!storageResponse.ok) {
+      const message = await storageResponse.text().catch(() => "");
+      throw new Error(message || "Video upload failed. Please try again.");
+    }
   } else {
-    const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
-    const binaryString = atob(base64);
-    binary = new Uint8Array(binaryString.length);
-    for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
+    const storageResponse = await FileSystem.uploadAsync(uploadInfo.uploadUrl, asset.uri, {
+      httpMethod: "PUT",
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: { "Content-Type": mimeType },
+    });
+    if (storageResponse.status < 200 || storageResponse.status >= 300) {
+      throw new Error(storageResponse.body || "Video upload failed. Please try again.");
+    }
   }
-  if (binary.length === 0 || binary.length > MAX_VIDEO_BYTES) {
-    throw new Error("Video exceeds the 25 MB limit.");
-  }
-  const { error: uploadError } = await storageClient.storage
-    .from("profile-videos")
-    .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, binary, { contentType: mimeType });
-  if (uploadError) throw new Error(uploadError.message || "Video upload failed. Please try again.");
 
   const confirmResponse = await fetch(`${apiBaseUrl}/api/media/video/confirm`, {
     method: "POST",
@@ -71,6 +91,8 @@ export async function uploadProfileVideo(
     body: JSON.stringify({ path: uploadInfo.path, mimeType, caption: caption.trim() }),
   });
   const confirmed = await confirmResponse.json().catch(() => ({}));
-  if (!confirmResponse.ok) throw new Error(confirmed.message || "Video could not be finalized.");
+  if (!confirmResponse.ok || !confirmed.id) {
+    throw new Error(confirmed.message || "Video could not be finalized.");
+  }
   return confirmed as ProfileVideo;
 }
