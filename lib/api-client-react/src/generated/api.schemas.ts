@@ -531,37 +531,6 @@ export interface DeclineTalkRequestResponse {
   success: boolean;
 }
 
-export type VerifyURRegistrationBody = {
-  /** Student registration number (9 digits) */
-  registration_number: string;
-  /** UR campus (e.g. Huye) */
-  campus: string;
-};
-
-export type VerifyURRegistration200Status = typeof VerifyURRegistration200Status[keyof typeof VerifyURRegistration200Status];
-
-
-export const VerifyURRegistration200Status = {
-  verified: 'verified',
-  invalid_format: 'invalid_format',
-  not_found: 'not_found',
-  already_claimed: 'already_claimed',
-} as const;
-
-export type VerifyURRegistration200Institution = typeof VerifyURRegistration200Institution[keyof typeof VerifyURRegistration200Institution] | null;
-
-
-export const VerifyURRegistration200Institution = {
-  university_of_rwanda: 'university_of_rwanda',
-} as const;
-
-export type VerifyURRegistration200 = {
-  status: VerifyURRegistration200Status;
-  institution?: VerifyURRegistration200Institution;
-  campus?: string | null;
-  message?: string | null;
-};
-
 export type PauseProfileBody = {
   paused: boolean;
 };
