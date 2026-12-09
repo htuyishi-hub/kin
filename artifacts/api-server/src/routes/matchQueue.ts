@@ -400,7 +400,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       incoming_reaction: incomingReaction,
       intent_class: candidateIntent,
       primaryIntent: candidateIntent,
-      intentCompatibilityScore: intentScore,
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       voiceIntroPath: c.voiceIntroPath ?? null,
