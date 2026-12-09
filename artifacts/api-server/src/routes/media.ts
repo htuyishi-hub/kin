@@ -38,9 +38,9 @@ function isAdult(dateOfBirth: Date | string | null | undefined): boolean {
   return age >= 18;
 }
 
-// Re-check visibility before issuing a private signed video URL. This mirrors
+// Re-check visibility before issuing private signed media URLs. This mirrors
 // Discover's active, hide, snooze, incognito, report and block protections.
-async function canViewProfileVideos(viewerId: string, ownerId: string): Promise<boolean> {
+async function canViewMemberMedia(viewerId: string, ownerId: string): Promise<boolean> {
   if (viewerId === ownerId) return true;
   const [viewer, owner] = await Promise.all([
     db.select({
@@ -122,7 +122,7 @@ router.get("/media/videos/:profileId", requireAuth, async (req, res) => {
     res.status(400).json({ error: "bad_request", code: "INVALID_PROFILE_ID" });
     return;
   }
-  if (!(await canViewProfileVideos(viewerId, profileId))) {
+  if (!(await canViewMemberMedia(viewerId, profileId))) {
     res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
     return;
   }
@@ -267,7 +267,7 @@ router.get("/media/video/:videoId/url", requireAuth, async (req, res) => {
     return;
   }
 
-  if (video.userId !== viewerId && !(await canViewProfileVideos(viewerId, video.userId))) {
+  if (video.userId !== viewerId && !(await canViewMemberMedia(viewerId, video.userId))) {
     res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
     return;
   }
@@ -575,6 +575,11 @@ router.get("/media/photo/:photoId/url", requireAuth, async (req, res) => {
 
   if (!photo) {
     res.status(404).json({ error: "not_found", code: "PHOTO_NOT_FOUND", message: "Photo not found" });
+    return;
+  }
+
+  if (photo.userId !== userId && !(await canViewMemberMedia(userId, photo.userId))) {
+    res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
     return;
   }
 
