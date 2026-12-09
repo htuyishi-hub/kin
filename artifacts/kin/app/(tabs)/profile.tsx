@@ -684,10 +684,11 @@ export default function ProfileScreen() {
       });
       if (capture.canceled || !capture.assets?.[0]?.uri) return;
 
+      // Keep the live-photo evidence below the Storage bucket's 512 KB cap.
       const compressed = await ImageManipulator.manipulateAsync(
         capture.assets[0].uri,
-        [{ resize: { width: 800, height: 800 } }],
-        { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG, base64: false },
+        [{ resize: { width: 640, height: 640 } }],
+        { compress: 0.55, format: ImageManipulator.SaveFormat.JPEG, base64: false },
       );
       const uploadUrlRes = await fetch(`${apiBaseUrl}/api/me/verify-selfie/upload-url`, {
         method: "POST",
