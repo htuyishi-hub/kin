@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable, reportsTable, hiddenProfilesTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
@@ -69,8 +69,8 @@ async function canViewProfileVideos(viewerId: string, ownerId: string): Promise<
       (o.discoverySnoozedUntil && o.discoverySnoozedUntil.getTime() > Date.now())) return false;
 
   if (o.isIncognito) {
-    const [priorLike] = await db.select({ id: interestsTable.id }).from(interestsTable)
-      .where(and(eq(interestsTable.fromUser, viewerId), eq(interestsTable.toUser, ownerId))).limit(1);
+    const [priorLike] = await db.select({ id: profileInterestsTable.id }).from(profileInterestsTable)
+      .where(and(eq(profileInterestsTable.fromUser, viewerId), eq(profileInterestsTable.toUser, ownerId))).limit(1);
     if (!priorLike) return false;
   }
 
