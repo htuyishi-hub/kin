@@ -2,7 +2,6 @@ import {
   useGetMe,
   useCompleteOnboarding,
   OnboardingRequestOccupation,
-  OnboardingRequestLocationType,
   OnboardingRequestPrimaryGoal,
   OnboardingRequestGender,
 } from "@workspace/api-client-react";
