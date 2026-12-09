@@ -8,7 +8,7 @@ import {
   messagesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
-import { normalizeRwandaPhone } from "./contacts.js";
+import { normalizePhoneNumber } from "./contacts.js";
 
 const router = Router();
 
@@ -38,7 +38,7 @@ router.get("/crush", requireAuth, async (req, res) => {
 router.post("/crush/add", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { targetPhone } = req.body as { targetPhone?: string };
-  const normalized = normalizeRwandaPhone(String(targetPhone || ""));
+  const normalized = normalizePhoneNumber(String(targetPhone || ""));
 
   if (normalized.length < 9) {
     res.status(400).json({ error: "invalid_phone" });
@@ -61,7 +61,7 @@ router.post("/crush/add", requireAuth, async (req, res) => {
     .where(eq(profilesTable.id, userId))
     .limit(1);
 
-  const myNormPhone = me?.phoneNumber ? normalizeRwandaPhone(me.phoneNumber) : "";
+  const myNormPhone = me?.phoneNumber ? normalizePhoneNumber(me.phoneNumber) : "";
 
   // Find if target phone belongs to a Kinn profile
   const allTargets = await db
@@ -73,7 +73,7 @@ router.post("/crush/add", requireAuth, async (req, res) => {
     .from(profilesTable);
 
   const targetProfile = allTargets.find(
-    (p) => p.id !== userId && p.phoneNumber && normalizeRwandaPhone(p.phoneNumber) === normalized
+    (p) => p.id !== userId && p.phoneNumber && normalizePhoneNumber(p.phoneNumber) === normalized
   );
 
   const [inserted] = await db
