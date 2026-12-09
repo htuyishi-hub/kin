@@ -118,7 +118,6 @@ interface Candidate {
   age: number;
   location: string;
   occupation: string;
-  isUrStudent: boolean;
   isVerified?: boolean;
   intent: string;
   photoUrl: string;
@@ -145,7 +144,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     age: 23,
     location: 'Kigali, Nyarugenge',
     occupation: 'Software Engineer & UR Alum',
-    isUrStudent: true,
     isVerified: true,
     intent: 'Serious Marriage',
     photoUrl: '/images/couple1.jpg',
@@ -161,7 +159,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     age: 25,
     location: 'Huye Campus',
     occupation: 'UR Medicine Student (Year 4)',
-    isUrStudent: true,
     isVerified: true,
     intent: 'Long-term Relationship',
     photoUrl: '/images/couple2.jpg',
@@ -177,7 +174,6 @@ const SAMPLE_PROFILES: Candidate[] = [
     age: 24,
     location: 'Kigali, Remera',
     occupation: 'Architect & Designer',
-    isUrStudent: false,
     isVerified: true,
     intent: 'Serious Marriage',
     photoUrl: '/images/couple3.jpg',
@@ -2790,7 +2786,6 @@ export default function AppScreen() {
               age: c.age ?? 24,
               location: c.location || c.campusName || c.city || 'Kigali',
               occupation: c.occupation || '',
-              isUrStudent: Boolean(c.isUrStudent),
               isVerified: Boolean(c.isVerified),
               intent: c.primaryIntent || c.intent_class || 'Serious',
               photoUrl: photos[0] || '/images/couple1.jpg',
@@ -3625,12 +3620,6 @@ export default function AppScreen() {
                         {/* Top Badges */}
                         <div className="absolute top-6 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
                           <div className="flex flex-wrap gap-1.5">
-                            {currentProfile.isUrStudent && (
-                              <span className="bg-[#2563EB] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow">
-                                <GraduationCap className="w-3 h-3" />
-                                {t('discover.urStudentBadge')}
-                              </span>
-                            )}
                           </div>
                           <div className="flex items-center gap-1.5 pointer-events-auto">
                             <span className="bg-[#101010]/80 backdrop-blur-sm text-[#F7F5EF] text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-[#353535]">
@@ -3669,7 +3658,7 @@ export default function AppScreen() {
                                 <h2 className="text-2xl font-bold font-serif text-[#F7F5EF] truncate">
                                   {currentProfile.name}, {currentProfile.age}
                                 </h2>
-                                {(currentProfile.isVerified || currentProfile.isUrStudent) && (
+                                {currentProfile.isVerified && (
                                   <BadgeCheck className="w-5 h-5 text-[#38BDF8] shrink-0" />
                                 )}
                               </div>
@@ -3822,7 +3811,7 @@ export default function AppScreen() {
                           <h3 className="font-serif text-xl font-bold text-[#F7F5EF]">
                             {currentProfile.name}, {currentProfile.age}
                           </h3>
-                          {(currentProfile.isVerified || currentProfile.isUrStudent) && (
+                          {currentProfile.isVerified && (
                             <BadgeCheck className="w-5 h-5 text-[#38BDF8]" />
                           )}
                         </div>
@@ -3838,11 +3827,6 @@ export default function AppScreen() {
                         <span className="bg-[#101010] text-[#F7F5EF] text-xs font-semibold px-3 py-1 rounded-full border border-[#353535]">
                           {getIntentBadgeLabel(currentProfile.intent, t)}
                         </span>
-                        {currentProfile.isUrStudent && (
-                          <span className="bg-[#2563EB] text-white text-xs font-bold px-3 py-1 rounded-full">
-                            {t('discover.urStudentBadge')}
-                          </span>
-                        )}
                       </div>
                       <div className="text-xs text-[#CBD5E1] space-y-1">
                         <p className="flex items-center gap-1.5">
