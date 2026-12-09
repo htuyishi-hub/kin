@@ -15,7 +15,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
-import { normalizeRwandaPhone } from "./contacts.js";
+import { normalizePhoneNumber } from "./contacts.js";
 import { haversineKm } from "../lib/geo.js";
 
 const router = Router();
@@ -175,9 +175,9 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .select({ blockedPhone: blockedContactsTable.blockedPhone })
     .from(blockedContactsTable)
     .where(eq(blockedContactsTable.userId, userId));
-  const myBlockedPhones = new Set(myBlockedRows.map((r) => normalizeRwandaPhone(r.blockedPhone)));
+  const myBlockedPhones = new Set(myBlockedRows.map((r) => normalizePhoneNumber(r.blockedPhone)));
 
-  const myNormalizedPhone = myProfile.phoneNumber ? normalizeRwandaPhone(myProfile.phoneNumber) : "";
+  const myNormalizedPhone = myProfile.phoneNumber ? normalizePhoneNumber(myProfile.phoneNumber) : "";
   const blockedMeRows = myNormalizedPhone
     ? await db
         .select({ userId: blockedContactsTable.userId })
@@ -224,7 +224,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     if (distanceKm !== null && distanceKm > c.preferredDistanceKm) return false;
 
     if (blockedMeIds.has(c.id)) return false;
-    if (c.phoneNumber && myBlockedPhones.has(normalizeRwandaPhone(c.phoneNumber))) return false;
+    if (c.phoneNumber && myBlockedPhones.has(normalizePhoneNumber(c.phoneNumber))) return false;
     return true;
   });
 
@@ -334,7 +334,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
       ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
     ];
-    const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
+    const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Your area";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
 
     return {
