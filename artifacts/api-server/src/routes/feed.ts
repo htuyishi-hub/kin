@@ -77,8 +77,7 @@ router.get("/feed", requireAuth, async (req, res) => {
       createdAt: postsTable.createdAt,
       fullName: profilesTable.fullName,
       dateOfBirth: profilesTable.dateOfBirth,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
       campusName: profilesTable.campusName,
       city: profilesTable.city,
       district: profilesTable.district,
@@ -155,7 +154,7 @@ router.get("/feed", requireAuth, async (req, res) => {
   const viewedRealPostIds: string[] = [];
 
   for (const r of postRows) {
-    const loc = r.locationName || r.district || r.city || "Kigali";
+    const loc = r.locationName || r.district || r.city || "Across KINN";
     if (locationFilter && !loc.toLowerCase().includes(locationFilter)) continue;
 
     const paths = Array.isArray(r.photoPaths) ? (r.photoPaths as string[]).slice(0, 5) : [];
@@ -204,7 +203,7 @@ router.get("/feed", requireAuth, async (req, res) => {
         displayName: formatShortName(r.fullName),
         age: calculateAge(r.dateOfBirth),
         avatarUrl: avatarMap.get(r.userId) ?? photoUrls[0],
-        isVerified: Boolean(r.isVerified || r.institutionVerified),
+        isVerified: r.selfieStatus === "verified",
         campus: r.campusName ?? null,
         neighborhood: loc,
         primaryIntent: r.primaryIntent ?? "serious",
@@ -236,7 +235,7 @@ router.get("/feed", requireAuth, async (req, res) => {
     ).catch(() => {});
   }
 
-  // Supplement with active verified Rwanda profiles (up to 5 photos each as carousel)
+  // Supplement with active KINN profiles (up to 5 photos each as carousel)
   if (feedPosts.length < limit) {
     const needed = limit - feedPosts.length;
     const excludeIds = [userId, ...feedPosts.map((f) => f.user.id)];
@@ -290,7 +289,7 @@ router.get("/feed", requireAuth, async (req, res) => {
     const likedUsersSet = new Set(myInterests.map((i) => i.toUser));
 
     for (const p of profileRows) {
-      const loc = p.district || p.city || "Kigali";
+      const loc = p.district || p.city || "Across KINN";
       if (locationFilter && !loc.toLowerCase().includes(locationFilter)) continue;
 
       const photoUrls = pGalleryMap.get(p.id) ?? [];
@@ -302,8 +301,8 @@ router.get("/feed", requireAuth, async (req, res) => {
         photoUrls,
         caption: p.bio || "",
         locationName: loc,
-        likesCount: p.vouchCount ?? 0,
-        viewsCount: Math.max((p.vouchCount ?? 0) * 7 + 12, 12),
+        likesCount: 0,
+        viewsCount: 0,
         createdAt: p.lastActive?.toISOString() ?? p.createdAt?.toISOString() ?? new Date().toISOString(),
         hasLiked: likedUsersSet.has(p.id),
         user: {
@@ -311,7 +310,7 @@ router.get("/feed", requireAuth, async (req, res) => {
           displayName: formatShortName(p.fullName),
           age: calculateAge(p.dateOfBirth),
           avatarUrl: photoUrls[0],
-          isVerified: Boolean(p.isVerified || p.institutionVerified),
+          isVerified: p.selfieStatus === "verified",
           campus: p.campusName ?? null,
           neighborhood: loc,
           primaryIntent: p.primaryIntent ?? "serious",
@@ -367,7 +366,7 @@ router.post("/feed/posts", requireAuth, async (req, res) => {
     return;
   }
 
-  const cleanLocation = (locationName || "Kigali").trim().slice(0, 80) || "Kigali";
+  const cleanLocation = (locationName || "Across KINN").trim().slice(0, 80) || "Across KINN";
   const cleanTags = Array.isArray(tags)
     ? tags.map((t) => String(t).replace(/^#/, "").trim()).filter(Boolean).slice(0, 6)
     : [];
