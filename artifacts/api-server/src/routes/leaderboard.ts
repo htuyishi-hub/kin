@@ -20,9 +20,9 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
 
   const conditions = [
     ne(profilesTable.id, userId),
+    eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     eq(profilesTable.onboardingComplete, true),
-    eq(profilesTable.selfieStatus, "verified"),
     eq(profilesTable.isIncognito, false),
   ];
 
@@ -175,8 +175,8 @@ router.post("/leaderboard/comment", requireAuth, async (req, res) => {
     .from(profilesTable)
     .where(and(
       eq(profilesTable.id, targetUserId),
+      eq(profilesTable.accountStatus, "active"),
       eq(profilesTable.profileActive, true),
-      eq(profilesTable.selfieStatus, "verified"),
     ))
     .limit(1);
   if (!target) {
