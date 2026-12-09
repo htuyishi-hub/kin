@@ -276,7 +276,7 @@ router.get("/media/photo/:photoId/url", requireAuth, async (req, res) => {
       .limit(1);
 
     if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" || viewer.profileActive === false || viewer.profilePaused === true) {
-      res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE", message: "Active verified status required" });
+      res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE", message: "Active account required" });
       return;
     }
 
