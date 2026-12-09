@@ -510,11 +510,11 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, targetPhotoUserId));
 
-  if ((photoCountRow?.count ?? 0) === 0) {
+  if ((photoCountRow?.count ?? 0) < 2) {
     res.status(400).json({
       error: "photo_required",
       code: "PHOTO_REQUIRED",
-      message: "At least 1 profile photo is required.",
+      message: "At least 2 profile photos are required before using KINN.",
     });
     return;
   }
