@@ -170,6 +170,7 @@ export default function DiscoverScreen() {
     occupation: item.occupation ?? null,
     isVerified: Boolean(item.isVerified),
     photos: item.photos?.length > 0 ? item.photos : item.primaryPhotoPath ? [item.primaryPhotoPath] : [],
+    photoIds: Array.isArray(item.photoIds) ? item.photoIds : [],
     primaryPhotoPath: item.primaryPhotoPath ?? item.photos?.[0] ?? null,
     is_golden_bid: Boolean(item.is_golden_bid),
     incoming_reaction: item.incoming_reaction ?? null,
