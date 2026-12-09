@@ -100,6 +100,7 @@ router.get("/stories", requireAuth, async (req, res) => {
       stories: Array<{
         id: string;
         mediaUrl: string;
+        mediaType: "image" | "video";
         caption: string | null;
         locationName: string | null;
         viewsCount: number;
@@ -126,9 +127,12 @@ router.get("/stories", requireAuth, async (req, res) => {
         stories: [],
       });
     }
+    const extension = r.mediaUrl.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "";
+    const mediaType = ["mp4", "mov", "webm"].includes(extension) ? "video" : "image";
     grouped.get(r.userId)!.stories.push({
       id: r.id,
       mediaUrl: resolvedMediaUrl,
+      mediaType,
       caption: r.caption ?? null,
       locationName: r.locationName ?? null,
       viewsCount: viewCountMap.get(r.id) ?? 0,
