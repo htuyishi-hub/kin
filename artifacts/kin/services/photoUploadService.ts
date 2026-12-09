@@ -121,7 +121,7 @@ export async function uploadToStorage(
     throw new Error(`Upload request failed: ${err.message || uploadUrlRes.statusText}`);
   }
 
-  const { uploadUrl, path, slotIndex: returnedSlot } = await uploadUrlRes.json();
+  const { path, token: uploadToken, slotIndex: returnedSlot } = await uploadUrlRes.json();
 
   // 2. Read compressed file binary
   const fileBase64 = await FileSystem.readAsStringAsync(compressedUri, {
@@ -133,16 +133,12 @@ export async function uploadToStorage(
   );
 
   // 3. Upload binary directly to signed upload URL
-  const uploadRes = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'image/jpeg',
-    },
-    body: binary,
-  });
+  const { error: uploadError } = await client.storage
+    .from('profile-photos')
+    .uploadToSignedUrl(path, uploadToken, binary, { contentType: 'image/jpeg' });
 
-  if (!uploadRes.ok) {
-    throw new Error(`Storage upload failed: ${uploadRes.statusText}`);
+  if (uploadError) {
+    throw new Error(`Storage upload failed: ${uploadError.message}`);
   }
 
   // 4. Confirm upload with server (checks ownership, 2 MB size limit and JPEG signature)
