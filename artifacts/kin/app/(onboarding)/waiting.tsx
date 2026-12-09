@@ -14,10 +14,14 @@ export default function WaitingScreen() {
   const { data: profile, isLoading } = useGetMe();
   const accountStatus = (profile as any)?.accountStatus ?? (profile as any)?.account_status ?? "active";
   const restricted = accountStatus === "banned" || accountStatus === "suspended";
+  const photoCount = Number((profile as any)?.photoCount ?? (profile as any)?.photo_count ?? 0);
+  const onboardingComplete = Boolean((profile as any)?.onboardingComplete ?? (profile as any)?.onboarding_complete);
 
   useEffect(() => {
-    if (!isLoading && profile && !restricted) router.replace("/(tabs)");
-  }, [isLoading, profile, restricted]);
+    if (!isLoading && profile && !restricted) {
+      router.replace(photoCount < 2 || !onboardingComplete ? "/(onboarding)/occupation" : "/(tabs)");
+    }
+  }, [isLoading, profile, restricted, photoCount, onboardingComplete]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: isWeb ? 67 : insets.top + 24, paddingBottom: isWeb ? 34 : insets.bottom + 24 }]}>
@@ -32,7 +36,7 @@ export default function WaitingScreen() {
         <>
           <Text style={[styles.title, { color: colors.foreground }]}>{t("waiting.accountReady")}</Text>
           <Text style={[styles.body, { color: colors.mutedForeground }]}>{t("waiting.accountReadyDescription")}</Text>
-          <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => router.replace("/(tabs)")}>
+          <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => router.replace(photoCount < 2 || !onboardingComplete ? "/(onboarding)/occupation" : "/(tabs)")}>
             <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>{t("common.continue")}</Text>
           </TouchableOpacity>
         </>
