@@ -46,6 +46,7 @@ export default function SettingsScreen() {
   const [incognito, setIncognito] = useState(false);
   const [freeTonight, setFreeTonight] = useState(false);
   const [passportCity, setPassportCity] = useState<string | null>(null);
+  const [passportDestination, setPassportDestination] = useState("");
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences | null>(null);
   const [savingNotifications, setSavingNotifications] = useState(false);
@@ -63,6 +64,7 @@ export default function SettingsScreen() {
     setIncognito(Boolean((profile as any).isIncognito));
     setFreeTonight(Boolean((profile as any).isFreeTonight));
     setPassportCity((profile as any).passportCity ?? null);
+    setPassportDestination((profile as any).passportCity ?? "");
     setSnoozedUntil((profile as any).discoverySnoozedUntil ?? null);
     if ((profile as any).language === "en" || (profile as any).language === "rw") setLanguage((profile as any).language);
   }, [profile]);
@@ -243,7 +245,7 @@ export default function SettingsScreen() {
       <Section title="Privacy" subtitle="Choose what other people can see">
         <SettingRow icon="check-circle" title="Read receipts" description="Let people know when you've read their messages">{preferenceSwitch(readReceipts,v=>void togglePrivacy("readReceiptsEnabled",v))}</SettingRow>
         <SettingRow icon="eye-off" title="Hide from People" description="Keep your profile out of regular discovery">{preferenceSwitch(hideFromPeople,v=>void togglePrivacy("hideFromPeople",v))}</SettingRow>
-        <View style={styles.inlineForm}><Text style={styles.inlineTitle}>Block contacts by phone number</Text><View style={styles.inlineInputRow}><TextInput value={phoneToBlock} onChangeText={setPhoneToBlock} placeholder="+250..." placeholderTextColor={Colors.boneDim} keyboardType="phone-pad" style={styles.input}/><TouchableOpacity onPress={() => void blockPhone()} disabled={saving || !phoneToBlock.trim()} style={styles.smallButton}><Text style={styles.smallButtonText}>Block</Text></TouchableOpacity></View>
+        <View style={styles.inlineForm}><Text style={styles.inlineTitle}>Block contacts by phone number</Text><View style={styles.inlineInputRow}><TextInput value={phoneToBlock} onChangeText={setPhoneToBlock} placeholder="+country code and number" placeholderTextColor={Colors.boneDim} keyboardType="phone-pad" style={styles.input}/><TouchableOpacity onPress={() => void blockPhone()} disabled={saving || !phoneToBlock.trim()} style={styles.smallButton}><Text style={styles.smallButtonText}>Block</Text></TouchableOpacity></View>
           {blockedContacts.map(contact=><View key={contact.id} style={styles.blockedRow}><Text style={styles.rowDescription}>{contact.blockedPhone}</Text><TouchableOpacity onPress={()=>void unblock(contact.id)}><Text style={styles.linkText}>Unblock</Text></TouchableOpacity></View>)}
         </View>
       </Section>
@@ -271,9 +273,14 @@ export default function SettingsScreen() {
           {(["en","rw"] as const).map(value=><TouchableOpacity key={value} onPress={()=>void setAppLanguage(value)} style={[styles.choice,language===value&&styles.choiceActive]}><Text style={[styles.choiceText,language===value&&styles.choiceTextActive]}>{value==="en"?"English":"Kinyarwanda"}</Text></TouchableOpacity>)}
         </View>
       </Section>
-      <Section title="Travel Passport" subtitle="Choose a city to explore while travelling">
-        <View style={styles.choiceRow}>{["Rubavu","Musanze","Huye"].map(city=><TouchableOpacity key={city} disabled={saving} onPress={()=>void activatePassport(city)} style={[styles.choice,passportCity===city&&styles.choiceActive]}><Text style={[styles.choiceText,passportCity===city&&styles.choiceTextActive]}>{city}</Text></TouchableOpacity>)}</View>
-        {passportCity ? <Text style={styles.rowDescription}>Active in {passportCity}</Text> : <Text style={styles.rowDescription}>No travel city is currently active.</Text>}
+      <Section title="Travel Passport" subtitle="Explore connections in a destination you choose">
+        <View style={styles.inlineInputRow}>
+          <TextInput value={passportDestination} onChangeText={setPassportDestination} placeholder="Enter any destination" placeholderTextColor={Colors.boneDim} style={styles.input} autoCapitalize="words" />
+          <TouchableOpacity onPress={() => void activatePassport(passportDestination.trim())} disabled={saving || !passportDestination.trim()} style={[styles.smallButton, { opacity: saving || !passportDestination.trim() ? 0.55 : 1 }]}>
+            {saving ? <ActivityIndicator color={Colors.night} /> : <Text style={styles.smallButtonText}>Explore</Text>}
+          </TouchableOpacity>
+        </View>
+        {passportCity ? <Text style={styles.rowDescription}>Active destination: {passportCity}</Text> : <Text style={styles.rowDescription}>No travel destination is currently active.</Text>}
       </Section>
       <Section title="Verification" subtitle="Build trust with the KINN community">
         <SettingRow icon="check-square" title="Selfie verification" description={(profile as any)?.selfieStatus==="verified"?"Your profile is verified":(profile as any)?.selfieStatus==="pending"?"Your verification is under review":"Verification helps people trust your profile"} onPress={()=>void handleVerifySelfie()} />
