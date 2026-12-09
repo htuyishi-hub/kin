@@ -624,7 +624,7 @@
     "videoDelete": "Delete video",
     "videoDeleteConfirm": "Remove this video from your profile?",
     "videoPlay": "Play video",
-    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 30 seconds · 25 MB maximum each.",
+    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 30 seconds · 6 MB maximum each.",
     "intentHint": "Intent guides recommendation priority only. It never limits who you can discover, like or connect with."
   },
   "tags": {
