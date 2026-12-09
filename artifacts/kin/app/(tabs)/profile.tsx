@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { router } from "expo-router";
 import React, { useState, useEffect } from "react";
+import { useVideoPlayer, VideoView } from "expo-video";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system";
@@ -44,6 +45,32 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
+
+function ProfileVideoPlayerModal({ url, onClose }: { url: string; onClose: () => void }) {
+  const player = useVideoPlayer(url, (instance) => {
+    instance.loop = false;
+    instance.play();
+  });
+
+  return (
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "#000", justifyContent: "center" }}>
+        <View style={{ position: "absolute", top: 52, right: 18, zIndex: 2 }}>
+          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close video" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.65)", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="x" size={23} color="#fff" />
+          </TouchableOpacity>
+        </View>
+        <VideoView
+          player={player}
+          style={{ width: "100%", height: "72%" }}
+          nativeControls
+          allowsFullscreen
+          contentFit="contain"
+        />
+      </View>
+    </Modal>
+  );
+}
 
 const ALL_TAGS = [
   "faith", "family", "career", "education", "business",
@@ -331,6 +358,7 @@ export default function ProfileScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileMediaTab, setProfileMediaTab] = useState<"videos" | "photos">("videos");
   const [profileVideos, setProfileVideos] = useState<ProfileVideo[]>([]);
+  const [playingProfileVideoUrl, setPlayingProfileVideoUrl] = useState<string | null>(null);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
@@ -1312,7 +1340,7 @@ export default function ProfileScreen() {
                             });
                             const data = await response.json().catch(() => ({}));
                             if (!response.ok || !data.url) throw new Error("VIDEO_URL_FAILED");
-                            await Linking.openURL(data.url);
+                            setPlayingProfileVideoUrl(data.url);
                           } catch {
                             Alert.alert(t("errors.generic"));
                           }
@@ -1726,6 +1754,7 @@ export default function ProfileScreen() {
           </View>
         </Modal>
       </View>
+      {playingProfileVideoUrl ? <ProfileVideoPlayerModal url={playingProfileVideoUrl} onClose={() => setPlayingProfileVideoUrl(null)} /> : null}
     </ScrollView>
   );
 }
