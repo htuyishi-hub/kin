@@ -134,10 +134,12 @@ router.get("/likes/received", requireAuth, async (req, res) => {
   const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) {
-      let url = p.publicUrl || null;
+      let url: string | null = null;
       if (storageAdmin && p.storagePath) {
         const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
         if (data?.signedUrl) url = data.signedUrl;
+      } else if (!p.storagePath && p.publicUrl) {
+        url = p.publicUrl;
       }
       if (url) photoMap.set(p.userId, url);
     }
