@@ -213,8 +213,8 @@ router.get("/stories/:id/viewers", requireAuth, async (req, res) => {
 
   const rowsRes: any = await db.execute(
     sql`
-      SELECT sv.viewer_id, sv.viewed_at, p.full_name, p.campus_name, p.is_verified,
-             (SELECT COALESCE(pp.public_url, pp.storage_path) FROM profile_photos pp WHERE pp.user_id = p.id ORDER BY pp.is_primary DESC, pp.sort_order ASC LIMIT 1) AS avatar_url
+      SELECT sv.viewer_id, sv.viewed_at, p.full_name, p.campus_name, p.selfie_status,
+             (SELECT pp.storage_path FROM profile_photos pp WHERE pp.user_id = p.id ORDER BY pp.is_primary DESC, pp.sort_order ASC LIMIT 1) AS avatar_path
       FROM story_views sv
       INNER JOIN profiles p ON sv.viewer_id = p.id
       WHERE sv.story_id = ${storyId}::uuid AND sv.viewer_id <> ${userId}::uuid
@@ -223,13 +223,21 @@ router.get("/stories/:id/viewers", requireAuth, async (req, res) => {
     `,
   );
 
-  const viewers = (rowsRes?.rows ?? []).map((r: any) => ({
-    id: r.viewer_id,
-    displayName: r.full_name ? String(r.full_name).trim().split(" ")[0] : "Member",
-    avatarUrl: r.avatar_url ?? null,
-    campus: r.campus_name ?? null,
-    isVerified: Boolean(r.is_verified),
-    viewedAt: r.viewed_at ? new Date(r.viewed_at).toISOString() : new Date().toISOString(),
+  const admin = getStorageAdmin();
+  const viewers = await Promise.all((rowsRes?.rows ?? []).map(async (r: any) => {
+    let avatarUrl: string | null = null;
+    if (admin && r.avatar_path) {
+      const { data } = await admin.storage.from("profile-photos").createSignedUrl(String(r.avatar_path), 300);
+      avatarUrl = data?.signedUrl ?? null;
+    }
+    return {
+      id: r.viewer_id,
+      displayName: r.full_name ? String(r.full_name).trim().split(" ")[0] : "Member",
+      avatarUrl,
+      campus: r.campus_name ?? null,
+      isVerified: r.selfie_status === "verified",
+      viewedAt: r.viewed_at ? new Date(r.viewed_at).toISOString() : new Date().toISOString(),
+    };
   }));
 
   res.json({ viewers });
