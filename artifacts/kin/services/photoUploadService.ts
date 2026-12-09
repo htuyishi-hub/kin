@@ -86,6 +86,31 @@ export async function pickImage(): Promise<string | null> {
   return result.assets[0].uri;
 }
 
+function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
+  // Avoid relying on atob, which is not consistently available in all
+  // React Native/Hermes runtimes used by older installed Android builds.
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, "").replace(/=+$/, "");
+  const output = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let accumulator = 0;
+  let bits = 0;
+  let offset = 0;
+
+  for (let index = 0; index < clean.length; index++) {
+    const value = alphabet.indexOf(clean[index]);
+    if (value < 0) continue;
+    accumulator = (accumulator << 6) | value;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      output[offset++] = (accumulator >> bits) & 0xff;
+      accumulator &= (1 << bits) - 1;
+    }
+  }
+
+  return output.slice(0, offset).buffer;
+}
+
 export async function compressImage(localUri: string): Promise<string> {
   const compressed = await ImageManipulator.manipulateAsync(
     localUri,
@@ -128,6 +153,9 @@ export async function uploadToStorage(
   }
 
   const { path, token: uploadToken, slotIndex: returnedSlot } = await uploadUrlRes.json();
+  if (!path || !uploadToken || typeof path !== "string" || typeof uploadToken !== "string") {
+    throw new Error("The server did not return a valid signed upload token.");
+  }
 
   // 2. Read compressed file binary
   let binary: Uint8Array;
@@ -139,11 +167,7 @@ export async function uploadToStorage(
     const fileBase64 = await FileSystem.readAsStringAsync(compressedUri, {
       encoding: 'base64',
     });
-    const binaryString = atob(fileBase64);
-    binary = new Uint8Array(binaryString.length);
-    for (let index = 0; index < binaryString.length; index++) {
-      binary[index] = binaryString.charCodeAt(index);
-    }
+    binary = new Uint8Array(decodeBase64ToArrayBuffer(fileBase64));
   }
   if (binary.length === 0 || binary.length > 2 * 1024 * 1024) {
     throw new Error('Photo must be smaller than 2 MB after compression.');
