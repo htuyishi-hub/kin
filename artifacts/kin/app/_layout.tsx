@@ -158,12 +158,32 @@ function RootLayoutNav() {
       pathname.startsWith("/onboarding") ||
       pathname.startsWith("/callback");
     if (token && currentProfile && !isOnboardingRoute) {
+      const hasPersonal = Boolean(
+        (currentProfile as any).fullName?.trim() &&
+        ((currentProfile as any).dateOfBirth || (currentProfile as any).age) &&
+        (currentProfile as any).gender?.trim()
+      );
+      if (!hasPersonal) {
+        router.replace("/(onboarding)/personal");
+        return;
+      }
+
       const photoCount = Number(
         (currentProfile as any).photoCount ??
         (currentProfile as any).photo_count ??
         0
       );
-      if (photoCount < 2) router.replace("/(onboarding)/occupation");
+      const onboardingComplete = Boolean(
+        (currentProfile as any).onboardingComplete ??
+        (currentProfile as any).onboarding_complete
+      );
+      const hasIntent = Boolean(
+        (currentProfile as any).primaryIntent ??
+        (currentProfile as any).primary_intent
+      );
+      if (photoCount < 2 || !onboardingComplete || !hasIntent) {
+        router.replace("/(onboarding)/occupation");
+      }
     }
   }, [currentProfile, pathname, token]);
 
