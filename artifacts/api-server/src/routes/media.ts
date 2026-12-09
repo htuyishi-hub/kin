@@ -261,12 +261,19 @@ router.get("/media/video/:videoId/url", requireAuth, async (req, res) => {
       res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
       return;
     }
-    const [blocked] = await db.select({ id: reportsTable.id }).from(reportsTable)
-      .where(or(
-        and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, video.userId)),
-        and(eq(reportsTable.reporterId, video.userId), eq(reportsTable.reportedId, viewerId)),
-      )).limit(1);
-    if (blocked) {
+    const [blocked, hidden] = await Promise.all([
+      db.select({ id: reportsTable.id }).from(reportsTable)
+        .where(or(
+          and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, video.userId)),
+          and(eq(reportsTable.reporterId, video.userId), eq(reportsTable.reportedId, viewerId)),
+        )).limit(1),
+      db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable)
+        .where(or(
+          and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, video.userId)),
+          and(eq(hiddenProfilesTable.userId, video.userId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
+        )).limit(1),
+    ]);
+    if (blocked.length > 0 || hidden.length > 0) {
       res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
       return;
     }
