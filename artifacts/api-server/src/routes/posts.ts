@@ -24,7 +24,7 @@ function isFeedEnabled(): boolean {
   return process.env.FEED_ENABLED !== "false";
 }
 
-// Verification and active status helper
+// Active-account helper; identity review never controls feed access.
 function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
@@ -62,7 +62,7 @@ router.post("/posts/media/upload-url", requireAuth, async (req, res) => {
   const [userProfile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
   if (!userProfile || !isActiveMember(userProfile)) {
-    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active verified status required" });
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
@@ -308,7 +308,7 @@ router.post("/posts", requireAuth, async (req, res) => {
   const [userProfile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
   if (!userProfile || !isActiveMember(userProfile)) {
-    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active verified status required" });
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
@@ -441,7 +441,7 @@ router.get("/posts", requireAuth, async (req, res) => {
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
   if (!viewer || !isActiveMember(viewer)) {
-    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active verified status required" });
+    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
@@ -473,8 +473,8 @@ router.get("/posts", requireAuth, async (req, res) => {
 
   // Build visibility conditions:
   // - Post not hidden and not expired
-  // - Author verified and active
-  // - Same primary intent
+  // - Author active
+  // - Intent is informational and never filters feed visibility
   // - Matchable under hidden tier & crossing rules
   // - Neither blocked nor reported the other
   // - Author not hidden by viewer
@@ -485,7 +485,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     sql`${postsTable.expiresAt} > now()`,
     cursorDate && !isNaN(cursorDate.getTime()) ? lt(postsTable.createdAt, cursorDate) : undefined,
 
-    // Author active and verified
+    // Author active
 
     // Incognito authors are visible only to viewers who have already liked them.
     or(
@@ -501,7 +501,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
     
 
-    // Intent Gating: STRICTLY identical intent
+    // Intent never excludes a post from the feed
     
 
     // Neither has reported or blocked the other
@@ -703,7 +703,7 @@ router.post("/posts/:postId/like", requireAuth, async (req, res) => {
 
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!viewer || !isActiveMember(viewer)) {
-    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active verified status required" });
+    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
