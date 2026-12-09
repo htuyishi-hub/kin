@@ -524,6 +524,26 @@ async function ensureDatabaseSchema() {
       DROP FUNCTION IF EXISTS public.approve_waitlisted_user(uuid, uuid);
     `);
 
+    // Profile videos are stored in a private bucket; the API issues short-lived
+    // signed URLs after checking profile visibility and ownership.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS profile_videos (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        storage_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        caption VARCHAR(140),
+        sort_order SMALLINT NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT profile_videos_file_size_check
+          CHECK (file_size_bytes > 0 AND file_size_bytes <= 6291456)
+      );
+      CREATE INDEX IF NOT EXISTS profile_videos_user_sort_idx
+        ON profile_videos(user_id, sort_order, created_at);
+      ALTER TABLE profile_videos ENABLE ROW LEVEL SECURITY;
+    `);
+
     const admin = getStorageAdmin();
     if (admin) {
       const requiredBuckets = [
@@ -534,13 +554,19 @@ async function ensureDatabaseSchema() {
         { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
       ] as const;
       for (const bucket of requiredBuckets) {
-        const { error } = await admin.storage.createBucket(bucket.name, {
+        const options = {
           public: false,
           fileSizeLimit: bucket.fileSizeLimit,
           ...("allowedMimeTypes" in bucket ? { allowedMimeTypes: [...bucket.allowedMimeTypes] } : {}),
-        });
-        if (error && !error.message.toLowerCase().includes("already exists")) {
-          logger.warn({ bucket: bucket.name, err: error.message }, "Failed to initialize private media bucket");
+        };
+        const { error: createError } = await admin.storage.createBucket(bucket.name, options);
+        if (createError && !createError.message.toLowerCase().includes("already exists")) {
+          logger.warn({ bucket: bucket.name, err: createError.message }, "Failed to create private media bucket");
+        }
+        // createBucket does not change an existing bucket's visibility or limits.
+        const { error: updateError } = await admin.storage.updateBucket(bucket.name, options);
+        if (updateError) {
+          logger.warn({ bucket: bucket.name, err: updateError.message }, "Failed to enforce private media bucket settings");
         }
       }
     }
