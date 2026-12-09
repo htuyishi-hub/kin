@@ -214,18 +214,20 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
     return;
   }
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  // Check for a previously completed confirmation before any cleanup so a
+  // retry from a now-paused account cannot delete an existing profile video.
+  const [alreadyConfirmed] = await db.select().from(profileVideosTable)
+    .where(and(eq(profileVideosTable.userId, userId), eq(profileVideosTable.storagePath, path)))
+    .limit(1);
   if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
       profile.profileActive === false || profile.profilePaused === true || !isAdult(profile.dateOfBirth)) {
-    await admin.storage.from(VIDEO_BUCKET).remove([path]);
+    if (!alreadyConfirmed) await admin.storage.from(VIDEO_BUCKET).remove([path]);
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
   }
 
   // Confirmation is safe to retry if the client lost the first response.
   // Never delete an already-registered video during a duplicate confirmation.
-  const [alreadyConfirmed] = await db.select().from(profileVideosTable)
-    .where(and(eq(profileVideosTable.userId, userId), eq(profileVideosTable.storagePath, path)))
-    .limit(1);
   if (alreadyConfirmed) {
     const { data: signed, error: signedError } = await admin.storage.from(VIDEO_BUCKET)
       .createSignedUrl(alreadyConfirmed.storagePath, 300);
