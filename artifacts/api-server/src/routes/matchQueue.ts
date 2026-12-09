@@ -7,7 +7,6 @@ import {
   interestsTable,
   matchesTable,
   reportsTable,
-  vouchesTable,
   passesTable,
   blockedContactsTable,
   hiddenProfilesTable,
@@ -90,7 +89,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         eq(profilesTable.profileActive, true),
         or(eq(profilesTable.hideFromPeople, false), sql`${profilesTable.hideFromPeople} IS NULL`),
         eq(profilesTable.onboardingComplete, true),
-        eq(profilesTable.selfieStatus, "verified"),
         // Snoozed or manually paused profiles never enter new discovery.
         eq(profilesTable.profilePaused, false),
         or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
@@ -292,30 +290,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     }
   }
 
-  // 5. Fetch confirmed approvals / vouchers for candidate profiles
-  const vouchRows = await db
-    .select({
-      voucheeId: vouchesTable.vouchedUser,
-      voucherName: profilesTable.fullName,
-      voucherIsVerified: profilesTable.isVerified,
-      voucherInstitutionVerified: profilesTable.institutionVerified,
-    })
-    .from(vouchesTable)
-    .innerJoin(profilesTable, eq(vouchesTable.voucher, profilesTable.id))
-    .where(and(inArray(vouchesTable.vouchedUser, candidateIds), eq(vouchesTable.status, "confirmed")));
-
-  const approvedByMap = new Map<string, { fullName: string; firstName: string; isVerified: boolean }>();
-  for (const v of vouchRows) {
-    if (!approvedByMap.has(v.voucheeId)) {
-      const fn = v.voucherName?.trim().split(" ")[0] ?? "Member";
-      approvedByMap.set(v.voucheeId, {
-        fullName: v.voucherName ?? "Community Member",
-        firstName: fn,
-        isVerified: Boolean(v.voucherIsVerified || v.voucherInstitutionVerified),
-      });
-    }
-  }
-
   // 6. Rank by mutual intent, location, distance, and profile compatibility.
   const ranked = visibleCandidates
     .map((c) => {
@@ -360,17 +334,11 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const candidatePhotos = photoMap.get(c.id) ?? [];
     const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
     const isUrStudent = Boolean(c.institutionVerified);
-    const isVerified = Boolean(
-      c.institutionVerified ||
-      c.isVerified ||
-      c.invitedByProfile ||
-      (c.vouchCount ?? 0) >= 1
-    );
+    // Verification badges reflect identity/institution checks only, never invitations or vouches.
     const profileBadges = [
       ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
       ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
       ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
-      ...(approvedByMap.has(c.id) ? [{ key: "community", label: "Community vouched" }] : []),
     ];
     const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
@@ -395,7 +363,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       incoming_reaction: incomingReaction,
       intent_class: candidateIntent,
       primaryIntent: candidateIntent,
-      trustScore: c.trustScore ?? 1,
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       voiceIntroPath: c.voiceIntroPath ?? null,
@@ -414,8 +381,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
         ((myProfile as any).vibeWeekend && (myProfile as any).vibeWeekend === (c as any).vibeWeekend ? 1 : 0) +
         ((myProfile as any).vibeFirstDate && (myProfile as any).vibeFirstDate === (c as any).vibeFirstDate ? 1 : 0) +
         ((myProfile as any).vibeGetaway && (myProfile as any).vibeGetaway === (c as any).vibeGetaway ? 1 : 0),
-      approvedBy: approvedByMap.get(c.id) ?? null,
-      vouchedBy: approvedByMap.get(c.id) ?? null,
     };
   });
 
@@ -434,7 +399,6 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
         eq(profilesTable.onboardingComplete, true),
-        eq(profilesTable.selfieStatus, "verified"),
       ),
     )
     .limit(5);
