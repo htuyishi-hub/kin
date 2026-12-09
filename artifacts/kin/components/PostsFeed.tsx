@@ -22,6 +22,7 @@ import * as ScreenCapture from "expo-screen-capture";
 import { useTranslation } from "@workspace/i18n";
 import { Colors } from "../constants/colors";
 import { useAuth } from "../contexts/AuthContext";
+import { getSupabaseClient } from "../lib/supabase";
 
 export type PostItem = {
   id: string;
@@ -668,19 +669,18 @@ function CreatePostModal({
           throw new Error(err.message || "Failed to get upload URL");
         }
 
-        const { uploadUrl, path } = await uploadUrlRes.json();
+        const { path, token: uploadToken } = await uploadUrlRes.json();
 
         // Read binary and upload
         const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
         const binary = Uint8Array.from(atob(base64).split("").map((c) => c.charCodeAt(0)));
 
-        const putRes = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "image/jpeg" },
-          body: binary,
-        });
+        const storageClient = getSupabaseClient();
+        const { error: uploadError } = await storageClient.storage
+          .from("post-photos")
+          .uploadToSignedUrl(path, uploadToken, binary, { contentType: "image/jpeg" });
 
-        if (!putRes.ok) throw new Error("Failed to upload image");
+        if (uploadError) throw new Error(uploadError.message || "Failed to upload image");
 
         // Confirm
         const confirmRes = await fetch(`${apiBaseUrl}/api/posts/media/confirm`, {
