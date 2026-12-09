@@ -142,7 +142,7 @@ const SAMPLE_PROFILES: Candidate[] = [
     id: '1',
     name: 'Keza Diane',
     age: 23,
-    location: 'Kigali, Nyarugenge',
+    location: 'Your area',
     occupation: 'Software Engineer & UR Alum',
     isVerified: true,
     intent: 'Serious Marriage',
@@ -157,7 +157,7 @@ const SAMPLE_PROFILES: Candidate[] = [
     id: '2',
     name: 'Manzi Eric',
     age: 25,
-    location: 'Huye Campus',
+    location: 'Nearby community',
     occupation: 'UR Medicine Student (Year 4)',
     isVerified: true,
     intent: 'Long-term Relationship',
@@ -172,14 +172,14 @@ const SAMPLE_PROFILES: Candidate[] = [
     id: '3',
     name: 'Ineza Grace',
     age: 24,
-    location: 'Kigali, Remera',
+    location: 'Your area',
     occupation: 'Architect & Designer',
     isVerified: true,
     intent: 'Serious Marriage',
     photoUrl: '/images/couple3.jpg',
     photos: ['/images/couple3.jpg', '/images/couple1.jpg'],
     tags: ['art', 'travel', 'cooking'],
-    bio: 'Architect designing sustainable spaces across Rwanda.',
+    bio: 'Architect designing sustainable spaces for local communities.',
   },
 ];
 
@@ -378,8 +378,9 @@ export default function AppScreen() {
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [privacyError, setPrivacyError] = useState('');
   const [dateModalOpen, setDateModalOpen] = useState(false);
-  const [dateSpots, setDateSpots] = useState<Array<{ id: string; name: string; area: string; emoji: string }>>([]);
-  const [dateTimeText, setDateTimeText] = useState('Saturday 4:00 PM');
+  const [dateSpotName, setDateSpotName] = useState('');
+  const [dateSpotArea, setDateSpotArea] = useState('');
+  const [dateTimeText, setDateTimeText] = useState('');
   const [deferredPwaPrompt, setDeferredPwaPrompt] = useState<any>(null);
   const [showIosPwaModal, setShowIosPwaModal] = useState(false);
 
@@ -1588,15 +1589,6 @@ export default function AppScreen() {
       })
       .catch(() => {});
 
-    apiFetch('/api/dates/spots', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (Array.isArray(d)) setDateSpots(d);
-      })
-      .catch(() => {});
-
     refreshMarriageProfile()
       .catch(() => {});
   }, [token, refreshMarriageProfile]);
@@ -1974,6 +1966,7 @@ export default function AppScreen() {
   const [bulkPasteText, setBulkPasteText] = useState('');
   const [isFreeTonight, setIsFreeTonight] = useState(false);
   const [passportCity, setPassportCity] = useState<string | null>(null);
+  const [passportDestination, setPassportDestination] = useState('');
 
   async function handleToggleFreeTonight() {
     if (!token || privacyBusy) return;
@@ -2187,16 +2180,16 @@ export default function AppScreen() {
     await submitBulkPhones(parts);
   }
 
-  async function handleSendDateInvite(spot: { name: string; area: string }) {
-    if (!selectedMatch?.id || !token) return;
+  async function handleSendDateInvite() {
+    if (!selectedMatch?.id || !token || !dateSpotName.trim()) return;
     setDateModalOpen(false);
     try {
       const res = await apiFetch(`/api/matches/${selectedMatch.id}/date-invite`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          spotName: spot.name,
-          spotArea: spot.area,
+          spotName: dateSpotName.trim(),
+          spotArea: dateSpotArea.trim(),
           proposedTime: dateTimeText.trim() || t('dates.timePlaceholder'),
         }),
       });
@@ -2205,6 +2198,9 @@ export default function AppScreen() {
         if (d.message) {
           setChatMessages((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, { ...d.message, status: 'sent' }]));
         }
+        setDateSpotName('');
+        setDateSpotArea('');
+        setDateTimeText('');
       }
     } catch {}
   }
@@ -2784,7 +2780,7 @@ export default function AppScreen() {
               id: c.id,
               name: c.firstName || 'kinn Member',
               age: c.age ?? 24,
-              location: c.location || c.campusName || c.city || 'Kigali',
+              location: c.location || c.campusName || c.city || t('location.yourArea'),
               occupation: c.occupation || '',
               isVerified: Boolean(c.isVerified),
               intent: c.primaryIntent || c.intent_class || 'Serious',
@@ -5097,76 +5093,7 @@ export default function AppScreen() {
               )}
               {profileSection === 'edit' && <section className="flex flex-col gap-3">
                 <a href="/onboarding/personal?edit=1" className="rounded-xl border border-[#30363D] p-3 text-sm font-semibold">Edit personal details</a>
-                              {/* Vibe Check & Faculty Flair */}
-              <div className="p-4 bg-[#1D1D1D] border border-[#353535] rounded-2xl flex flex-col gap-3">
-                <span className="text-sm font-semibold text-[#F7F5EF]">{t('vibe.faculty')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {['🩺 Medicine / CHUK', '⚖️ Law / UR Huye', '💻 Software Eng / CST', '📊 Business'].map((fl) => (
-                    <button
-                      key={fl}
-                      type="button"
-                      onClick={() => {
-                        if (!token) return;
-                        apiFetch('/api/me/vibe', {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                          body: JSON.stringify({ facultyFlair: fl }),
-                        }).catch(() => {});
-                      }}
-                      className="px-2.5 py-1 rounded-full bg-[#161B22] border border-[#353535] hover:border-[#38BDF8] text-[11px] font-semibold text-[#F7F5EF] cursor-pointer"
-                    >
-                      {fl}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!token) return;
-                      apiFetch('/api/me/vibe', {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ vibeWeekend: 'kimihurura' }),
-                      }).catch(() => {});
-                    }}
-                    className="py-1.5 rounded-xl bg-[#161B22] border border-[#353535] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
-                  >
-                    {t('vibe.weekend')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!token) return;
-                      apiFetch('/api/me/vibe', {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ vibeFirstDate: 'coffee' }),
-                      }).catch(() => {});
-                    }}
-                    className="py-1.5 rounded-xl bg-[#161B22] border border-[#353535] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
-                  >
-                    {t('vibe.firstDate')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!token) return;
-                      apiFetch('/api/me/vibe', {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ vibeGetaway: 'rubavu' }),
-                      }).catch(() => {});
-                    }}
-                    className="py-1.5 rounded-xl bg-[#161B22] border border-[#353535] text-[11px] font-semibold text-[#CBD5E1] cursor-pointer"
-                  >
-                    {t('vibe.getaway')}
-                  </button>
-                </div>
-              </div>
-
-
-                              {/* Tags Section */}
+                                              {/* Tags Section */}
               <div className="p-4 bg-[#1D1D1D] border border-[#353535] rounded-2xl flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-[#F7F5EF]">{t('profile.tagsTitle')}</span>
@@ -5342,21 +5269,23 @@ export default function AppScreen() {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-2">
-                  {['Rubavu', 'Musanze', 'Huye'].map((city) => (
-                    <button
-                      key={city}
-                      type="button"
-                      onClick={() => handleActivatePassport(city)}
-                      className={`flex-1 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                        passportCity === city
-                          ? 'bg-[#FFC629] text-[#101010] border-[#FFC629]'
-                          : 'bg-[#161B22] text-[#F7F5EF] border-[#353535]'
-                      }`}
-                    >
-                      {city}
-                    </button>
-                  ))}
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={passportDestination}
+                    onChange={(event) => setPassportDestination(event.target.value)}
+                    placeholder={t('passport.destinationPlaceholder')}
+                    maxLength={100}
+                    className="w-full rounded-xl border border-[#353535] bg-[#161B22] px-3 py-2.5 text-xs text-[#F7F5EF] outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!passportDestination.trim()}
+                    onClick={() => void handleActivatePassport(passportDestination.trim())}
+                    className="w-full rounded-xl bg-[#FFC629] px-3 py-2.5 text-xs font-bold text-[#101010] disabled:opacity-40"
+                  >
+                    {t('passport.activate')}
+                  </button>
                 </div>
               </div>
 
@@ -5878,7 +5807,7 @@ export default function AppScreen() {
                 setChatMenuOpen(false);
                 const text = t('safety.shareDateText', {
                   name: selectedMatch.otherUserName || selectedMatch.name || '',
-                  spot: 'Kigali',
+                  spot: 'a place we agree on',
                   time: dateTimeText,
                   link: `https://kinn.ink/p/${selectedMatch.otherUserId || selectedMatch.id}`,
                 });
@@ -6097,7 +6026,7 @@ export default function AppScreen() {
         </div>
       )}
 
-      {/* Curated Kigali Date Spot Picker Modal */}
+      {/* Choose a date place together, wherever both people are based */}
       {dateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#161B22] border border-[#353535] rounded-3xl p-5 flex flex-col gap-3 max-h-[80vh] overflow-y-auto shadow-2xl">
@@ -6109,27 +6038,35 @@ export default function AppScreen() {
             </div>
             <input
               type="text"
+              value={dateSpotName}
+              onChange={(e) => setDateSpotName(e.target.value)}
+              placeholder={t('dates.spotNamePlaceholder')}
+              maxLength={120}
+              className="w-full bg-[#101010] border border-[#353535] rounded-xl px-3.5 py-2 text-xs text-[#F7F5EF] outline-none"
+            />
+            <input
+              type="text"
+              value={dateSpotArea}
+              onChange={(e) => setDateSpotArea(e.target.value)}
+              placeholder={t('dates.spotAreaPlaceholder')}
+              maxLength={100}
+              className="w-full bg-[#101010] border border-[#353535] rounded-xl px-3.5 py-2 text-xs text-[#F7F5EF] outline-none"
+            />
+            <input
+              type="text"
               value={dateTimeText}
               onChange={(e) => setDateTimeText(e.target.value)}
               placeholder={t('dates.timePlaceholder')}
               className="w-full bg-[#101010] border border-[#353535] rounded-xl px-3.5 py-2 text-xs text-[#F7F5EF] outline-none"
             />
-            <div className="flex flex-col gap-2">
-              {dateSpots.map((spot) => (
-                <button
-                  key={spot.id}
-                  type="button"
-                  onClick={() => handleSendDateInvite(spot)}
-                  className="w-full p-3 rounded-2xl bg-[#1D1D1D] border border-[#353535] hover:border-[#38BDF8] flex items-center justify-between text-left cursor-pointer"
-                >
-                  <div>
-                    <div className="text-sm font-bold text-[#F7F5EF]">{spot.emoji} {spot.name}</div>
-                    <div className="text-[11px] text-[#8B949E]">{spot.area}</div>
-                  </div>
-                  <span className="text-xs font-bold text-[#38BDF8]">{t('dates.sendInvite')}</span>
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              disabled={!dateSpotName.trim()}
+              onClick={() => void handleSendDateInvite()}
+              className="w-full rounded-xl bg-[#FFC629] px-4 py-3 text-xs font-bold text-[#101010] disabled:opacity-40"
+            >
+              {t('dates.sendInvite')}
+            </button>
           </div>
         </div>
       )}
