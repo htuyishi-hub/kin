@@ -16,12 +16,7 @@ const VOUCH_THRESHOLD = 1000;
 const router = Router();
 
 function mapProfile(p: typeof profilesTable.$inferSelect) {
-  const isVerified = Boolean(
-    p.isVerified ||
-    p.institutionVerified ||
-    p.invitedByProfile ||
-    (p.vouchCount ?? 0) >= 1
-  );
+  const isVerified = p.selfieStatus === "verified";
 
   const isVerifiedActive =
     isVerified &&
@@ -165,7 +160,7 @@ router.get("/me", requireAuth, async (req, res) => {
             inviteCode: generateInviteCode(),
             tokensRemaining: 3,
             profileActive: true,
-            accountStatus: "waitlisted",
+            accountStatus: "active",
           } as any)
           .onConflictDoNothing()
           .returning();
@@ -195,12 +190,7 @@ router.get("/me", requireAuth, async (req, res) => {
     const totalUsers = Number(countResult[0]?.count ?? 0);
     const earlyAccess = totalUsers < VOUCH_THRESHOLD;
     const baseUrl = (process.env["APP_URL"] ?? "https://kinn.ink").replace(/\/+$/, "");
-    const isVerified = Boolean(
-      p.isVerified ||
-      p.institutionVerified ||
-      p.invitedByProfile ||
-      (p.vouchCount ?? 0) >= 1
-    );
+    const isVerified = p.selfieStatus === "verified";
 
     const [photoCountRow] = await db
       .select({ count: sql<number>`count(*)::int` })
@@ -238,7 +228,7 @@ router.get("/me", requireAuth, async (req, res) => {
       console.warn("[GET /me] Could not fetch vouch details:", vouchErr);
     }
 
-    const accountStatus = effectiveProfile.accountStatus ?? (effectiveVerified || earlyAccess ? "active" : "waitlisted");
+    const accountStatus = effectiveProfile.accountStatus === "banned" || effectiveProfile.accountStatus === "suspended" ? effectiveProfile.accountStatus : "active";
     const isVerifiedActive =
       effectiveVerified &&
       accountStatus === "active" &&
