@@ -3005,6 +3005,7 @@ export default function AppScreen() {
           <div className="flex items-center gap-2">
             <KinnLogo size={22} />
             <span className="font-serif text-xl font-bold text-[#F7F5EF] tracking-tight">kinn</span>
+            <span className="hidden sm:inline text-[9px] font-bold uppercase tracking-[.16em] text-[#FFC629]">{t('brand.africanFocused')}</span>
           </div>
 
           <div className="flex items-center gap-2">
