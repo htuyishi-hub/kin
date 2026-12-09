@@ -480,7 +480,8 @@
     "replyPlaceholder": "Reply to story...",
     "sendRose": "Send reply",
     "postCta": "Post Story",
-    "locationOptional": "Optional location"
+    "locationOptional": "Optional location",
+    "captionPlaceholder": "Add a caption..."
   },
   "crush": {
     "title": "Secret Crush 💘",
