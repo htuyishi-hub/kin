@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, reportsTable, hiddenProfilesTable, interestsTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable, reportsTable, hiddenProfilesTable, interestsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
