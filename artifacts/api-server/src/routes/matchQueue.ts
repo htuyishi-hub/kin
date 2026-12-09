@@ -332,9 +332,8 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
     const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
-    const isUrStudent = Boolean(c.institutionVerified);
-    const isVerified = Boolean(c.isVerified || c.institutionVerified);
-    // Verification badges reflect identity/institution checks only, never invitations or vouches.
+    const isVerified = Boolean(c.isVerified);
+    // Only the front-camera identity review can produce the identity-verified badge.
     const profileBadges = [
       ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
       ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
@@ -354,7 +353,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       city: c.city ?? null,
       district: c.district ?? null,
       occupation: c.faculty ?? null,
-      isUrStudent,
       isVerified,
       badges: profileBadges,
       photos: candidatePhotos,
