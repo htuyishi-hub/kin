@@ -332,7 +332,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
     const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
-    const isVerified = Boolean(c.isVerified);
+    const isVerified = c.selfieStatus === "verified";
     // Only the front-camera identity review can produce the identity-verified badge.
     const profileBadges = [
       ...(isVerified ? [{ key: "verified", label: "Verified" }] : []),
