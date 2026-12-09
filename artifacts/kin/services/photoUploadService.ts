@@ -145,7 +145,7 @@ export async function uploadToStorage(
     throw new Error(`Storage upload failed: ${uploadRes.statusText}`);
   }
 
-  // 4. Confirm upload with server (checks prefix, size <= 500KB, magic bytes)
+  // 4. Confirm upload with server (checks ownership, 2 MB size limit and JPEG signature)
   const confirmRes = await fetch(`${API_URL}/media/photo/confirm`, {
     method: 'POST',
     headers: {
