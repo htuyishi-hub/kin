@@ -840,8 +840,6 @@ export default function ProfileScreen() {
     });
   };
 
-  const isURVerified = Boolean((profile as any)?.institutionVerified);
-  const vouchScore = Math.min(100, (profile?.vouchCount ?? 0) * 30);
   const isPaused = profile?.profilePaused ?? false;
 
   const profileCompletionItems = [
@@ -961,25 +959,11 @@ export default function ProfileScreen() {
             <Text style={styles.name}>
               {profile?.fullName ?? "—"}{profile?.age ? `, ${profile.age}` : ""}
             </Text>
-            <View style={styles.vouchRow}>
-              {isURVerified ? (
-                <>
-                  <View style={[styles.goldDot, { backgroundColor: Colors.trust }]} />
-                  <Text style={styles.vouchText}>{t('profile.urStudentVerified')}</Text>
-                  {profile?.campusName && (
-                    <Text style={styles.vouchDim}> · {profile.campusName}</Text>
-                  )}
-                </>
-              ) : (
-                <>
-                  <View style={styles.goldDot} />
-                  <Text style={styles.vouchText}>{t('profile.verifiedMember')}</Text>
-                  {profile?.campusName && (
-                    <Text style={styles.vouchDim}> · {profile.campusName}</Text>
-                  )}
-                </>
-              )}
-            </View>
+            {(Boolean((profile as any)?.isVerified || (profile as any)?.verificationStatus === "verified")) ? (
+              <Text style={styles.trustBadge}>{t("trust.verified")}</Text>
+            ) : verificationStatus === "pending" ? (
+              <Text style={styles.trustBadge}>{t("trust.verificationPending")}</Text>
+            ) : null}
           </View>
         </View>
 
