@@ -1516,8 +1516,6 @@ components:
           type: string
           enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
-        vouchCount:
-          type: integer
         primaryPhotoPath:
           type: string
           nullable: true
@@ -1542,7 +1540,6 @@ components:
       required:
         - id
         - fullName
-        - vouchCount
         - milieuCards
 
     # Interests
