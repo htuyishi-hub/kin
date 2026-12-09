@@ -347,8 +347,8 @@ router.patch("/me", requireAuth, async (req, res) => {
     const hasRealPhone = Boolean(cleanPhone) && !cleanPhone.startsWith("user:");
     // KINN is designed for African communities; accept international phone
     // formats rather than restricting accounts to one country's numbering plan.
-    const internationalPhoneRegex = /^\\+[1-9]\\d{7,14}$/;
-    const localPhoneRegex = /^0\\d{7,13}$/;
+    const internationalPhoneRegex = /^\+[1-9]\d{7,14}$/;
+    const localPhoneRegex = /^0\d{7,13}$/;
     if (hasRealPhone && !internationalPhoneRegex.test(cleanPhone) && !localPhoneRegex.test(cleanPhone)) {
       res.status(400).json({
         error: "INVALID_PHONE_NUMBER",
