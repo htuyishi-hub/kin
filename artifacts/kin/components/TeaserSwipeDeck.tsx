@@ -902,11 +902,11 @@ export function TeaserSwipeDeck({
             )}
             {candidateVideos.length > 0 && (
               <View style={{ gap: 8 }}>
-                <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 }}>PROFILE VIDEOS</Text>
+                <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 }}>{t("profile.mediaVideos").toUpperCase()}</Text>
                 {candidateVideos.map((video) => (
                   <TouchableOpacity key={video.id} disabled={!video.url} onPress={() => void playCandidateVideo(video)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, backgroundColor: Colors.inkRaised }}>
                     <Feather name="play-circle" size={22} color={Colors.trust} />
-                    <Text style={{ color: Colors.bone, fontSize: 13, flex: 1 }}>{video.caption?.trim() || "Play profile video"}</Text>
+                    <Text style={{ color: Colors.bone, fontSize: 13, flex: 1 }}>{video.caption?.trim() || t("profile.videoPlay")}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
