@@ -46,7 +46,7 @@ async function getPartnerSummary(partnerId: string) {
   return {
     id: partnerId,
     age: calculateAge(p?.dateOfBirth ?? null),
-    campus: p?.campusName ?? p?.city ?? "Kigali",
+    campus: p?.campusName ?? p?.city ?? "Your area",
     primaryIntent: p?.primaryIntent ?? "Serious",
     passions: [] as string[],
   };
