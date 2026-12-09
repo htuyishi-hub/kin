@@ -68,7 +68,7 @@ function intentCompatibilityScore(viewerIntent: string | null | undefined, candi
   // candidate from Discover, Likes, matching, or communication eligibility.
   const pair = [viewer, candidate].sort().join("|");
   const compatibility: Record<string, number> = {
-    "long term partner|long term open to short": 60,
+    "long term open to short|long term partner": 60,
     "long term partner|marriage": 65,
     "long term partner|short term open to long": 30,
     "long term open to short|marriage": 50,
@@ -77,12 +77,12 @@ function intentCompatibilityScore(viewerIntent: string | null | undefined, candi
     "marriage|short term open to long": 25,
     "new friends|short term fun": 10,
     "new friends|short term open to long": 10,
-    "new friends|long term open to short": 10,
-    "new friends|long term partner": 5,
+    "long term open to short|new friends": 10,
+    "long term partner|new friends": 5,
     "marriage|new friends": 0,
     "short term fun|short term open to long": 60,
   };
-  if (pair === "still figuring it out|new friends" ||
+  if (pair === "new friends|still figuring it out" ||
       pair === "long term partner|still figuring it out" ||
       pair === "long term open to short|still figuring it out" ||
       pair === "marriage|still figuring it out" ||
