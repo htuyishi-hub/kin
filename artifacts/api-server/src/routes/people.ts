@@ -31,14 +31,8 @@ function isMemberVerified(profile: {
   invitedByProfile?: string | null;
   vouchCount?: number | null;
 }): boolean {
-  if (profile.accountStatus !== "active") return false;
-  if (profile.profileActive === false || profile.profilePaused === true) return false;
-  return (
-    Boolean(profile.institutionVerified) ||
-    Boolean(profile.isVerified) ||
-    Boolean(profile.invitedByProfile) ||
-    (profile.vouchCount ?? 0) >= 1
-  );
+  return profile.accountStatus !== "banned" && profile.accountStatus !== "suspended" &&
+    profile.profileActive !== false && profile.profilePaused !== true;
 }
 
 function calculateAge(dateOfBirth: string | Date): number {
@@ -139,7 +133,7 @@ router.get("/people", requireAuth, async (req, res) => {
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
-    sql`(${profilesTable.isVerified} = TRUE OR ${profilesTable.institutionVerified} = TRUE OR ${profilesTable.invitedByProfile} IS NOT NULL OR COALESCE(${profilesTable.vouchCount}, 0) >= 1)`,
+
 
     // Neither has reported or blocked the other
     notExists(
@@ -190,8 +184,7 @@ router.get("/people", requireAuth, async (req, res) => {
       district: profilesTable.district,
       bio: profilesTable.bio,
       tags: profilesTable.tags,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
     })
     .from(profilesTable)
     .where(and(...conditions))
@@ -284,7 +277,7 @@ router.get("/people", requireAuth, async (req, res) => {
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       photoUrl: photoMap.get(c.id) ?? null,
-      isVerified: Boolean(c.isVerified || c.institutionVerified),
+      isVerified: c.selfieStatus === "verified",
       hasInterested: interestedSet.has(c.id),
     };
   });
