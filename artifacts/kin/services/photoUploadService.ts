@@ -10,8 +10,6 @@ const API_URL =
   (process.env.EXPO_PUBLIC_DOMAIN
     ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
     : 'https://kin-x81d.onrender.com');
-const API_BASE_URL = `${API_URL.replace(/\/+$/, '')}/api`;
-
 export type PhotoUploadResult =
   | { success: true; photoId?: string; signedUrl: string; publicUrl: string; storagePath: string }
   | { success: false; error: string; code: 'permission_denied' | 'cancelled' | 'compression_failed' | 'upload_failed' | 'db_failed' | 'not_configured' };
