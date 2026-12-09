@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, reportsTable, hiddenProfilesTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, reportsTable, hiddenProfilesTable, interestsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
@@ -27,6 +27,67 @@ const VIDEO_MIME_EXTENSIONS: Record<string, string> = {
   "video/quicktime": "mov",
   "video/webm": "webm",
 };
+
+function isAdult(dateOfBirth: Date | string | null | undefined): boolean {
+  if (!dateOfBirth) return false;
+  const dob = new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return false;
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) age--;
+  return age >= 18;
+}
+
+// Re-check visibility before issuing a private signed video URL. This mirrors
+// Discover's active, hide, snooze, incognito, report and block protections.
+async function canViewProfileVideos(viewerId: string, ownerId: string): Promise<boolean> {
+  if (viewerId === ownerId) return true;
+  const [viewer, owner] = await Promise.all([
+    db.select({
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      profilePaused: profilesTable.profilePaused,
+      dateOfBirth: profilesTable.dateOfBirth,
+    }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1),
+    db.select({
+      id: profilesTable.id,
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      profilePaused: profilesTable.profilePaused,
+      dateOfBirth: profilesTable.dateOfBirth,
+      hideFromPeople: profilesTable.hideFromPeople,
+      discoverySnoozedUntil: profilesTable.discoverySnoozedUntil,
+      isIncognito: profilesTable.isIncognito,
+    }).from(profilesTable).where(eq(profilesTable.id, ownerId)).limit(1),
+  ]);
+  const v = viewer[0];
+  const o = owner[0];
+  if (!v || !o || v.accountStatus === "banned" || v.accountStatus === "suspended" ||
+      v.profileActive === false || v.profilePaused === true || !isAdult(v.dateOfBirth)) return false;
+  if (o.accountStatus !== "active" || o.profileActive === false || o.profilePaused === true ||
+      !isAdult(o.dateOfBirth) || o.hideFromPeople === true ||
+      (o.discoverySnoozedUntil && o.discoverySnoozedUntil.getTime() > Date.now())) return false;
+
+  if (o.isIncognito) {
+    const [priorLike] = await db.select({ id: interestsTable.id }).from(interestsTable)
+      .where(and(eq(interestsTable.fromUser, viewerId), eq(interestsTable.toUser, ownerId))).limit(1);
+    if (!priorLike) return false;
+  }
+
+  const [reported, hidden] = await Promise.all([
+    db.select({ id: reportsTable.id }).from(reportsTable)
+      .where(or(
+        and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, ownerId)),
+        and(eq(reportsTable.reporterId, ownerId), eq(reportsTable.reportedId, viewerId)),
+      )).limit(1),
+    db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable)
+      .where(or(
+        and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, ownerId)),
+        and(eq(hiddenProfilesTable.userId, ownerId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
+      )).limit(1),
+  ]);
+  return reported.length === 0 && hidden.length === 0;
+}
 
 router.get("/media/videos/me", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
@@ -61,43 +122,8 @@ router.get("/media/videos/:profileId", requireAuth, async (req, res) => {
     res.status(400).json({ error: "bad_request", code: "INVALID_PROFILE_ID" });
     return;
   }
-
-  const [viewer] = await db.select({
-    accountStatus: profilesTable.accountStatus,
-    profileActive: profilesTable.profileActive,
-    profilePaused: profilesTable.profilePaused,
-  }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1);
-  if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" ||
-      viewer.profileActive === false || viewer.profilePaused === true) {
-    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE" });
-    return;
-  }
-
-  const [owner] = await db.select({
-    id: profilesTable.id,
-    accountStatus: profilesTable.accountStatus,
-    profileActive: profilesTable.profileActive,
-    profilePaused: profilesTable.profilePaused,
-  }).from(profilesTable).where(eq(profilesTable.id, profileId)).limit(1);
-  if (!owner || owner.accountStatus !== "active" || owner.profileActive === false || owner.profilePaused === true) {
+  if (!(await canViewProfileVideos(viewerId, profileId))) {
     res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
-    return;
-  }
-
-  const [blocked, hidden] = await Promise.all([
-    db.select({ id: reportsTable.id }).from(reportsTable)
-      .where(or(
-        and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, profileId)),
-        and(eq(reportsTable.reporterId, profileId), eq(reportsTable.reportedId, viewerId)),
-      )).limit(1),
-    db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable)
-      .where(or(
-        and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, profileId)),
-        and(eq(hiddenProfilesTable.userId, profileId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
-      )).limit(1),
-  ]);
-  if (blocked.length > 0 || hidden.length > 0) {
-    res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
     return;
   }
 
@@ -241,42 +267,9 @@ router.get("/media/video/:videoId/url", requireAuth, async (req, res) => {
     return;
   }
 
-  if (video.userId !== viewerId) {
-    const [viewer] = await db.select({
-      accountStatus: profilesTable.accountStatus,
-      profileActive: profilesTable.profileActive,
-      profilePaused: profilesTable.profilePaused,
-    }).from(profilesTable).where(eq(profilesTable.id, viewerId)).limit(1);
-    if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" ||
-        viewer.profileActive === false || viewer.profilePaused === true) {
-      res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE" });
-      return;
-    }
-    const [owner] = await db.select({
-      accountStatus: profilesTable.accountStatus,
-      profileActive: profilesTable.profileActive,
-      profilePaused: profilesTable.profilePaused,
-    }).from(profilesTable).where(eq(profilesTable.id, video.userId)).limit(1);
-    if (!owner || owner.accountStatus !== "active" || owner.profileActive === false || owner.profilePaused === true) {
-      res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
-      return;
-    }
-    const [blocked, hidden] = await Promise.all([
-      db.select({ id: reportsTable.id }).from(reportsTable)
-        .where(or(
-          and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, video.userId)),
-          and(eq(reportsTable.reporterId, video.userId), eq(reportsTable.reportedId, viewerId)),
-        )).limit(1),
-      db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable)
-        .where(or(
-          and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, video.userId)),
-          and(eq(hiddenProfilesTable.userId, video.userId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
-        )).limit(1),
-    ]);
-    if (blocked.length > 0 || hidden.length > 0) {
-      res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
-      return;
-    }
+  if (video.userId !== viewerId && !(await canViewProfileVideos(viewerId, video.userId))) {
+    res.status(404).json({ error: "not_found", code: "PROFILE_NOT_AVAILABLE" });
+    return;
   }
 
   const admin = getStorageAdmin();
