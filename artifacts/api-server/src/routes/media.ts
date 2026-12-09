@@ -373,7 +373,7 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
   const arrayBuffer = await blob.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // Check size: cap 500 KB (512,000 bytes)
+  // Enforce the profile photo bucket's 2 MB per-file limit.
   if (buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("profile-photos").remove([path]);
     res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
