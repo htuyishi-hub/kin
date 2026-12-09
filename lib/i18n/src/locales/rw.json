@@ -479,7 +479,8 @@
     "addStory": "Story Yawe",
     "replyPlaceholder": "Subiza kuri story...",
     "sendRose": "Ohereza igisubizo",
-    "postCta": "Shyiraho Story"
+    "postCta": "Shyiraho Story",
+    "locationOptional": "Ahantu (si ngombwa)"
   },
   "crush": {
     "title": "Secret Crush 💘",
