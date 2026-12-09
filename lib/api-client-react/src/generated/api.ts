@@ -68,8 +68,6 @@ import type {
   UpdateProfileRequest,
   UploadVoiceIntroRequest,
   VerifyOtpRequest,
-  VerifyURRegistration200,
-  VerifyURRegistrationBody
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -748,77 +746,6 @@ export const useDeleteVoiceIntro = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteVoiceIntroMutationOptions(options));
-    }
-
-export const getVerifyURRegistrationUrl = () => {
-
-
-
-
-  return `/api/me/ur/verify-registration`
-}
-
-/**
- * @summary Verify University of Rwanda registration number
- */
-export const verifyURRegistration = async (verifyURRegistrationBody: VerifyURRegistrationBody, options?: RequestInit): Promise<VerifyURRegistration200> => {
-
-  return customFetch<VerifyURRegistration200>(getVerifyURRegistrationUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(verifyURRegistrationBody)
-  }
-);}
-
-
-
-
-
-export const getVerifyURRegistrationMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyURRegistration>>, TError,{data: BodyType<VerifyURRegistrationBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof verifyURRegistration>>, TError,{data: BodyType<VerifyURRegistrationBody>}, TContext> => {
-
-const mutationKey = ['verifyURRegistration'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyURRegistration>>, {data: BodyType<VerifyURRegistrationBody>}> = (props) => {
-          const {data} = props ?? {};
-
-          return  verifyURRegistration(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type VerifyURRegistrationMutationResult = NonNullable<Awaited<ReturnType<typeof verifyURRegistration>>>
-    export type VerifyURRegistrationMutationBody = BodyType<VerifyURRegistrationBody>
-    export type VerifyURRegistrationMutationError = ErrorType<ErrorResponse>
-
-    /**
- * @summary Verify University of Rwanda registration number
- */
-export const useVerifyURRegistration = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyURRegistration>>, TError,{data: BodyType<VerifyURRegistrationBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof verifyURRegistration>>,
-        TError,
-        {data: BodyType<VerifyURRegistrationBody>},
-        TContext
-      > => {
-      return useMutation(getVerifyURRegistrationMutationOptions(options));
     }
 
 export const getPauseProfileUrl = () => {
