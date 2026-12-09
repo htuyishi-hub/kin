@@ -569,7 +569,7 @@ export const sendStudentEmailOtp = sendOtpForSignUp;
 export const verifyStudentEmailOtp = verifyEmailOtp;
 
 /**
- * Send SMS OTP to Rwandan mobile number.
+ * Send SMS OTP to an international mobile number.
  */
 export async function sendPhoneOtp(phone: string): Promise<SendOtpResult> {
   const { formatted, isValid } = formatInternationalPhone(phone);
