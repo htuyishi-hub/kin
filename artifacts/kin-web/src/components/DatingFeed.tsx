@@ -49,14 +49,6 @@ interface DatingFeedProps {
   onReport?: (userId: string) => void;
 }
 
-const RWANDA_SPOTS = [
-  'Question Coffee, Gishushu',
-  'Rubia Coffee, Kimihurura',
-  'Lake Kivu, Rubavu',
-  'UR Huye Campus',
-  'Kigali',
-];
-
 const LIFESTYLE_TAGS = ['Afrobeats', 'Coffee', 'Fashion', 'Travel', 'Fitness', 'Tech'];
 
 const VIBE_TRACKS = [
@@ -83,7 +75,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
   // Create Post modal state
   const [createOpen, setCreateOpen] = useState(false);
   const [newCaption, setNewCaption] = useState('');
-  const [newLocation, setNewLocation] = useState('Question Coffee, Gishushu');
+  const [newLocation, setNewLocation] = useState('');
   const [newMusic, setNewMusic] = useState('Bruce Melodie — Katapilla');
   const [newTags, setNewTags] = useState<string[]>(['Coffee']);
   const [newPhotoUrls, setNewPhotoUrls] = useState<string[]>([]);
@@ -596,17 +588,14 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none resize-none"
             />
 
-            <select
+            <input
+              type="text"
               value={newLocation}
               onChange={(e) => setNewLocation(e.target.value)}
+              placeholder={t('posts.optionalLocation', { defaultValue: 'Optional location' })}
+              maxLength={120}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
-            >
-              {RWANDA_SPOTS.map((spot) => (
-                <option key={spot} value={spot}>
-                  📍 {spot}
-                </option>
-              ))}
-            </select>
+            />
 
             <select
               value={newMusic}
