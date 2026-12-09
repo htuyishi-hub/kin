@@ -1497,7 +1497,7 @@ components:
           enum: [Campus, City]
         primaryGoal:
           type: string
-          enum: [Marriage, Long-term partner, Long-term, open to short, Short-term, open to long, Short-term fun, New friends, Still figuring it out]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
         campusName:
           type: string
           nullable: true
