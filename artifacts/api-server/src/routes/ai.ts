@@ -4,17 +4,17 @@ import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 const router: IRouter = Router();
 
 const FALLBACK_EN_OPENERS = [
-  "Hey {{name}}! Question Coffee or Inzora Rooftop for a first vibe check? ☕",
-  "Okay {{name}}, important Kigali debate: brochette at Sundowner or gelato at Kimihurura? 😄",
+  "Hey {{name}}! What kind of place helps you feel most at ease when meeting someone new? ☕",
+  "Okay {{name}}, important question: a quiet conversation, an outdoor walk, or somewhere lively? 😄",
   "{{name}}, your energy stood out right away—how's your week treating you?",
-  "If we had 30 minutes free in Kigali right now, where are we going first?",
+  "If we had 30 minutes to spend together, what would make it memorable?",
 ];
 
 const FALLBACK_RW_OPENERS = [
-  "Muraho {{name}}! Ikawa yo muri Question Coffee cyangwa rooftop ya Inzora? ☕",
-  "{{name}}, ikibazo gikomeye i Kigali: brochette cyangwa gelato i Kimihurura? 😄",
+  "Muraho {{name}}! Ni hehe wumva wakwisanzurira mu guhura n umuntu mushya? ☕",
+  "{{name}}, wahitamo kuganira mutuje, gutembera hanze, cyangwa ahantu hari ibyishimo? 😄",
   "{{name}}, imbaraga zawe zanshimishije cyane—icyumweru cyawe kimeze gite?",
-  "Tubonye iminota 30 i Kigali ubu, twajya he mbere?",
+  "Iyo tugize iminota 30 yo kumarana, ni iki cyatuma iba myiza?",
 ];
 
 const FALLBACK_EN_COMEBACKS = [
@@ -41,8 +41,8 @@ router.post("/ai/wingman", requireAuth, async (req, res) => {
   if (geminiKey) {
     try {
       const prompt = lastMessage
-        ? `You are a charming, respectful dating wingman in Kigali, Rwanda. Write ONE short, natural, playful reply (max 18 words, no quotes) in ${isRw ? "Kinyarwanda" : "English"} responding to "${String(lastMessage).slice(0, 200)}" from ${shortName}.`
-        : `You are a charming, respectful dating wingman in Kigali, Rwanda. Write ONE short, warm, playful first-message opener (max 18 words, no quotes) in ${isRw ? "Kinyarwanda" : "English"} for ${shortName}.`;
+        ? `You are a charming, respectful dating wingman across different African communities. Write ONE short, natural, playful reply (max 18 words, no quotes) in ${isRw ? "Kinyarwanda" : "English"} responding to "${String(lastMessage).slice(0, 200)}" from ${shortName}.`
+        : `You are a charming, respectful dating wingman for an African-focused connection app. Write ONE short, warm, playful first-message opener (max 18 words, no quotes) in ${isRw ? "Kinyarwanda" : "English"} for ${shortName}.`;
 
       const apiRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
