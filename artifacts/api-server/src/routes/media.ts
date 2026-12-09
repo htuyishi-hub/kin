@@ -179,9 +179,9 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
   const buffer = Buffer.from(arrayBuffer);
 
   // Check size: cap 500 KB (512,000 bytes)
-  if (buffer.length > 500 * 1024) {
+  if (buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("profile-photos").remove([path]);
-    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 500 KB" });
+    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
     return;
   }
 
@@ -275,7 +275,7 @@ router.get("/media/photo/:photoId/url", requireAuth, async (req, res) => {
       .where(eq(profilesTable.id, userId))
       .limit(1);
 
-    if (!viewer || viewer.isVerified !== true || viewer.accountStatus !== "active" || viewer.profileActive === false || viewer.profilePaused === true) {
+    if (!viewer || viewer.accountStatus === "banned" || viewer.accountStatus === "suspended" || viewer.profileActive === false || viewer.profilePaused === true) {
       res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ACTIVE", message: "Active verified status required" });
       return;
     }
