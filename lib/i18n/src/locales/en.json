@@ -436,7 +436,8 @@
   },
   "safety": {
     "shareDateBestie": "🛡️ Share Date with Bestie",
-    "shareDateText": "Date with {{name}} at {{spot}} ({{time}}). Verified profile: {{link}}"
+    "shareDateText": "Date with {{name}} at {{spot}} ({{time}}). Profile link: {{link}}",
+    "agreedMeetingPlace": "the place we agreed to meet"
   },
   "nudge": {
     "sendNudge": "⚡ Nudge",
