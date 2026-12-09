@@ -116,6 +116,21 @@ function formatMessageTime(isoDateStr: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+async function getVideoDurationSeconds(file: File): Promise<number> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.src = objectUrl;
+    return await new Promise<number>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve(video.duration);
+      video.onerror = () => reject(new Error('Could not read this video.'));
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 interface Candidate {
   id: string;
   name: string;
@@ -1854,6 +1869,10 @@ export default function AppScreen() {
     setVideoUploadBusy(true);
     setManagedVideosError('');
     try {
+      const durationSeconds = await getVideoDurationSeconds(file);
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) {
+        throw new Error('Choose a video that is 30 seconds or shorter.');
+      }
       const request = await apiFetch('/media/video/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
