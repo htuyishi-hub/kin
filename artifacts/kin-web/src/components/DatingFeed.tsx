@@ -237,7 +237,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          photoUrls: newPhotoUrls,
+          photoUrls: newPhotos.map((photo) => photo.path),
           caption: newCaption.trim(),
           locationName: newLocation,
           tags: newTags,
@@ -254,7 +254,8 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
       } else {
         setCreateOpen(false);
         setNewCaption('');
-        setNewPhotoUrls([]);
+        newPhotos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+        setNewPhotos([]);
         window.alert(t('posts.pendingReview'));
         await loadFeed(0, false, locationFilter);
       }
@@ -602,19 +603,19 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
 
             {/* Up to 5 Photos */}
             <div className="flex items-center gap-2 overflow-x-auto py-1">
-              {newPhotoUrls.map((url, i) => (
+              {newPhotos.map((photo, i) => (
                 <div key={i} className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-[#21262D]">
-                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <img src={photo.previewUrl} alt="" className="w-full h-full object-cover" />
                   <button
                     type="button"
-                    onClick={() => setNewPhotoUrls((prev) => prev.filter((_, idx2) => idx2 !== i))}
+                    onClick={() => { URL.revokeObjectURL(photo.previewUrl); setNewPhotos((prev) => prev.filter((_, idx2) => idx2 !== i)); }}
                     className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px]"
                   >
                     ×
                   </button>
                 </div>
               ))}
-              {newPhotoUrls.length < 5 && (
+              {newPhotos.length < 5 && (
                 <label className="w-14 h-14 rounded-xl border-2 border-dashed border-[#30363D] flex flex-col items-center justify-center text-[#C9A84C] cursor-pointer shrink-0">
                   {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-5 h-5" />}
                   <input
@@ -684,7 +685,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
 
             <button
               type="button"
-              disabled={creating || newPhotoUrls.length === 0 || !newCaption.trim()}
+              disabled={creating || newPhotos.length === 0 || !newCaption.trim()}
               onClick={handleCreatePost}
               className="w-full py-2.5 rounded-full bg-[#C9A84C] text-[#0D1117] text-xs font-bold disabled:opacity-50 cursor-pointer"
             >
