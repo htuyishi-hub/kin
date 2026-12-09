@@ -82,22 +82,6 @@ const ALL_TAGS = [
   "art", "fitness", "technology", "community", "culture",
 ];
 
-const TRUST_LABELS: [number, string][] = [
-  [0,  "Building trust"],
-  [31, "Growing"],
-  [56, "Reliable"],
-  [76, "Active & Reliable"],
-  [90, "Highly Trusted"],
-];
-
-function trustLabel(score: number) {
-  let label = TRUST_LABELS[0]![1];
-  for (const [threshold, text] of TRUST_LABELS) {
-    if (score >= threshold) label = text;
-  }
-  return label;
-}
-
 function ProfileVoiceSection({
   voiceIntroPath,
   voiceIntroDurationMs,
