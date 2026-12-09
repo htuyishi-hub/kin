@@ -436,7 +436,8 @@
   },
   "safety": {
     "shareDateBestie": "🛡️ Menyesha Inshuti",
-    "shareDateText": "Ngiye guhura na {{name}} kuri {{spot}} ({{time}}). Profile yemejwe: {{link}}"
+    "shareDateText": "Ngiye guhura na {{name}} ahantu twemeranyije guhura ({{time}}). Umwirondoro: {{link}}",
+    "agreedMeetingPlace": "ahantu twemeranyije guhura"
   },
   "nudge": {
     "sendNudge": "⚡ Nudge",
