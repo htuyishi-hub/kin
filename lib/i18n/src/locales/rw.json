@@ -133,7 +133,8 @@
       "figuringItOut": "Ndacyatekereza icyo nshaka",
       "intentHint": "Ibyo uhisemo bidufasha gushyira imbere abantu bashobora guhuza nawe. Ntibikubuza kubona, gukunda cyangwa kuvugana n'abandi.",
       "photoHint": "Shyiraho nibura amafoto abiri agaragara neza. Ushobora kongeraho agera kuri atandatu.",
-      "minimumPhotos": "Hasabwa nibura amafoto abiri"
+      "minimumPhotos": "Hasabwa nibura amafoto abiri",
+      "personalDetailsRequired": "Uzuza amazina yawe, igitsina n'itariki y'amavuko mbere yo gukomeza."
     },
     "ur": {
       "step": "Intambwe ya 3 kuri 3",
