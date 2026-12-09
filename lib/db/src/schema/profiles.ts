@@ -47,7 +47,7 @@ export const profilesTable = pgTable("profiles", {
   registrationNumber: text("registration_number"),
   institutionVerified: boolean("institution_verified").default(false),
   verificationMethod: text("verification_method").$type<"ur_registry" | "community" | "invite" | null>(),
-  accountStatus: text("account_status").$type<"waitlisted" | "active" | "banned" | "suspended">().default("waitlisted"),
+  accountStatus: text("account_status").$type<"waitlisted" | "active" | "banned" | "suspended">().default("active"),
 
   // Feature flags
   proximityConsent: boolean("proximity_consent").default(false),
