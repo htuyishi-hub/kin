@@ -12,7 +12,7 @@ export type ProfileVideo = {
   createdAt: string;
 };
 
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 6 * 1024 * 1024;
 
 async function getSelectedVideoSize(asset: ImagePickerAsset): Promise<number | null> {
   if (typeof asset.fileSize === "number" && Number.isFinite(asset.fileSize)) return asset.fileSize;
@@ -45,7 +45,7 @@ export async function uploadProfileVideo(
 
   const selectedSize = await getSelectedVideoSize(asset);
   if (selectedSize !== null && (selectedSize <= 0 || selectedSize > MAX_VIDEO_BYTES)) {
-    throw new Error("Choose a video that is 25 MB or smaller.");
+    throw new Error("Choose a video that is 6 MB or smaller.");
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
@@ -59,7 +59,7 @@ export async function uploadProfileVideo(
     throw new Error(uploadInfo.message || "Could not prepare video upload.");
   }
 
-  // Send native videos from their file URI so a 25 MB clip is not expanded
+  // Send native videos from their file URI so a 6 MB clip is not expanded
   // into base64 and copied into the JavaScript heap.
   if (Platform.OS === "web") {
     const file = asset.file ?? await fetch(asset.uri).then((response) => {
@@ -67,7 +67,7 @@ export async function uploadProfileVideo(
       return response.blob();
     });
     if (!file || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
-      throw new Error("Choose a video that is 25 MB or smaller.");
+      throw new Error("Choose a video that is 6 MB or smaller.");
     }
     const storageResponse = await fetch(uploadInfo.uploadUrl, {
       method: "PUT",
