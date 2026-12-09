@@ -1673,16 +1673,6 @@ export default function ProfileScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.actionRow}
-            onPress={() => router.push("/(onboarding)/invite")}
-            activeOpacity={0.8}
-          >
-            <Feather name="user-plus" size={18} color={Colors.bone} />
-            <Text style={styles.actionText}>{t('profile.inviteFriends')}</Text>
-            <Feather name="chevron-right" size={16} color={Colors.boneGhost} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
             style={[styles.actionRow, { borderColor: Colors.danger + "44" }]}
             onPress={signOut}
             activeOpacity={0.8}
