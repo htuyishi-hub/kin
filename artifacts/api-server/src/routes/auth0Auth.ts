@@ -121,6 +121,7 @@ router.post("/auth/auth0", async (req, res) => {
           tokensRemaining: 0,
           profileActive: true,
           profilePaused: false,
+          accountStatus: "active",
           onboardingComplete: false,
         } as any)
         .returning();
@@ -138,6 +139,9 @@ router.post("/auth/auth0", async (req, res) => {
         email: userInfo.email ?? null,
         lastActive: new Date(),
       };
+      if (profile.accountStatus !== "banned" && profile.accountStatus !== "suspended") {
+        updates["accountStatus"] = "active";
+      }
       if (!profile.inviteCode) {
         updates["inviteCode"] = generateInviteCode();
       }
