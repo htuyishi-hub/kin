@@ -398,7 +398,7 @@ async function getMembership(groupId: string, userId: string) {
   return membership ?? null;
 }
 
-// GET /group-dating/discover — active groups in the member's city, excluding own groups and prior decisions.
+// GET /group-dating/discover — active groups across regions, excluding own groups and prior decisions.
 router.get("/group-dating/discover", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { profile, error } = await getEligibleProfile(userId);
@@ -480,10 +480,6 @@ router.post("/group-dating/groups/:groupId/like", requireAuth, async (req, res) 
   if (fromCount < (fromGroup[0].groupType === "pair" ? 2 : 3) || toCount < (toGroup[0].groupType === "pair" ? 2 : 3)) {
     res.status(409).json({ error: "conflict", code: "GROUP_NOT_READY", message: "Invite your group members before discovering or liking other groups." }); return;
   }
-  if (fromGroup[0].city.toLowerCase() !== toGroup[0].city.toLowerCase()) {
-    res.status(400).json({ error: "bad_request", code: "GROUPS_MUST_SHARE_CITY" }); return;
-  }
-
   const result = await db.transaction(async (tx) => {
     // Lock both group rows in a stable order. Reciprocal likes submitted at the
     // same time must serialize so the second transaction sees the first like.
