@@ -487,8 +487,8 @@ export async function verifyEmailOtp(
   const normalized = email.trim().toLowerCase();
   const cleanToken = token.trim();
 
-  if (!isValid) {
-    return { success: false, error: 'Enter a valid international phone number, including its country code.' };
+  if (!isValidEmail(normalized)) {
+    return { success: false, error: 'Enter a valid email address.' };
   }
   if (!cleanToken || cleanToken.length !== 6) {
     return {
