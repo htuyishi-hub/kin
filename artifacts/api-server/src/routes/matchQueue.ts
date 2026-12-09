@@ -190,7 +190,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   const visibleCandidates = candidates.filter((c) => {
     const candidateIntent = c.intentClass ?? c.primaryIntent;
     const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
-    if (marriageOnly && !isMarriageIntent(candidateIntent)) return false;
+    // Intent is displayed as a profile badge; it never excludes a person from discovery.
     if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
     if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
