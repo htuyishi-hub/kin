@@ -407,6 +407,9 @@ export default function DiscoverScreen() {
 
       <View style={styles.discoveryIntro}>
         <View>
+          <Text style={{ color: Colors.trust, fontSize: 9, letterSpacing: 1.6, fontFamily: "Inter_700Bold", marginBottom: 4 }}>
+            {t("brand.africanFocused")}
+          </Text>
           <Text style={styles.discoveryTitle}>{t("discover.tabTitle")}</Text>
           <Text style={styles.discoverySubtitle}>{t("discover.subtitle")}</Text>
         </View>
