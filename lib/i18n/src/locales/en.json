@@ -177,7 +177,11 @@
     "share": "Share Invite Link",
     "previewDiscovery": "Preview Discovery",
     "earlyAccessTitle": "Early access — you're in",
-    "enterKin": "Enter kinn"
+    "enterKin": "Enter kinn",
+    "accountReady": "Your KINN account is ready",
+    "accountReadyDescription": "You can now discover people and build meaningful connections.",
+    "accountUnavailable": "This account is currently unavailable",
+    "contactSupport": "If you believe this is a mistake, contact KINN support."
   },
   "intent": {
     "marriage": "💍 Marriage",
