@@ -330,10 +330,15 @@ export default function AppScreen() {
     if (!response.ok) throw new Error('PROFILE_FETCH_FAILED');
     const data = await response.json();
     setMarriageProfile(data);
-    setAccountStatus(data.accountStatus ?? data.account_status ?? 'active');
-    setIsSelfieVerified(Boolean(data.isVerified || data.verificationStatus === 'verified'));
+    const nextAccountStatus = data.accountStatus ?? data.account_status ?? 'active';
+    setAccountStatus(nextAccountStatus);
+    setIsSelfieVerified(Boolean(data.isVerified || data.selfieStatus === 'verified'));
     setIsIncognito(Boolean(data.isIncognito));
-  }, [token]);
+    const photoCount = Number(data.photoCount ?? data.photo_count ?? 0);
+    if (nextAccountStatus !== 'banned' && (photoCount < 2 || !data.onboardingComplete)) {
+      setLocation('/onboarding/occupation');
+    }
+  }, [token, setLocation]);
 
   useEffect(() => {
     if (!token) {
