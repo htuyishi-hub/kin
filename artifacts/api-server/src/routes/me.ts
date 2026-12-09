@@ -18,12 +18,6 @@ const router = Router();
 function mapProfile(p: typeof profilesTable.$inferSelect) {
   const isVerified = p.selfieStatus === "verified";
 
-  const isVerifiedActive =
-    isVerified &&
-    (p.accountStatus === "active" || (!p.accountStatus && isVerified)) &&
-    p.profileActive !== false &&
-    p.profilePaused !== true;
-
   return {
     id: p.id,
     phoneNumber: p.phoneNumber,
@@ -38,11 +32,9 @@ function mapProfile(p: typeof profilesTable.$inferSelect) {
     city: p.city ?? null,
     district: p.district ?? null,
     primaryIntent: p.primaryIntent ?? null,
-    vouchCount: p.vouchCount ?? 0,
     goldenBidsRemaining: p.goldenBidsRemaining ?? 0,
-    inviteCode: isVerifiedActive ? p.inviteCode ?? null : null,
+    inviteCode: p.inviteCode ?? null,
     inviteCount: p.inviteCount ?? 0,
-    invitedByProfile: p.invitedByProfile ?? null,
     isVerified,
     verificationStatus: (p as any).verificationStatus ?? "none",
     selfieStatus: p.selfieStatus ?? "none",
