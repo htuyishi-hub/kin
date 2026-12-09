@@ -272,12 +272,17 @@ export default function AppScreen() {
   const [likeRequestSentIds, setLikeRequestSentIds] = useState<Set<string>>(new Set());
   const [profileSection, setProfileSection] = useState<'overview' | 'media' | 'settings' | 'edit' | 'discovery' | 'privacy' | 'preferences' | 'account' | 'preview' | 'verification' | 'membership'>('overview');
   const [managedPhotos, setManagedPhotos] = useState<any[]>([]);
+  const [managedVideos, setManagedVideos] = useState<any[]>([]);
+  const [managedVideosLoading, setManagedVideosLoading] = useState(false);
+  const [managedVideosError, setManagedVideosError] = useState("");
+  const [videoUploadBusy, setVideoUploadBusy] = useState(false);
   const [profileMediaTab, setProfileMediaTab] = useState<'photos' | 'videos'>('photos');
   const [managedPhotosLoading, setManagedPhotosLoading] = useState(false);
   const [managedPhotosError, setManagedPhotosError] = useState('');
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [photoOrderBusy, setPhotoOrderBusy] = useState(false);
   const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const profileVideoInputRef = useRef<HTMLInputElement | null>(null);
   const [chatMessages, setChatMessages] = useState<WebChatMessage[]>([]);
   const openingMessages = chatMessages.filter((message) => message.promptKey === 'opening_message');
   const isOpeningStage = Boolean(selectedMatch && openingMessages.length < 2 && (!selectedMatch.firstMessageSent || openingMessages.length > 0));
@@ -1792,7 +1797,10 @@ export default function AppScreen() {
   const orderedManagedPhotos = [...managedPhotos].sort((a: any, b: any) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)) || Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 
   useEffect(() => {
-    if (token && activeTab === 'profile') void refreshManagedPhotos();
+    if (token && activeTab === 'profile') {
+      void refreshManagedPhotos();
+      void refreshManagedVideos();
+    }
   }, [token, activeTab]);
 
   async function refreshManagedPhotos() {
@@ -1814,10 +1822,81 @@ export default function AppScreen() {
     finally { setManagedPhotosLoading(false); }
   }
 
+
+  async function refreshManagedVideos() {
+    if (!token) return;
+    setManagedVideosLoading(true);
+    setManagedVideosError("");
+    try {
+      const response = await apiFetch('/media/videos/me', { headers: { Authorization: "Bearer " + token } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not load your videos.');
+      setManagedVideos(Array.isArray(data.videos) ? data.videos : []);
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Could not load your videos.');
+    } finally {
+      setManagedVideosLoading(false);
+    }
+  }
+
+  async function handleProfileVideoUpload(file?: File) {
+    if (!file || !token) return;
+    const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+    if (!allowedTypes.includes(file.type)) { setManagedVideosError('Choose an MP4, MOV or WebM video.'); return; }
+    if (file.size > 6 * 1024 * 1024) { setManagedVideosError('Video must be 6 MB or smaller.'); return; }
+    if (managedVideos.length >= 6) { setManagedVideosError('You can upload up to six videos.'); return; }
+    setVideoUploadBusy(true);
+    setManagedVideosError('');
+    try {
+      const request = await apiFetch('/media/video/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
+        body: JSON.stringify({ mimeType: file.type }),
+      });
+      const upload = await request.json().catch(() => ({}));
+      if (!request.ok) throw new Error(upload.message || 'Could not start video upload.');
+      const uploaded = await fetch(upload.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error('Video upload failed. Please try again.');
+      const confirm = await apiFetch('/media/video/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
+        body: JSON.stringify({ path: upload.path, mimeType: file.type, caption: '' }),
+      });
+      const result = await confirm.json().catch(() => ({}));
+      if (!confirm.ok) throw new Error(result.message || 'Could not finalize the uploaded video.');
+      await refreshManagedVideos();
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Video upload failed.');
+    } finally {
+      setVideoUploadBusy(false);
+      if (profileVideoInputRef.current) profileVideoInputRef.current.value = '';
+    }
+  }
+
+  async function handleDeleteProfileVideo(videoId: string) {
+    if (!token || !window.confirm('Delete this video permanently?')) return;
+    setManagedVideosError('');
+    try {
+      const response = await apiFetch('/media/video/' + encodeURIComponent(videoId), {
+        method: 'DELETE',
+        headers: { Authorization: "Bearer " + token },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || 'Could not delete this video.');
+      setManagedVideos((current) => current.filter((video: any) => video.id !== videoId));
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Could not delete this video.');
+    }
+  }
+
   async function handleProfilePhotoUpload(file?: File) {
     if (!file || !token) return;
     if (file.type !== 'image/jpeg') { setManagedPhotosError('Choose a JPEG image.'); return; }
-    if (file.size > 500 * 1024) { setManagedPhotosError('Photo must be 500 KB or smaller.'); return; }
+    if (file.size > 2 * 1024 * 1024) { setManagedPhotosError('Photo must be 2 MB or smaller.'); return; }
     setPhotoUploadBusy(true); setManagedPhotosError('');
     try {
       const usedSlots = new Set(managedPhotos.map((photo: any) => Number(photo.sortOrder ?? 0)));
@@ -5031,20 +5110,28 @@ export default function AppScreen() {
                         </div>)}
                       </div>
                       {!managedPhotosLoading && managedPhotos.length === 0 && <p className="text-center text-sm text-[#B7B4AC] py-8">No photos uploaded yet.</p>}
-                      <p className="text-[11px] text-[#8B949E]">Add up to six JPEG photos (500 KB maximum each). Keep at least two photos on your profile; one will be your primary photo.</p>
+                      <p className="text-[11px] text-[#8B949E]">Add up to six JPEG photos (2 MB maximum each). Keep at least two photos on your profile; one will be your primary photo.</p>
                     </>
                   ) : (
                     <div className="rounded-2xl border border-[#FFC629]/35 bg-[#1D1D1D] p-4 flex flex-col gap-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-[#FFC629]/10 flex items-center justify-center"><Play className="w-5 h-5 text-[#FFC629]" /></div>
-                        <div className="min-w-0"><h3 className="text-sm font-bold text-[#F7F5EF]">Profile videos</h3><p className="text-[11px] text-[#FFC629] font-semibold">Storage preparation in progress</p></div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0"><h3 className="text-sm font-bold text-[#F7F5EF]">Profile videos</h3><p className="text-[11px] text-[#B7B4AC]">Up to six short clips on your profile.</p></div>
+                        <input ref={profileVideoInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(event) => void handleProfileVideoUpload(event.target.files?.[0])} />
+                        <button type="button" onClick={() => profileVideoInputRef.current?.click()} disabled={videoUploadBusy || managedVideos.length >= 6} className="rounded-xl bg-[#E94057] text-white px-4 py-2 text-xs font-bold disabled:opacity-50">{videoUploadBusy ? 'Uploading…' : 'Add video'}</button>
                       </div>
-                      <p className="text-xs leading-5 text-[#D1D5DB]">Video uploads are not available yet. We are preparing secure video storage, playback, moderation and deletion support before enabling this feature.</p>
-                      <div className="rounded-xl bg-[#101010]/70 border border-[#30363D] p-3">
-                        <p className="text-[11px] font-semibold text-[#F7F5EF] mb-1">Storage provider</p>
-                        <p className="text-[11px] leading-5 text-[#B7B4AC]">Google Drive is being evaluated as one possible option. It is not connected yet, and no videos are stored there through KINN today.</p>
+                      {managedVideosError && <p role="alert" className="text-xs text-[#FF6B6B]">{managedVideosError}</p>}
+                      {managedVideosLoading && <p className="text-xs text-[#B7B4AC]">Loading your videos…</p>}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {managedVideos.map((video: any) => <div key={video.id} className="rounded-xl overflow-hidden border border-[#30363D] bg-[#101010]">
+                          {video.url ? <video src={video.url} controls playsInline preload="metadata" className="w-full aspect-video bg-black" /> : <div className="aspect-video flex items-center justify-center text-xs text-[#B7B4AC]">Video preview unavailable</div>}
+                          <div className="p-2 flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-[#B7B4AC]">{(Number(video.fileSizeBytes || 0) / (1024 * 1024)).toFixed(1)} MB</span>
+                            <button type="button" onClick={() => void handleDeleteProfileVideo(video.id)} className="text-xs font-semibold text-[#FF6B6B]">Delete</button>
+                          </div>
+                        </div>)}
                       </div>
-                      <button type="button" disabled className="w-full rounded-xl border border-[#3B424C] py-3 text-xs font-bold text-[#8B949E] cursor-not-allowed">Video uploads coming later</button>
+                      {!managedVideosLoading && managedVideos.length === 0 && <p className="text-center text-sm text-[#B7B4AC] py-5">No videos uploaded yet.</p>}
+                      <p className="text-[11px] leading-5 text-[#8B949E]">MP4, MOV or WebM · 30 seconds · 6 MB maximum per video.</p>
                     </div>
                   )}
                 </section>
