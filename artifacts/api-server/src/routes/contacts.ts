@@ -6,14 +6,14 @@ import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 const router = Router();
 
 export function normalizePhoneNumber(raw: string): string {
-  const cleaned = raw.trim().replace(/[\\s\\-().]/g, "");
+  const cleaned = raw.trim().replace(/[\s().-]/g, "");
   if (!cleaned) return "";
   // Preserve historic Rwanda local form so existing block-list entries keep matching.
   if (cleaned.startsWith("+250") && cleaned.length >= 12) return "0" + cleaned.slice(4);
   if (cleaned.startsWith("250") && cleaned.length >= 12) return "0" + cleaned.slice(3);
   const international = cleaned.startsWith("+") ? cleaned : cleaned.startsWith("00") ? "+" + cleaned.slice(2) : "";
   if (international) {
-    const digits = international.slice(1).replace(/\\D/g, "");
+    const digits = international.slice(1).replace(/\D/g, "");
     return digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? "+" + digits : "";
   }
   const digits = cleaned.replace(/\\D/g, "");
