@@ -77,7 +77,7 @@ export default function OccupationScreen() {
       }
       setPhotosLoading(true);
       try {
-        const response = await fetch(API_URL + "/me/photos", {
+        const response = await fetch(API_URL + "/api/me/photos", {
           headers: { Authorization: "Bearer " + token },
         });
         if (!response.ok) throw new Error("PHOTOS_LOAD_FAILED");
