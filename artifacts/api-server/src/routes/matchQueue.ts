@@ -342,7 +342,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       firstName,
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
       location,
-      areaName: (c as any).neighborhoodName ?? c.district ?? c.campusName ?? c.city ?? "Kigali",
+      areaName: (c as any).neighborhoodName ?? c.district ?? c.campusName ?? c.city ?? "Your area",
       distanceKm: roundedDistanceKm,
       campusName: c.campusName ?? c.campus ?? null,
       city: c.city ?? null,
@@ -416,7 +416,7 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
       id: c.id,
       firstName: c.fullName?.trim().split(" ")[0] ?? "kinn Member",
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
-      location: c.campusName ?? c.city ?? "Kigali",
+      location: c.campusName ?? c.city ?? "Your area",
       primaryIntent: c.primaryIntent ?? "Serious",
       isVerified: c.selfieStatus === "verified",
       photos: pMap.get(c.id) ?? [],
@@ -449,7 +449,7 @@ router.get("/deck/second-chance", requireAuth, async (req, res) => {
     rows.map((r) => ({
       id: r.id,
       firstName: r.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      location: r.campusName ?? r.city ?? "Kigali",
+      location: r.campusName ?? r.city ?? "Your area",
     }))
   );
 });
