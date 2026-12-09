@@ -36,7 +36,25 @@ function isMarriageIntent(intent: string | null | undefined): boolean {
 }
 
 function normalizeIntent(intent: string | null | undefined): string {
-  return (intent ?? "").trim().toLowerCase().replace(/[,_-]+/g, " ").replace(/\s+/g, " ");
+  const normalized = (intent ?? "").trim().toLowerCase().replace(/[,_-]+/g, " ").replace(/\s+/g, " ");
+  // Map historical values into the current KINN intent vocabulary.
+  if (normalized === "serious") return "long term partner";
+  if (normalized === "casual") return "short term fun";
+  return normalized;
+}
+
+function displayIntent(intent: string | null | undefined): string {
+  const normalized = normalizeIntent(intent);
+  const labels: Record<string, string> = {
+    marriage: "Marriage",
+    "long term partner": "Long-term partner",
+    "long term open to short": "Long-term, open to short",
+    "short term open to long": "Short-term, open to long",
+    "short term fun": "Short-term fun",
+    "new friends": "New friends",
+    "still figuring it out": "Still figuring it out",
+  };
+  return labels[normalized] ?? (intent?.trim() || "Still figuring it out");
 }
 
 function intentCompatibilityScore(viewerIntent: string | null | undefined, candidateIntent: string | null | undefined): number {
@@ -352,7 +370,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
-    const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
+    const candidateIntent = displayIntent(c.intentClass ?? c.primaryIntent);
     const isVerified = c.selfieStatus === "verified";
     // Only the front-camera identity review can produce the identity-verified badge.
     const profileBadges = [
