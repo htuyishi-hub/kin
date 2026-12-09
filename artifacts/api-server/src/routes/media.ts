@@ -161,7 +161,7 @@ router.post("/media/video/upload-url", requireAuth, async (req, res) => {
   }
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
-      profile.profileActive === false || profile.profilePaused === true) {
+      profile.profileActive === false || profile.profilePaused === true || !isAdult(profile.dateOfBirth)) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
   }
@@ -202,7 +202,7 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
   }
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
-      profile.profileActive === false || profile.profilePaused === true) {
+      profile.profileActive === false || profile.profilePaused === true || !isAdult(profile.dateOfBirth)) {
     await admin.storage.from(VIDEO_BUCKET).remove([path]);
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
     return;
@@ -384,7 +384,8 @@ router.post("/media/photo/upload-url", requireAuth, async (req, res) => {
     userProfile.accountStatus === "banned" ||
     userProfile.accountStatus === "suspended" ||
     userProfile.profileActive === false ||
-    userProfile.profilePaused === true
+    userProfile.profilePaused === true ||
+    !isAdult(userProfile.dateOfBirth)
   ) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE", message: "Account must be active" });
     return;
@@ -467,6 +468,7 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
     accountStatus: profilesTable.accountStatus,
     profileActive: profilesTable.profileActive,
     profilePaused: profilesTable.profilePaused,
+    dateOfBirth: profilesTable.dateOfBirth,
   }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
   if (!profile || profile.accountStatus === "banned" || profile.accountStatus === "suspended" ||
       profile.profileActive === false || profile.profilePaused === true) {
