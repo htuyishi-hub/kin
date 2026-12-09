@@ -64,7 +64,7 @@ export function StoriesBar() {
   const [replyText, setReplyText] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState("");
-  const [locationName, setLocationName] = useState("Kigali");
+  const [locationName, setLocationName] = useState("");
   const [posting, setPosting] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [viewers, setViewers] = useState<StoryViewerItem[]>([]);
@@ -298,7 +298,7 @@ export function StoriesBar() {
             <TextInput
               value={locationName}
               onChangeText={setLocationName}
-              placeholder="Kimihurura"
+              placeholder={t("stories.locationOptional")}
               placeholderTextColor={Colors.boneGhost}
               style={{ backgroundColor: Colors.ink, color: Colors.bone, borderRadius: 10, padding: 10, fontSize: 13 }}
             />
