@@ -65,6 +65,7 @@ export type TeaserCandidate = {
   occupation?: string | null;
   isVerified?: boolean;
   photos: string[];
+  photoIds?: string[];
   primaryPhotoPath?: string | null;
   is_golden_bid?: boolean;
   incoming_reaction?: "campus" | "coffee" | "serious" | null;
@@ -92,9 +93,11 @@ interface TeaserSwipeDeckProps {
 
 function TeaserCardImage({
   photoRef,
+  photoId,
   style,
 }: {
   photoRef: string | null | undefined;
+  photoId?: string | null;
   style: any;
 }) {
   const [uri, setUri] = useState<string | null>(() => {
@@ -104,6 +107,11 @@ function TeaserCardImage({
   });
 
   const loadUrl = async (forceRefresh = false) => {
+    if (photoId) {
+      const signed = await getPhotoSignedUrl(photoId, forceRefresh);
+      if (signed) setUri(signed);
+      return;
+    }
     if (!photoRef) {
       setUri(null);
       return;
@@ -118,7 +126,7 @@ function TeaserCardImage({
 
   useEffect(() => {
     loadUrl();
-  }, [photoRef]);
+  }, [photoRef, photoId]);
 
   if (!uri) {
     return (
@@ -469,6 +477,7 @@ export function TeaserSwipeDeck({
       ? [currentCandidate.primaryPhotoPath]
       : [];
   const currentPhotoUrl = photos[photoIndex] ?? currentCandidate.primaryPhotoPath;
+  const currentPhotoId = currentCandidate.photoIds?.[photoIndex] ?? currentCandidate.photoIds?.[0] ?? null;
   const isGoldenBid = Boolean(currentCandidate.is_golden_bid);
   const intentRaw = (currentCandidate.primaryIntent || currentCandidate.intent_class || "").toLowerCase();
   const intentBadgeText = intentRaw.includes("marriage")
@@ -484,6 +493,7 @@ export function TeaserSwipeDeck({
         <View style={[styles.card, styles.nextCard]}>
           <TeaserCardImage
             photoRef={nextCandidate.photos[0] ?? nextCandidate.primaryPhotoPath}
+            photoId={nextCandidate.photoIds?.[0] ?? null}
             style={styles.cardImage}
           />
           <View style={styles.cardOverlay}>
@@ -505,6 +515,7 @@ export function TeaserSwipeDeck({
         >
           <TeaserCardImage
             photoRef={currentPhotoUrl}
+            photoId={currentPhotoId}
             style={styles.cardImage}
           />
 
