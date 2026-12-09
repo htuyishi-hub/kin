@@ -805,7 +805,8 @@
     "webCaptureNotice": "Screenshots ntizifunzwe kuri web",
     "likes": "abakunze",
     "characterCount": "{{count}}/200",
-    "optionalLocation": "Ahantu (si ngombwa)"
+    "optionalLocation": "Ahantu (si ngombwa)",
+    "photoRequired": "Ongeraho nibura ifoto imwe mbere yo gutangaza."
   },
   "moderation": {
     "title": "Igenzura ry'umuryango",
