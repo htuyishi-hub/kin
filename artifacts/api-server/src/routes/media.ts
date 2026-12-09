@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, reportsTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, reportsTable, hiddenProfilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
@@ -84,12 +84,19 @@ router.get("/media/videos/:profileId", requireAuth, async (req, res) => {
     return;
   }
 
-  const [blocked] = await db.select({ id: reportsTable.id }).from(reportsTable)
-    .where(or(
-      and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, profileId)),
-      and(eq(reportsTable.reporterId, profileId), eq(reportsTable.reportedId, viewerId)),
-    )).limit(1);
-  if (blocked) {
+  const [blocked, hidden] = await Promise.all([
+    db.select({ id: reportsTable.id }).from(reportsTable)
+      .where(or(
+        and(eq(reportsTable.reporterId, viewerId), eq(reportsTable.reportedId, profileId)),
+        and(eq(reportsTable.reporterId, profileId), eq(reportsTable.reportedId, viewerId)),
+      )).limit(1),
+    db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable)
+      .where(or(
+        and(eq(hiddenProfilesTable.userId, viewerId), eq(hiddenProfilesTable.hiddenUserId, profileId)),
+        and(eq(hiddenProfilesTable.userId, profileId), eq(hiddenProfilesTable.hiddenUserId, viewerId)),
+      )).limit(1),
+  ]);
+  if (blocked.length > 0 || hidden.length > 0) {
     res.status(403).json({ error: "forbidden", code: "PROFILE_UNAVAILABLE" });
     return;
   }
