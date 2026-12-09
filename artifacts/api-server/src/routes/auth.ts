@@ -177,8 +177,10 @@ router.post("/auth/verify-otp", async (req, res) => {
         status: "accepted",
         acceptedAt: new Date(),
       });
+      const [inviterProfile] = await db.select({ inviteCount: profilesTable.inviteCount })
+        .from(profilesTable).where(eq(profilesTable.id, inviterId)).limit(1);
       await db.update(profilesTable)
-        .set({ inviteCount: sql`COALESCE(${profilesTable.inviteCount}, 0) + 1` } as any)
+        .set({ inviteCount: (inviterProfile?.inviteCount ?? 0) + 1 } as any)
         .where(eq(profilesTable.id, inviterId));
     }
   } else {
