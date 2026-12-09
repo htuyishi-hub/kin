@@ -32,7 +32,7 @@ export default function IndexScreen() {
       return;
     }
 
-    if ((profile as any)?.accountStatus === "banned" || (profile as any)?.account_status === "banned") {
+    if (["banned", "suspended"].includes(String((profile as any)?.accountStatus ?? (profile as any)?.account_status ?? ""))) {
       router.replace("/(onboarding)/appeal");
       return;
     }
