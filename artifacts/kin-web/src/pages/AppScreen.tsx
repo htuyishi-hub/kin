@@ -73,10 +73,14 @@ function formatShortName(fullName: string | null | undefined): string {
 }
 
 function getIntentBadgeLabel(intent: string | null | undefined, t: (k: string) => string): string {
-  const val = (intent || '').toLowerCase();
-  if (val.includes('marriage')) return t('intent.marriage');
-  if (val.includes('casual')) return t('intent.casual');
-  return t('intent.serious');
+  const val = (intent || '').toLowerCase().replace(/[_-]+/g, ' ');
+  if (val.includes('marriage')) return t('onboarding.occupation.seriousMarriage');
+  if (val === 'serious' || val.includes('long term partner')) return t('onboarding.occupation.longTerm');
+  if (val.includes('long term') && val.includes('short')) return t('onboarding.occupation.longTermOpenShort');
+  if (val.includes('short term') && val.includes('long')) return t('onboarding.occupation.shortTermOpenLong');
+  if (val === 'casual' || val.includes('short term fun')) return t('onboarding.occupation.casualDating');
+  if (val.includes('new friends')) return t('onboarding.occupation.newFriends');
+  return t('onboarding.occupation.figuringItOut');
 }
 
 function getDateKey(isoDateStr: string): string {
@@ -2860,7 +2864,7 @@ export default function AppScreen() {
               location: c.location || c.campusName || c.city || t('location.yourArea'),
               occupation: c.occupation || '',
               isVerified: Boolean(c.isVerified),
-              intent: c.primaryIntent || c.intent_class || 'Serious',
+              intent: c.primaryIntent || c.intent_class || 'Still figuring it out',
               photoUrl: photos[0] || '/images/couple1.jpg',
               photos,
               bio: c.bio ?? null,
