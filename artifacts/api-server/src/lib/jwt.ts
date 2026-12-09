@@ -1,13 +1,10 @@
 import jwt from "jsonwebtoken";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+// Only use a legacy signing secret when an operator explicitly configures it.
+// Never keep a retired key hard-coded in the server after Supabase revokes it.
+const SUPABASE_JWT_SECRET = process.env["SUPABASE_JWT_SECRET"];
 const SESSION_SECRET = process.env["SESSION_SECRET"] ?? "kin-dev-secret-please-change";
-const SUPABASE_JWT_SECRET =
-  process.env["SUPABASE_JWT_SECRET"] ??
-  "1FPSMZJruq4dTuQvqwMamp/UwMC9G8k89C/EuxEkzJndV/0nZrKBR3yWd9vOMg4wFW6MYW3p7DPEINAStv0/cg==";
-
-const DEFAULT_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxeGpseHhpZ3dsZmdwZWl0eWh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5MTEzNjYsImV4cCI6MjA5NzQ4NzM2Nn0.svKanL9cQ2R8cGQ1Zoajf-jdrAWY1owh5J6bdT1BH10";
 
 let authClient: SupabaseClient | null = null;
 
@@ -15,9 +12,14 @@ function getSupabaseAuthClient(): SupabaseClient {
   if (!authClient) {
     const url = process.env["SUPABASE_URL"] || "https://aqxjlxxigwlfgpeityhz.supabase.co";
     const key =
+      process.env["SUPABASE_SECRET_KEY"] ||
       process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
+      process.env["SUPABASE_PUBLISHABLE_KEY"] ||
       process.env["SUPABASE_ANON_KEY"] ||
-      DEFAULT_ANON_KEY;
+      process.env["EXPO_PUBLIC_SUPABASE_ANON_KEY"];
+    if (!key) {
+      throw new Error("Supabase API key is not configured for token verification");
+    }
     authClient = createClient(url, key, {
       auth: {
         persistSession: false,
@@ -66,22 +68,24 @@ function isSupabaseUserClaims(decoded: any): boolean {
 }
 
 export function verifyToken(token: string): VerifiedUser {
-  // 1. Verify with the legacy Supabase JWT secret while legacy HS256 tokens remain in use.
-  try {
-    const decoded = jwt.verify(token, SUPABASE_JWT_SECRET) as any;
-    const user = extractUserFromDecoded(decoded);
-    if (user) return user;
-  } catch {
-    // Continue to the base64-decoded legacy secret and local session secret.
-  }
+  // 1. Verify with a legacy Supabase JWT secret only if it is explicitly configured.
+  if (SUPABASE_JWT_SECRET) {
+    try {
+      const decoded = jwt.verify(token, SUPABASE_JWT_SECRET) as any;
+      const user = extractUserFromDecoded(decoded);
+      if (user) return user;
+    } catch {
+      // Continue to the base64-decoded legacy secret and local session secret.
+    }
 
-  // 1b. Some deployments store the legacy secret in base64 form.
-  try {
-    const decoded = jwt.verify(token, Buffer.from(SUPABASE_JWT_SECRET, "base64")) as any;
-    const user = extractUserFromDecoded(decoded);
-    if (user) return user;
-  } catch {
-    // Continue to local session verification.
+    // Some deployments store the legacy secret in base64 form.
+    try {
+      const decoded = jwt.verify(token, Buffer.from(SUPABASE_JWT_SECRET, "base64")) as any;
+      const user = extractUserFromDecoded(decoded);
+      if (user) return user;
+    } catch {
+      // Continue to local session verification.
+    }
   }
 
   // 2. Verify KINN-issued session tokens.
@@ -97,15 +101,15 @@ export function verifyToken(token: string): VerifiedUser {
 }
 
 export async function verifyTokenAsync(token: string): Promise<VerifiedUser> {
-  // Preserve fast verification for existing legacy Supabase and KINN session tokens.
+  // Preserve fast verification for explicitly configured legacy and KINN session tokens.
   try {
     return verifyToken(token);
   } catch {
     // Supabase's asymmetric signing keys cannot be verified with the retired JWT secret.
   }
 
-  // getClaims verifies the JWT against Supabase's JWKS endpoint when asymmetric
-  // signing keys are enabled, and uses the Auth service for symmetric keys.
+  // getClaims verifies against Supabase's JWKS endpoint when asymmetric signing
+  // keys are enabled, and uses the Auth service for symmetric signing keys.
   try {
     const client = getSupabaseAuthClient();
     const { data, error } = await client.auth.getClaims(token);
