@@ -444,7 +444,7 @@ router.post("/media/photo/upload-url", requireAuth, async (req, res) => {
     path,
     slotIndex,
     isPrimary: slotIndex === 0,
-    expiresIn: 120,
+    expiresIn: 7200,
   });
 });
 
