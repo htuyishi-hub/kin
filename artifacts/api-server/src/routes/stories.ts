@@ -107,7 +107,7 @@ router.get("/stories", requireAuth, async (req, res) => {
         isOwn: r.userId === callerId,
         displayName: r.fullName?.trim().split(" ")[0] ?? "kinn Member",
         avatarUrl: avatarMap.get(r.userId) ?? r.mediaUrl,
-        isVerified: Boolean(r.isVerified || r.verificationStatus === "verified"),
+        isVerified: r.selfieStatus === "verified",
         facultyFlair: r.facultyFlair ?? null,
         stories: [],
       });
@@ -162,7 +162,7 @@ router.post("/stories", requireAuth, async (req, res) => {
       userId,
       mediaUrl: resolvedUrl,
       caption: caption?.trim().slice(0, 140) || null,
-      locationName: locationName?.trim().slice(0, 60) || "Kigali",
+      locationName: locationName?.trim().slice(0, 60) || "Across KINN",
       expiresAt,
     })
     .returning();
