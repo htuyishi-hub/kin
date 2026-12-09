@@ -14,6 +14,8 @@ const router = Router();
 
 function mapProfile(p: typeof profilesTable.$inferSelect) {
   const isVerified = p.selfieStatus === "verified";
+  const rawIntent = p.primaryIntent ?? p.intentClass ?? null;
+  const primaryIntent = rawIntent === "Serious" ? "Long-term partner" : rawIntent === "Casual" ? "Short-term fun" : rawIntent;
 
   return {
     id: p.id,
@@ -28,12 +30,12 @@ function mapProfile(p: typeof profilesTable.$inferSelect) {
     hostelName: p.hostelName ?? null,
     city: p.city ?? null,
     district: p.district ?? null,
-    primaryIntent: p.primaryIntent ?? null,
+    primaryIntent,
     goldenBidsRemaining: p.goldenBidsRemaining ?? 0,
     inviteCode: p.inviteCode ?? null,
     inviteCount: p.inviteCount ?? 0,
     isVerified,
-    verificationStatus: (p as any).verificationStatus ?? "none",
+    verificationStatus: p.selfieStatus ?? "none",
     selfieStatus: p.selfieStatus ?? "none",
     isIncognito: Boolean((p as any).isIncognito ?? false),
     discoverySnoozedUntil: p.discoverySnoozedUntil ? new Date(p.discoverySnoozedUntil).toISOString() : null,
