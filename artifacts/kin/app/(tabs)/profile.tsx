@@ -714,7 +714,7 @@ export default function ProfileScreen() {
       const uploadRes = await fetch(uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": "image/jpeg" },
-        body: bytes,
+        body: bytes as unknown as BodyInit,
       });
       if (!uploadRes.ok) throw new Error("SELFIE_UPLOAD_FAILED");
 
