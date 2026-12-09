@@ -8,7 +8,6 @@ import { useTranslation } from '@workspace/i18n';
 import { Colors } from '../constants/colors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN : 'https://kin-x81d.onrender.com');
-const API_BASE_URL = API_URL.replace(/\/+$/, '') + '/api';
 export type PhotoSlot = { id: string | null; publicUrl: string | null; storagePath: string | null; isPrimary: boolean; sortOrder: number };
 type Props = { slots: PhotoSlot[]; onChange: (updated: PhotoSlot[]) => void };
 const MAX_PHOTOS = 6;
