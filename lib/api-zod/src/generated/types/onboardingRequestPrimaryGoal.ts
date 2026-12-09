@@ -10,7 +10,11 @@ export type OnboardingRequestPrimaryGoal = typeof OnboardingRequestPrimaryGoal[k
 
 
 export const OnboardingRequestPrimaryGoal = {
-  Serious_Marriage: 'Serious Marriage',
-  'Long-term_Relationship': 'Long-term Relationship',
-  Casual_Dating: 'Casual Dating',
+  Marriage: 'Marriage',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
