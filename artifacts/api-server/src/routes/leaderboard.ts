@@ -9,6 +9,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -60,9 +61,14 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     : [];
 
   const photoMap = new Map<string, string>();
+  const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!photoMap.has(ph.userId)) {
-      const url = ph.publicUrl || ph.storagePath;
+      let url = ph.publicUrl || null;
+      if (storageAdmin && ph.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
+        if (data?.signedUrl) url = data.signedUrl;
+      }
       if (url) photoMap.set(ph.userId, url);
     }
   }
