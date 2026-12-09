@@ -544,6 +544,7 @@ export function TeaserSwipeDeck({
               </Text>
             </View>
           </View>
+          </View>
 
           {/* GOLDEN BID BADGE */}
           {isGoldenBid && (
