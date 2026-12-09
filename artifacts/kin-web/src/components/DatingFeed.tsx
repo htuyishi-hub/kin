@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '@/lib/api';
+import { getSupabaseClient } from '@/lib/supabase';
 
 export interface FeedPostItem {
   postId: string;
@@ -49,13 +50,31 @@ interface DatingFeedProps {
   onReport?: (userId: string) => void;
 }
 
-const RWANDA_SPOTS = [
-  'Question Coffee, Gishushu',
-  'Rubia Coffee, Kimihurura',
-  'Lake Kivu, Rubavu',
-  'UR Huye Campus',
-  'Kigali',
-];
+type UploadedPostPhoto = { path: string; previewUrl: string };
+
+async function compressPostImage(file: File): Promise<Blob> {
+  const sourceUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = sourceUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Could not read the selected image.'));
+    });
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Image processing is not available in this browser.');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not compress the selected image.')), 'image/jpeg', 0.82);
+    });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
 
 const LIFESTYLE_TAGS = ['Afrobeats', 'Coffee', 'Fashion', 'Travel', 'Fitness', 'Tech'];
 
@@ -83,10 +102,10 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
   // Create Post modal state
   const [createOpen, setCreateOpen] = useState(false);
   const [newCaption, setNewCaption] = useState('');
-  const [newLocation, setNewLocation] = useState('Question Coffee, Gishushu');
+  const [newLocation, setNewLocation] = useState('');
   const [newMusic, setNewMusic] = useState('Bruce Melodie — Katapilla');
   const [newTags, setNewTags] = useState<string[]>(['Coffee']);
-  const [newPhotoUrls, setNewPhotoUrls] = useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = useState<{ path: string; previewUrl: string }[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -161,30 +180,52 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
   }
 
   async function handleFileSelect(files: FileList | null) {
-    if (!files || !token) return;
-    const remaining = 5 - newPhotoUrls.length;
+    if (!files || !token || uploadingPhoto) return;
+    const remaining = 5 - newPhotos.length;
     const selected = Array.from(files).slice(0, remaining);
     if (selected.length === 0) return;
-
     setUploadingPhoto(true);
     setCreateError(null);
-    for (const file of selected) {
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await apiFetch('/api/posts/upload', {
+    try {
+      const storageClient = getSupabaseClient();
+      for (const file of selected) {
+        if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+        const compressed = await compressPostImage(file);
+        if (compressed.size === 0 || compressed.size > 2 * 1024 * 1024) {
+          throw new Error('Each post image must be smaller than 2 MB after compression.');
+        }
+        const uploadUrlResponse = await apiFetch('/api/posts/media/upload-url', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
-          body: formData,
         });
-        if (res.ok) {
-          const data = await res.json();
-          const url = data?.url || data?.storagePath;
-          if (url) setNewPhotoUrls((prev) => [...prev, url].slice(0, 5));
+        const uploadInfo = await uploadUrlResponse.json().catch(() => ({}));
+        if (!uploadUrlResponse.ok || !uploadInfo.path || !uploadInfo.token) {
+          throw new Error(uploadInfo.message || 'Could not prepare image upload.');
         }
-      } catch {}
+        const { error: uploadError } = await storageClient.storage
+          .from('post-photos')
+          .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, compressed, { contentType: 'image/jpeg' });
+        if (uploadError) {
+          await storageClient.storage.from('post-photos').remove([uploadInfo.path]);
+          throw new Error(uploadError.message || 'Image upload failed.');
+        }
+        const confirmResponse = await apiFetch('/api/posts/media/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ path: uploadInfo.path }),
+        });
+        const confirmation = await confirmResponse.json().catch(() => ({}));
+        if (!confirmResponse.ok || !confirmation.confirmed) {
+          await storageClient.storage.from('post-photos').remove([uploadInfo.path]);
+          throw new Error(confirmation.message || 'Image could not be finalized.');
+        }
+        setNewPhotos((prev) => [...prev, { path: uploadInfo.path, previewUrl: URL.createObjectURL(compressed) }].slice(0, 5));
+      }
+    } catch (error: any) {
+      setCreateError(error?.message || t('errors.generic'));
+    } finally {
+      setUploadingPhoto(false);
     }
-    setUploadingPhoto(false);
   }
 
   async function handleCreatePost() {
@@ -196,7 +237,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          photoUrls: newPhotoUrls,
+          photoUrls: newPhotos.map((photo) => photo.path),
           caption: newCaption.trim(),
           locationName: newLocation,
           tags: newTags,
@@ -213,7 +254,8 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
       } else {
         setCreateOpen(false);
         setNewCaption('');
-        setNewPhotoUrls([]);
+        newPhotos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+        setNewPhotos([]);
         window.alert(t('posts.pendingReview'));
         await loadFeed(0, false, locationFilter);
       }
@@ -561,19 +603,19 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
 
             {/* Up to 5 Photos */}
             <div className="flex items-center gap-2 overflow-x-auto py-1">
-              {newPhotoUrls.map((url, i) => (
+              {newPhotos.map((photo, i) => (
                 <div key={i} className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-[#21262D]">
-                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <img src={photo.previewUrl} alt="" className="w-full h-full object-cover" />
                   <button
                     type="button"
-                    onClick={() => setNewPhotoUrls((prev) => prev.filter((_, idx2) => idx2 !== i))}
+                    onClick={() => { URL.revokeObjectURL(photo.previewUrl); setNewPhotos((prev) => prev.filter((_, idx2) => idx2 !== i)); }}
                     className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px]"
                   >
                     ×
                   </button>
                 </div>
               ))}
-              {newPhotoUrls.length < 5 && (
+              {newPhotos.length < 5 && (
                 <label className="w-14 h-14 rounded-xl border-2 border-dashed border-[#30363D] flex flex-col items-center justify-center text-[#C9A84C] cursor-pointer shrink-0">
                   {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-5 h-5" />}
                   <input
@@ -596,17 +638,14 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none resize-none"
             />
 
-            <select
+            <input
+              type="text"
               value={newLocation}
               onChange={(e) => setNewLocation(e.target.value)}
+              placeholder={t('posts.optionalLocation', { defaultValue: 'Optional location' })}
+              maxLength={120}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
-            >
-              {RWANDA_SPOTS.map((spot) => (
-                <option key={spot} value={spot}>
-                  📍 {spot}
-                </option>
-              ))}
-            </select>
+            />
 
             <select
               value={newMusic}
@@ -646,7 +685,7 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
 
             <button
               type="button"
-              disabled={creating || newPhotoUrls.length === 0 || !newCaption.trim()}
+              disabled={creating || newPhotos.length === 0 || !newCaption.trim()}
               onClick={handleCreatePost}
               className="w-full py-2.5 rounded-full bg-[#C9A84C] text-[#0D1117] text-xs font-bold disabled:opacity-50 cursor-pointer"
             >

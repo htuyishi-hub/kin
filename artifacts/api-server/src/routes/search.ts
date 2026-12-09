@@ -1,14 +1,17 @@
 import { Router } from "express";
-import { eq, and, ne, ilike, desc, inArray, asc, gt, sql } from "drizzle-orm";
+import { eq, and, ne, ilike, desc, inArray, asc, gt, sql, or, notExists } from "drizzle-orm";
 import {
   db,
   profilesTable,
   profilePhotosTable,
   nameSearchesTable,
   photoCommentsTable,
+  reportsTable,
+  hiddenProfilesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -27,11 +30,7 @@ router.get("/people/search", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      city: profilesTable.city,
-      faculty: profilesTable.faculty,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
       primaryIntent: profilesTable.primaryIntent,
     })
     .from(profilesTable)
@@ -39,7 +38,20 @@ router.get("/people/search", requireAuth, async (req, res) => {
       and(
         ne(profilesTable.id, userId),
         eq(profilesTable.profileActive, true),
+        eq(profilesTable.accountStatus, "active"),
+        sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
+        sql`(${profilesTable.hideFromPeople} IS FALSE OR ${profilesTable.hideFromPeople} IS NULL)`,
+        or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
+        sql`${profilesTable.dateOfBirth} <= CURRENT_DATE - INTERVAL '18 years'`,
         eq(profilesTable.isIncognito, false),
+        notExists(db.select().from(reportsTable).where(or(
+          and(eq(reportsTable.reporterId, userId), eq(reportsTable.reportedId, profilesTable.id)),
+          and(eq(reportsTable.reporterId, profilesTable.id), eq(reportsTable.reportedId, userId)),
+        ))),
+        notExists(db.select().from(hiddenProfilesTable).where(or(
+          and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, profilesTable.id)),
+          and(eq(hiddenProfilesTable.userId, profilesTable.id), eq(hiddenProfilesTable.hiddenUserId, userId)),
+        ))),
         ilike(profilesTable.fullName, `%${q}%`)
       )
     )
@@ -71,9 +83,16 @@ router.get("/people/search", requireAuth, async (req, res) => {
     : [];
 
   const photoMap = new Map<string, string>();
+  const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) {
-      const url = p.publicUrl || p.storagePath;
+      let url: string | null = null;
+      if (storageAdmin && p.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+        url = data?.signedUrl ?? null;
+      } else if (!p.storagePath && p.publicUrl) {
+        url = p.publicUrl;
+      }
       if (url) photoMap.set(p.userId, url);
     }
   }
@@ -82,10 +101,10 @@ router.get("/people/search", requireAuth, async (req, res) => {
     results: matched.map((m) => ({
       id: m.id,
       firstName: m.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: m.campusName ?? m.city ?? "Kigali",
-      occupation: m.faculty ?? null,
-      primaryIntent: m.primaryIntent ?? "Serious",
-      isVerified: Boolean(m.isVerified || m.institutionVerified),
+      campus: "Across KINN",
+      occupation: null,
+      primaryIntent: m.primaryIntent ?? "Still figuring it out",
+      isVerified: m.selfieStatus === "verified",
       photoUrl: photoMap.get(m.id) ?? null,
     })),
   });
@@ -129,8 +148,6 @@ router.get("/notifications/searches", requireAuth, async (req, res) => {
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      city: profilesTable.city,
     })
     .from(profilesTable)
     .where(inArray(profilesTable.id, uniqueSearcherIds));
@@ -141,7 +158,7 @@ router.get("/notifications/searches", requireAuth, async (req, res) => {
     searchers: profiles.map((p) => ({
       id: p.id,
       firstName: p.fullName?.trim().split(" ")[0] ?? "kinn Member",
-      campus: p.campusName ?? p.city ?? "Kigali",
+      campus: "Across KINN",
     })),
   });
 });

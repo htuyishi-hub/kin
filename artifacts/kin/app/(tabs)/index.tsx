@@ -34,8 +34,7 @@ export default function DiscoverScreen() {
   const [currentLang, setCurrentLang] = useState(getCurrentLanguage());
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
   const [filtersVisible, setFiltersVisible] = useState(false);
-  const [intentFilter, setIntentFilter] = useState("");
-  const [languageFilter, setLanguageFilter] = useState("");
+    const [languageFilter, setLanguageFilter] = useState("");
   const [interestFilter, setInterestFilter] = useState("");
 
   const apiBaseUrl =
@@ -74,7 +73,6 @@ export default function DiscoverScreen() {
     refetch,
   } = useGetMatchQueue(
     {
-      intent: intentFilter || undefined,
       language: languageFilter || undefined,
       interest: interestFilter || undefined,
     },
@@ -157,31 +155,26 @@ export default function DiscoverScreen() {
   }, [token]);
 
   const queueResponse = queue as any;
-  const queueStatus = Array.isArray(queueResponse) ? null : queueResponse?.status ?? null;
   const queueItems = Array.isArray(queueResponse)
     ? queueResponse
     : Array.isArray(queueResponse?.matches)
       ? queueResponse.matches
       : [];
-  const requiresSelfieVerification =
-    Boolean(myProfile) && (myProfile as any).selfieStatus !== "verified";
-
   const candidates: TeaserCandidate[] = queueItems.map((item: any) => ({
     id: item.id,
     firstName: item.firstName ?? item.fullName?.split(" ")[0] ?? "Member",
     fullName: item.fullName,
     age: item.age ?? null,
-    location: item.location ?? item.campusName ?? item.city ?? null,
+    location: item.location ?? item.city ?? item.district ?? null,
     occupation: item.occupation ?? null,
-    isUrStudent: Boolean(item.isUrStudent),
     isVerified: Boolean(item.isVerified),
     photos: item.photos?.length > 0 ? item.photos : item.primaryPhotoPath ? [item.primaryPhotoPath] : [],
+    photoIds: Array.isArray(item.photoIds) ? item.photoIds : [],
     primaryPhotoPath: item.primaryPhotoPath ?? item.photos?.[0] ?? null,
     is_golden_bid: Boolean(item.is_golden_bid),
     incoming_reaction: item.incoming_reaction ?? null,
     intent_class: item.intent_class ?? item.primaryIntent,
     primaryIntent: item.primaryIntent ?? item.intent_class,
-    trustScore: item.trustScore ?? 1,
     bio: item.bio ?? null,
     tags: item.tags ?? [],
     voiceIntroPath: item.voiceIntroPath ?? null,
@@ -191,17 +184,7 @@ export default function DiscoverScreen() {
   }));
 
   const goldenBidsRemaining = (myProfile as any)?.goldenBidsRemaining ?? (myProfile as any)?.golden_bids_remaining ?? 3;
-  const myIntentClass = (myProfile as any)?.intentClass ?? (myProfile as any)?.primaryIntent ?? "Serious";
   const myInviteCode = (myProfile as any)?.inviteCode ?? (myProfile as any)?.invite_code ?? "KINN";
-  const isApproverActive = Boolean(
-    myProfile?.idVerified ||
-    (myProfile as any)?.is_verified ||
-    (myProfile as any)?.isVerified ||
-    (myProfile as any)?.accountStatus === "active"
-  );
-  const isCommunityVotingEnabled =
-    process.env.EXPO_PUBLIC_COMMUNITY_VOTING_ENABLED === "true" ||
-    Boolean((myProfile as any)?.communityVotingEnabled);
 
   // Swipe Right = Categorized Like & Golden Bid
   async function handleSwipeRight(
@@ -384,7 +367,7 @@ export default function DiscoverScreen() {
             accessibilityLabel="Discovery filters"
             accessibilityRole="button"
           >
-            <Feather name="sliders" size={18} color={intentFilter || languageFilter || interestFilter ? Colors.gold : Colors.bone} />
+            <Feather name="sliders" size={18} color={languageFilter || interestFilter ? Colors.gold : Colors.bone} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.refreshBtn}
@@ -428,21 +411,7 @@ export default function DiscoverScreen() {
       )}
 
       {/* Main Content Area */}
-      {requiresSelfieVerification || queueStatus === "selfie_verification_required" ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 32 }}>
-          <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 20, textAlign: "center" }}>
-            {t("discover.selfieRequired")}
-          </Text>
-          <TouchableOpacity
-            onPress={() => router.push("/(tabs)/profile")}
-            style={{ backgroundColor: Colors.trust, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999 }}
-          >
-            <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 14 }}>
-              {t("discover.completeProfile")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ) : isLoading ? (
+      {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Colors.trust} size="large" />
           <Text style={styles.loadingText}>{t("discover.loading")}</Text>
@@ -527,16 +496,6 @@ export default function DiscoverScreen() {
               <TouchableOpacity onPress={() => setFiltersVisible(false)}><Feather name="x" size={22} color={Colors.bone} /></TouchableOpacity>
             </View>
             <View style={{ gap: 9 }}>
-              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>RELATIONSHIP INTENTION</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {[["","Any"],["marriage","Marriage"],["serious","Serious"],["casual","Casual"]].map(([value,label]) => (
-                  <TouchableOpacity key={value || "any-intent"} onPress={() => setIntentFilter(value)} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 99, backgroundColor: intentFilter === value ? Colors.trust : Colors.inkRaised }}>
-                    <Text style={{ color: intentFilter === value ? Colors.night : Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-            <View style={{ gap: 9 }}>
               <Text style={{ color: Colors.boneDim, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>SPOKEN LANGUAGE</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {[["","Any"],["Kinyarwanda","Kinyarwanda"],["English","English"],["French","French"],["Swahili","Swahili"]].map(([value,label]) => (
@@ -557,7 +516,7 @@ export default function DiscoverScreen() {
               </View>
             </View>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <TouchableOpacity onPress={() => { setIntentFilter(""); setLanguageFilter(""); setInterestFilter(""); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.inkRaised, alignItems: "center" }}>
+              <TouchableOpacity onPress={() => { setLanguageFilter(""); setInterestFilter(""); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.inkRaised, alignItems: "center" }}>
                 <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>Reset</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => { setFiltersVisible(false); void refetch(); }} style={{ flex: 1, padding: 14, borderRadius: 14, backgroundColor: Colors.trust, alignItems: "center" }}>

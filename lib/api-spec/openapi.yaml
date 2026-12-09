@@ -247,61 +247,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/MyProfile"
 
-  # ── UR verification (Phase 2) ─────────────────────────────────────────────
-  /me/ur/verify-registration:
-    post:
-      operationId: verifyURRegistration
-      tags: [me]
-      summary: Verify University of Rwanda registration number
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [registration_number, campus]
-              properties:
-                registration_number:
-                  type: string
-                  description: Student registration number (9 digits)
-                  example: "225028190"
-                campus:
-                  type: string
-                  description: UR campus (e.g. Huye)
-                  example: "Huye"
-      responses:
-        "200":
-          description: Verification result
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    enum: [verified, invalid_format, not_found, already_claimed]
-                  institution:
-                    type: string
-                    enum: [university_of_rwanda]
-                    nullable: true
-                  campus:
-                    type: string
-                    nullable: true
-                  message:
-                    type: string
-                    nullable: true
-                required: [status]
-        "400":
-          description: Validation error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
-
-
   /me/pause:
     post:
       operationId: pauseProfile
@@ -436,7 +381,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/MatchCandidate"
         "403":
-          description: Profile not ready (needs vouch)
+          description: Profile onboarding is incomplete; add at least two profile photos
           content:
             application/json:
               schema:
@@ -1332,10 +1277,12 @@ components:
           nullable: true
         primaryIntent:
           type: string
-          enum: [Marriage, Serious, Casual]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
-        vouchCount:
+        inviteCount:
           type: integer
+        language:
+          type: string
         tokensRemaining:
           type: integer
         crossingFeePaid:
@@ -1397,7 +1344,8 @@ components:
       required:
         - id
         - phoneNumber
-        - vouchCount
+        - inviteCount
+        - language
         - tokensRemaining
         - crossingFeePaid
         - profileActive
@@ -1453,6 +1401,11 @@ components:
           type: integer
           minimum: 1
           maximum: 500
+        language:
+          type: string
+        primaryIntent:
+          type: string
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
 
     UpdateProfileExtrasRequest:
       type: object
@@ -1497,7 +1450,7 @@ components:
           enum: [Campus, City]
         primaryGoal:
           type: string
-          enum: [Serious Marriage, Long-term Relationship, Casual Dating]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
         campusName:
           type: string
           nullable: true
@@ -1509,7 +1462,7 @@ components:
         dateOfBirth:
           type: string
           format: date
-      required: [occupation, locationType, primaryGoal, fullName, gender, dateOfBirth]
+      required: [primaryGoal, fullName, gender, dateOfBirth]
 
     # Photos
     Photo:
@@ -1572,19 +1525,11 @@ components:
           nullable: true
         primaryIntent:
           type: string
-          enum: [Marriage, Serious, Casual]
+          enum: [Marriage, Long-term partner, "Long-term, open to short", "Short-term, open to long", Short-term fun, New friends, Still figuring it out]
           nullable: true
-        vouchCount:
-          type: integer
         primaryPhotoPath:
           type: string
           nullable: true
-        milieuScore:
-          type: integer
-          description: Shared milieu score for ordering
-        vouchOverlap:
-          type: integer
-          description: Number of shared vouchers
         bio:
           type: string
           nullable: true
@@ -1606,9 +1551,6 @@ components:
       required:
         - id
         - fullName
-        - vouchCount
-        - milieuScore
-        - vouchOverlap
         - milieuCards
 
     # Interests

@@ -77,8 +77,7 @@ router.get("/feed", requireAuth, async (req, res) => {
       createdAt: postsTable.createdAt,
       fullName: profilesTable.fullName,
       dateOfBirth: profilesTable.dateOfBirth,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
       campusName: profilesTable.campusName,
       city: profilesTable.city,
       district: profilesTable.district,
@@ -126,7 +125,7 @@ router.get("/feed", requireAuth, async (req, res) => {
         if (data?.signedUrl) signed = data.signedUrl;
       } catch {}
     }
-    if (!signed && a.publicUrl) signed = a.publicUrl;
+    if (!a.storagePath && a.publicUrl) signed = a.publicUrl;
     if (!signed) continue;
 
     if (!avatarMap.has(a.userId)) avatarMap.set(a.userId, signed);
@@ -155,7 +154,7 @@ router.get("/feed", requireAuth, async (req, res) => {
   const viewedRealPostIds: string[] = [];
 
   for (const r of postRows) {
-    const loc = r.locationName || r.district || r.city || "Kigali";
+    const loc = r.locationName || r.district || r.city || "Across KINN";
     if (locationFilter && !loc.toLowerCase().includes(locationFilter)) continue;
 
     const paths = Array.isArray(r.photoPaths) ? (r.photoPaths as string[]).slice(0, 5) : [];
@@ -204,7 +203,7 @@ router.get("/feed", requireAuth, async (req, res) => {
         displayName: formatShortName(r.fullName),
         age: calculateAge(r.dateOfBirth),
         avatarUrl: avatarMap.get(r.userId) ?? photoUrls[0],
-        isVerified: Boolean(r.isVerified || r.institutionVerified),
+        isVerified: r.selfieStatus === "verified",
         campus: r.campusName ?? null,
         neighborhood: loc,
         primaryIntent: r.primaryIntent ?? "serious",
@@ -236,7 +235,7 @@ router.get("/feed", requireAuth, async (req, res) => {
     ).catch(() => {});
   }
 
-  // Supplement with active verified Rwanda profiles (up to 5 photos each as carousel)
+  // Supplement with active KINN profiles (up to 5 photos each as carousel)
   if (feedPosts.length < limit) {
     const needed = limit - feedPosts.length;
     const excludeIds = [userId, ...feedPosts.map((f) => f.user.id)];
@@ -271,7 +270,7 @@ router.get("/feed", requireAuth, async (req, res) => {
           if (data?.signedUrl) url = data.signedUrl;
         } catch {}
       }
-      if (!url && ph.publicUrl) url = ph.publicUrl;
+      if (!ph.storagePath && ph.publicUrl) url = ph.publicUrl;
       if (!url) continue;
       const arr = pGalleryMap.get(ph.userId) ?? [];
       if (arr.length < 5) {
@@ -290,7 +289,7 @@ router.get("/feed", requireAuth, async (req, res) => {
     const likedUsersSet = new Set(myInterests.map((i) => i.toUser));
 
     for (const p of profileRows) {
-      const loc = p.district || p.city || "Kigali";
+      const loc = p.district || p.city || "Across KINN";
       if (locationFilter && !loc.toLowerCase().includes(locationFilter)) continue;
 
       const photoUrls = pGalleryMap.get(p.id) ?? [];
@@ -302,8 +301,8 @@ router.get("/feed", requireAuth, async (req, res) => {
         photoUrls,
         caption: p.bio || "",
         locationName: loc,
-        likesCount: p.vouchCount ?? 0,
-        viewsCount: Math.max((p.vouchCount ?? 0) * 7 + 12, 12),
+        likesCount: 0,
+        viewsCount: 0,
         createdAt: p.lastActive?.toISOString() ?? p.createdAt?.toISOString() ?? new Date().toISOString(),
         hasLiked: likedUsersSet.has(p.id),
         user: {
@@ -311,7 +310,7 @@ router.get("/feed", requireAuth, async (req, res) => {
           displayName: formatShortName(p.fullName),
           age: calculateAge(p.dateOfBirth),
           avatarUrl: photoUrls[0],
-          isVerified: Boolean(p.isVerified || p.institutionVerified),
+          isVerified: p.selfieStatus === "verified",
           campus: p.campusName ?? null,
           neighborhood: loc,
           primaryIntent: p.primaryIntent ?? "serious",
@@ -331,6 +330,16 @@ router.get("/feed", requireAuth, async (req, res) => {
 // POST /api/feed/posts — Create 1-5 photo lifestyle post (Purity & Terms Policy enforced)
 router.post("/feed/posts", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
+  const [author] = await db.select({
+    accountStatus: profilesTable.accountStatus,
+    profileActive: profilesTable.profileActive,
+    profilePaused: profilesTable.profilePaused,
+  }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!author || author.accountStatus === "banned" || author.accountStatus === "suspended" ||
+      author.profileActive === false || author.profilePaused === true) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ACTIVE" });
+    return;
+  }
   const { photoUrls, caption, locationName, tags, musicTitle } = req.body as {
     photoUrls?: string[];
     caption?: string;
@@ -343,6 +352,10 @@ router.post("/feed/posts", requireAuth, async (req, res) => {
   const cleanPhotos = Array.isArray(photoUrls)
     ? photoUrls.filter((u) => typeof u === "string" && u.trim().length > 0).slice(0, 5)
     : [];
+  if (cleanPhotos.some((path) => !path.startsWith(`posts/${userId}/`) || /^https?:\/\//i.test(path))) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_POST_MEDIA", message: "Only your own confirmed post images can be attached." });
+    return;
+  }
 
   if (cleanPhotos.length === 0) {
     res.status(400).json({ error: "bad_request", message: "At least 1 photo is required (up to 5)" });
@@ -367,7 +380,7 @@ router.post("/feed/posts", requireAuth, async (req, res) => {
     return;
   }
 
-  const cleanLocation = (locationName || "Kigali").trim().slice(0, 80) || "Kigali";
+  const cleanLocation = (locationName || "Across KINN").trim().slice(0, 80) || "Across KINN";
   const cleanTags = Array.isArray(tags)
     ? tags.map((t) => String(t).replace(/^#/, "").trim()).filter(Boolean).slice(0, 6)
     : [];

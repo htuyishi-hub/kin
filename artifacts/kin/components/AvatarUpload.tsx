@@ -30,11 +30,14 @@ function AvatarImage({
 
   const loadUrl = async (forceRefresh = false) => {
     if (!photoRef) return;
-    if (photoRef.startsWith('http://') || photoRef.startsWith('https://')) {
+    const isUrl = photoRef.startsWith('http://') || photoRef.startsWith('https://');
+    if (isUrl && !forceRefresh) {
       setUrl(photoRef);
       return;
     }
-    const signed = await getPhotoSignedUrl(photoRef, forceRefresh);
+    // A profile photo URL is short-lived; refresh the current primary photo
+    // through the authenticated API when its signed URL expires.
+    const signed = await getPhotoSignedUrl(isUrl ? 'primary' : photoRef, forceRefresh);
     if (signed) setUrl(signed);
   };
 
@@ -62,14 +65,11 @@ export function AvatarUpload({
   onUploadSuccess,
   size = 120,
 }: Props) {
-  const { token } = useAuth();
+  const { token, userId } = useAuth();
   const [uploading, setUploading] = useState(false);
 
   const handleTap = async () => {
-    if (!token) return;
-    const userId = parseUserIdFromToken(token);
-    if (!userId) return;
-
+    if (!token || !userId) return;
     setUploading(true);
     const result = await handlePhotoUpload(userId, true, 0);
     setUploading(false);
@@ -87,7 +87,7 @@ export function AvatarUpload({
       } else if (result.code === 'not_configured') {
         Alert.alert('Not Available', 'Photo upload requires Supabase configuration.');
       } else if (result.code !== 'cancelled') {
-        Alert.alert('Upload Failed', 'Your photo could not be uploaded. Please try again.');
+        Alert.alert('Upload Failed', result.error || 'Your photo could not be uploaded. Please try again.');
       }
       return;
     }
@@ -128,15 +128,6 @@ export function AvatarUpload({
       )}
     </TouchableOpacity>
   );
-}
-
-function parseUserIdFromToken(token: string): string | null {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]!));
-    return payload.sub ?? payload.userId ?? null;
-  } catch {
-    return null;
-  }
 }
 
 const styles = StyleSheet.create({

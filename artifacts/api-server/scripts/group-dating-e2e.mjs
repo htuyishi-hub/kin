@@ -8,7 +8,6 @@ const required = [
   "KINN_E2E_USER_A2_TOKEN",
   "KINN_E2E_USER_B1_TOKEN",
   "KINN_E2E_USER_B2_TOKEN",
-  "KINN_E2E_CITY",
 ];
 for (const name of required) {
   if (!process.env[name]) {
@@ -33,15 +32,16 @@ const tokens = {
 function subjectFromJwt(token) {
   try {
     const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    if (typeof payload.sub !== "string") throw new Error("JWT subject is missing");
-    return payload.sub;
+    const userId = payload.sub ?? payload.userId;
+    if (typeof userId !== "string" || userId.length === 0) throw new Error("JWT user ID is missing");
+    return userId;
   } catch {
     throw new Error("Each staging access token must be a valid JWT with a subject claim.");
   }
 }
 const userIds = { b1: subjectFromJwt(tokens.b1), b2: subjectFromJwt(tokens.b2) };
 const runId = randomUUID().slice(0, 8);
-const city = process.env.KINN_E2E_CITY.trim();
+const city = process.env.KINN_E2E_CITY?.trim() || "Across KINN";
 const results = [];
 
 async function call(token, path, { method = "GET", body } = {}) {

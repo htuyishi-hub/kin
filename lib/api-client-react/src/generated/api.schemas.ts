@@ -58,8 +58,12 @@ export type MyProfilePrimaryIntent = typeof MyProfilePrimaryIntent[keyof typeof 
 
 export const MyProfilePrimaryIntent = {
   Marriage: 'Marriage',
-  Serious: 'Serious',
-  Casual: 'Casual',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
 
 export type MyProfilePreferredGender = typeof MyProfilePreferredGender[keyof typeof MyProfilePreferredGender];
@@ -84,7 +88,8 @@ export interface MyProfile {
   city?: string | null;
   district?: string | null;
   primaryIntent?: MyProfilePrimaryIntent;
-  vouchCount: number;
+  inviteCount: number;
+  language: string;
   tokensRemaining: number;
   crossingFeePaid: boolean;
   profileActive: boolean;
@@ -167,6 +172,8 @@ export interface UpdateProfileRequest {
      * @maximum 500
      */
   preferredDistanceKm?: number;
+  language?: string;
+  primaryIntent?: MyProfilePrimaryIntent;
 }
 
 export interface UpdateProfileExtrasRequest {
@@ -209,9 +216,13 @@ export type OnboardingRequestPrimaryGoal = typeof OnboardingRequestPrimaryGoal[k
 
 
 export const OnboardingRequestPrimaryGoal = {
-  Serious_Marriage: 'Serious Marriage',
-  'Long-term_Relationship': 'Long-term Relationship',
-  Casual_Dating: 'Casual Dating',
+  Marriage: 'Marriage',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
 
 export type OnboardingRequestGender = typeof OnboardingRequestGender[keyof typeof OnboardingRequestGender];
@@ -224,8 +235,8 @@ export const OnboardingRequestGender = {
 } as const;
 
 export interface OnboardingRequest {
-  occupation: OnboardingRequestOccupation;
-  locationType: OnboardingRequestLocationType;
+  occupation?: OnboardingRequestOccupation;
+  locationType?: OnboardingRequestLocationType;
   primaryGoal: OnboardingRequestPrimaryGoal;
   campusName?: string | null;
   fullName: string;
@@ -253,8 +264,12 @@ export type MatchCandidatePrimaryIntent = typeof MatchCandidatePrimaryIntent[key
 
 export const MatchCandidatePrimaryIntent = {
   Marriage: 'Marriage',
-  Serious: 'Serious',
-  Casual: 'Casual',
+  Long_term_partner: 'Long-term partner',
+  Long_term_open_to_short: 'Long-term, open to short',
+  Short_term_open_to_long: 'Short-term, open to long',
+  Short_term_fun: 'Short-term fun',
+  New_friends: 'New friends',
+  Still_figuring_it_out: 'Still figuring it out',
 } as const;
 
 export interface MatchCandidate {
@@ -268,12 +283,7 @@ export interface MatchCandidate {
   hostelName?: string | null;
   city?: string | null;
   primaryIntent?: MatchCandidatePrimaryIntent;
-  vouchCount: number;
   primaryPhotoPath?: string | null;
-  /** Shared milieu score for ordering */
-  milieuScore: number;
-  /** Number of shared vouchers */
-  vouchOverlap: number;
   bio?: string | null;
   tags?: string[];
   voiceIntroPath?: string | null;
@@ -524,37 +534,6 @@ export interface AcceptTalkRequestResponse {
 export interface DeclineTalkRequestResponse {
   success: boolean;
 }
-
-export type VerifyURRegistrationBody = {
-  /** Student registration number (9 digits) */
-  registration_number: string;
-  /** UR campus (e.g. Huye) */
-  campus: string;
-};
-
-export type VerifyURRegistration200Status = typeof VerifyURRegistration200Status[keyof typeof VerifyURRegistration200Status];
-
-
-export const VerifyURRegistration200Status = {
-  verified: 'verified',
-  invalid_format: 'invalid_format',
-  not_found: 'not_found',
-  already_claimed: 'already_claimed',
-} as const;
-
-export type VerifyURRegistration200Institution = typeof VerifyURRegistration200Institution[keyof typeof VerifyURRegistration200Institution] | null;
-
-
-export const VerifyURRegistration200Institution = {
-  university_of_rwanda: 'university_of_rwanda',
-} as const;
-
-export type VerifyURRegistration200 = {
-  status: VerifyURRegistration200Status;
-  institution?: VerifyURRegistration200Institution;
-  campus?: string | null;
-  message?: string | null;
-};
 
 export type PauseProfileBody = {
   paused: boolean;

@@ -33,19 +33,13 @@ interface LeaderboardEntry {
   photoUrl: string | null;
 }
 
-const ZONES = [
-  { key: "All", labelKey: "leaderboard.allRwanda" },
-  { key: "UR_Huye", label: "UR Huye" },
-  { key: "UR_Gikondo", label: "UR Gikondo" },
-  { key: "Kigali", label: "Kigali" },
-];
+
 
 export default function TrendingScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { t } = useTranslation();
 
-  const [zone, setZone] = useState("All");
   const [spotlight, setSpotlight] = useState<LeaderboardEntry[]>([]);
   const [topPodium, setTopPodium] = useState<LeaderboardEntry[]>([]);
   const [rankings, setRankings] = useState<LeaderboardEntry[]>([]);
@@ -72,7 +66,7 @@ export default function TrendingScreen() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/leaderboard?zone=${encodeURIComponent(zone)}`, {
+      const res = await fetch(`${apiBaseUrl}/api/leaderboard`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -84,7 +78,7 @@ export default function TrendingScreen() {
     } finally {
       setLoading(false);
     }
-  }, [token, zone]);
+  }, [token]);
 
   useEffect(() => {
     fetchBoard();
@@ -206,23 +200,7 @@ export default function TrendingScreen() {
         </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.zonesRow}>
-        {ZONES.map((z) => {
-          const active = zone === z.key;
-          return (
-            <TouchableOpacity
-              key={z.key}
-              onPress={() => setZone(z.key)}
-              style={[styles.zonePill, active && styles.zonePillActive]}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.zoneText, active && styles.zoneTextActive]}>
-                {z.labelKey ? t(z.labelKey) : z.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12, marginBottom: 10 }}>{t("leaderboard.allAfrica")}</Text>
 
       {loading ? (
         <View style={styles.center}>

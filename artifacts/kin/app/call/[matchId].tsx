@@ -13,6 +13,7 @@ type CallInfo = {
   callType: "audio" | "video";
   durationLimitSeconds: number;
   remainingSeconds?: number;
+  paidSecondsGranted?: number;
 };
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
@@ -161,7 +162,7 @@ export default function MatchCallScreen() {
         const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/extend`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || "Could not extend this call.");
-        setCall((current) => current ? { ...current, durationLimitSeconds: Number(data.durationLimitSeconds), paidSecondsGranted: current.paidSecondsGranted + Number(data.addedSeconds ?? 0) } : current);
+        setCall((current) => current ? { ...current, durationLimitSeconds: Number(data.durationLimitSeconds), paidSecondsGranted: Number(current.paidSecondsGranted ?? 0) + Number(data.addedSeconds ?? 0) } : current);
         await refreshCallStatus();
       } else {
         await startCall();
@@ -192,7 +193,7 @@ export default function MatchCallScreen() {
             <LiveKitCallRoom serverUrl={call.serverUrl} token={call.token} callType={call.callType} />
           </View>
           <View style={{ alignItems: "center", gap: 5 }}>
-            <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{call.paidSecondsGranted > 0 ? "PAID CALL TIME" : "FREE VIDEO TIME"}</Text>
+            <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{Number(call.paidSecondsGranted ?? 0) > 0 ? "PAID CALL TIME" : "FREE VIDEO TIME"}</Text>
             <Text style={{ color: remainingSeconds <= 15 ? Colors.danger : Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 36, fontVariant: ["tabular-nums"] }}>{clock(remainingSeconds)}</Text>
             <Text style={{ color: Colors.boneDim, fontSize: 11, textAlign: "center" }}>Your free video allowance is two minutes per match. You can purchase more time to continue.</Text>
           </View>

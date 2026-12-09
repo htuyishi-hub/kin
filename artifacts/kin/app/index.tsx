@@ -32,7 +32,7 @@ export default function IndexScreen() {
       return;
     }
 
-    if ((profile as any)?.accountStatus === "banned" || (profile as any)?.account_status === "banned") {
+    if (["banned", "suspended"].includes(String((profile as any)?.accountStatus ?? (profile as any)?.account_status ?? ""))) {
       router.replace("/(onboarding)/appeal");
       return;
     }
@@ -56,6 +56,13 @@ export default function IndexScreen() {
 
     if (!hasPersonal) {
       router.replace("/(onboarding)/personal");
+      return;
+    }
+
+    const photoCount = Number((profile as any)?.photoCount ?? (profile as any)?.photo_count ?? 0);
+    const onboardingComplete = Boolean((profile as any)?.onboardingComplete ?? (profile as any)?.onboarding_complete);
+    if (photoCount < 2 || !onboardingComplete) {
+      router.replace("/(onboarding)/occupation");
       return;
     }
 

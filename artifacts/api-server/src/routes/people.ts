@@ -22,23 +22,13 @@ function isPeopleEnabled(): boolean {
 }
 
 // Verification and active status helper
-function isMemberVerified(profile: {
+function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
   profilePaused?: boolean | null;
-  institutionVerified?: boolean | null;
-  isVerified?: boolean | null;
-  invitedByProfile?: string | null;
-  vouchCount?: number | null;
 }): boolean {
-  if (profile.accountStatus !== "active") return false;
-  if (profile.profileActive === false || profile.profilePaused === true) return false;
-  return (
-    Boolean(profile.institutionVerified) ||
-    Boolean(profile.isVerified) ||
-    Boolean(profile.invitedByProfile) ||
-    (profile.vouchCount ?? 0) >= 1
-  );
+  return profile.accountStatus !== "banned" && profile.accountStatus !== "suspended" &&
+    profile.profileActive !== false && profile.profilePaused !== true;
 }
 
 function calculateAge(dateOfBirth: string | Date): number {
@@ -65,11 +55,11 @@ router.get("/people", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!viewer || !isMemberVerified(viewer)) {
+  if (!viewer || !isActiveMember(viewer)) {
     res.status(403).json({
       error: "forbidden",
       code: "VIEWER_NOT_ELIGIBLE",
-      message: "Active verified status required",
+      message: "An active account is required",
     });
     return;
   }
@@ -107,8 +97,7 @@ router.get("/people", requireAuth, async (req, res) => {
   // 2. Build visibility conditions:
   // - Candidate is not the viewer
   // - Candidate has not hidden themselves from People list
-  // - Candidate active and verified
-  // - Strictly identical intent
+  // - Candidate active
   // - Matchable under hidden tier & crossing rules
   // - Neither has reported or blocked the other
   // - No existing active match
@@ -135,11 +124,11 @@ router.get("/people", requireAuth, async (req, res) => {
       ))
     ),
 
-    // Candidate active and verified
+    // Candidate active
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
-    sql`(${profilesTable.isVerified} = TRUE OR ${profilesTable.institutionVerified} = TRUE OR ${profilesTable.invitedByProfile} IS NOT NULL OR COALESCE(${profilesTable.vouchCount}, 0) >= 1)`,
+
 
     // Neither has reported or blocked the other
     notExists(
@@ -190,8 +179,7 @@ router.get("/people", requireAuth, async (req, res) => {
       district: profilesTable.district,
       bio: profilesTable.bio,
       tags: profilesTable.tags,
-      isVerified: profilesTable.isVerified,
-      institutionVerified: profilesTable.institutionVerified,
+      selfieStatus: profilesTable.selfieStatus,
     })
     .from(profilesTable)
     .where(and(...conditions))
@@ -242,7 +230,7 @@ router.get("/people", requireAuth, async (req, res) => {
           // ignore error and fallback
         }
       }
-      if (p.publicUrl) {
+      if (!p.storagePath && p.publicUrl) {
         photoMap.set(p.userId, p.publicUrl);
       }
     }
@@ -284,7 +272,7 @@ router.get("/people", requireAuth, async (req, res) => {
       bio: c.bio ?? null,
       tags: (c.tags as string[]) ?? [],
       photoUrl: photoMap.get(c.id) ?? null,
-      isVerified: Boolean(c.isVerified || c.institutionVerified),
+      isVerified: c.selfieStatus === "verified",
       hasInterested: interestedSet.has(c.id),
     };
   });

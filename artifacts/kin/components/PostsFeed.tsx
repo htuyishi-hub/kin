@@ -17,11 +17,12 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as ScreenCapture from "expo-screen-capture";
 import { useTranslation } from "@workspace/i18n";
 import { Colors } from "../constants/colors";
 import { useAuth } from "../contexts/AuthContext";
+import { getSupabaseClient } from "../lib/supabase";
 
 export type PostItem = {
   id: string;
@@ -619,6 +620,11 @@ function CreatePostModal({
   const handlePickPhoto = async () => {
     if (photoUris.length >= 2) return;
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setErrorMessage(t("posts.photoPermissionRequired"));
+        return;
+      }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
@@ -668,19 +674,30 @@ function CreatePostModal({
           throw new Error(err.message || "Failed to get upload URL");
         }
 
-        const { uploadUrl, path } = await uploadUrlRes.json();
+        const { path, token: uploadToken } = await uploadUrlRes.json();
 
         // Read binary and upload
-        const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
-        const binary = Uint8Array.from(atob(base64).split("").map((c) => c.charCodeAt(0)));
+        let binary: Uint8Array;
+        if (Platform.OS === "web") {
+          const imageResponse = await fetch(manip.uri);
+          if (!imageResponse.ok) throw new Error("Could not read the selected image.");
+          binary = new Uint8Array(await imageResponse.arrayBuffer());
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(manip.uri, { encoding: "base64" });
+          const binaryString = atob(base64);
+          binary = new Uint8Array(binaryString.length);
+          for (let index = 0; index < binaryString.length; index++) binary[index] = binaryString.charCodeAt(index);
+        }
+        if (binary.length === 0 || binary.length > 2 * 1024 * 1024) {
+          throw new Error("Post images must be smaller than 2 MB after compression.");
+        }
 
-        const putRes = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "image/jpeg" },
-          body: binary,
-        });
+        const storageClient = getSupabaseClient();
+        const { error: uploadError } = await storageClient.storage
+          .from("post-photos")
+          .uploadToSignedUrl(path, uploadToken, binary, { contentType: "image/jpeg" });
 
-        if (!putRes.ok) throw new Error("Failed to upload image");
+        if (uploadError) throw new Error(uploadError.message || "Failed to upload image");
 
         // Confirm
         const confirmRes = await fetch(`${apiBaseUrl}/api/posts/media/confirm`, {

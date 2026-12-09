@@ -1,33 +1,21 @@
 import { Router } from "express";
 import { eq, and, sql, or } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, vouchesTable, hiddenProfilesTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, hiddenProfilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 import type { Request } from "express";
 
 import { generateInviteCode } from "../lib/inviteCode.js";
-import { verifyURRegistration } from "./urVerification.js";
 import { haversineKm } from "../lib/geo.js";
 import { isValidCoordinates, getLocationAreaLabel } from "../lib/location.js";
 import { containsContactInfo, containsExternalLink } from "../lib/contentPolicy.js";
 
-const VOUCH_THRESHOLD = 1000;
-
 const router = Router();
 
 function mapProfile(p: typeof profilesTable.$inferSelect) {
-  const isVerified = Boolean(
-    p.isVerified ||
-    p.institutionVerified ||
-    p.invitedByProfile ||
-    (p.vouchCount ?? 0) >= 1
-  );
-
-  const isVerifiedActive =
-    isVerified &&
-    (p.accountStatus === "active" || (!p.accountStatus && isVerified)) &&
-    p.profileActive !== false &&
-    p.profilePaused !== true;
+  const isVerified = p.selfieStatus === "verified";
+  const rawIntent = p.primaryIntent ?? p.intentClass ?? null;
+  const primaryIntent = rawIntent === "Serious" || rawIntent === "Long-term Relationship" ? "Long-term partner" : rawIntent === "Casual" || rawIntent === "Casual Dating" ? "Short-term fun" : rawIntent === "Serious Marriage" ? "Marriage" : rawIntent;
 
   return {
     id: p.id,
@@ -42,14 +30,12 @@ function mapProfile(p: typeof profilesTable.$inferSelect) {
     hostelName: p.hostelName ?? null,
     city: p.city ?? null,
     district: p.district ?? null,
-    primaryIntent: p.primaryIntent ?? null,
-    vouchCount: p.vouchCount ?? 0,
+    primaryIntent,
     goldenBidsRemaining: p.goldenBidsRemaining ?? 0,
-    inviteCode: isVerifiedActive ? p.inviteCode ?? null : null,
+    inviteCode: p.inviteCode ?? null,
     inviteCount: p.inviteCount ?? 0,
-    invitedByProfile: p.invitedByProfile ?? null,
     isVerified,
-    verificationStatus: (p as any).verificationStatus ?? "none",
+    verificationStatus: p.selfieStatus ?? "none",
     selfieStatus: p.selfieStatus ?? "none",
     isIncognito: Boolean((p as any).isIncognito ?? false),
     discoverySnoozedUntil: p.discoverySnoozedUntil ? new Date(p.discoverySnoozedUntil).toISOString() : null,
@@ -134,20 +120,17 @@ router.get("/me", requireAuth, async (req, res) => {
   }
 
   try {
-    const [rows, countResult] = await Promise.all([
-      db
-        .select()
-        .from(profilesTable)
-        .where(
-          or(
-            eq(profilesTable.id, userId),
-            userEmail ? eq(profilesTable.email, userEmail) : sql`false`,
-            eq(profilesTable.googleId, userId)
-          )
+    const rows = await db
+      .select()
+      .from(profilesTable)
+      .where(
+        or(
+          eq(profilesTable.id, userId),
+          userEmail ? eq(profilesTable.email, userEmail) : sql`false`,
+          eq(profilesTable.googleId, userId)
         )
-        .limit(1),
-      db.select({ count: sql<number>`count(*)` }).from(profilesTable),
-    ]);
+      )
+      .limit(1);
 
     let p = rows[0] as any;
 
@@ -165,7 +148,7 @@ router.get("/me", requireAuth, async (req, res) => {
             inviteCode: generateInviteCode(),
             tokensRemaining: 3,
             profileActive: true,
-            accountStatus: "waitlisted",
+            accountStatus: "active",
           } as any)
           .onConflictDoNothing()
           .returning();
@@ -187,20 +170,23 @@ router.get("/me", requireAuth, async (req, res) => {
       return;
     }
 
+    // Legacy waitlisted accounts are now active by default. Explicit bans/suspensions
+    // remain in force; identity review never controls ordinary app access.
+    if (p.accountStatus !== "banned" && p.accountStatus !== "suspended" && p.accountStatus !== "active") {
+      const [activated] = await db.update(profilesTable)
+        .set({ accountStatus: "active" } as any)
+        .where(eq(profilesTable.id, p.id))
+        .returning();
+      p = activated ?? { ...p, accountStatus: "active" };
+    }
+
     // Lazily provide invite code for response without writing to database during GET
     if (!p.inviteCode) {
       p.inviteCode = generateInviteCode();
     }
 
-    const totalUsers = Number(countResult[0]?.count ?? 0);
-    const earlyAccess = totalUsers < VOUCH_THRESHOLD;
     const baseUrl = (process.env["APP_URL"] ?? "https://kinn.ink").replace(/\/+$/, "");
-    const isVerified = Boolean(
-      p.isVerified ||
-      p.institutionVerified ||
-      p.invitedByProfile ||
-      (p.vouchCount ?? 0) >= 1
-    );
+    const isVerified = p.selfieStatus === "verified";
 
     const [photoCountRow] = await db
       .select({ count: sql<number>`count(*)::int` })
@@ -211,40 +197,8 @@ router.get("/me", requireAuth, async (req, res) => {
     const effectiveProfile = p;
     const effectiveVerified = isVerified;
 
-    // Fetch confirmed voucher details for Trust Chain badge safely
-    let vouchedBy: any = null;
-    try {
-      const vouchRows = await db
-        .select({
-          voucherId: vouchesTable.voucher,
-          voucherFullName: profilesTable.fullName,
-          voucherIsVerified: profilesTable.isVerified,
-          voucherInstitutionVerified: profilesTable.institutionVerified,
-        })
-        .from(vouchesTable)
-        .innerJoin(profilesTable, eq(vouchesTable.voucher, profilesTable.id))
-        .where(and(eq(vouchesTable.vouchedUser, p.id), eq(vouchesTable.status, "confirmed")))
-        .limit(1);
 
-      if (vouchRows[0]) {
-        vouchedBy = {
-          id: vouchRows[0].voucherId,
-          fullName: vouchRows[0].voucherFullName ?? "Community Member",
-          firstName: vouchRows[0].voucherFullName ? vouchRows[0].voucherFullName.trim().split(" ")[0] : "Member",
-          isVerified: Boolean(vouchRows[0].voucherIsVerified || vouchRows[0].voucherInstitutionVerified),
-        };
-      }
-    } catch (vouchErr) {
-      console.warn("[GET /me] Could not fetch vouch details:", vouchErr);
-    }
-
-    const accountStatus = effectiveProfile.accountStatus ?? (effectiveVerified || earlyAccess ? "active" : "waitlisted");
-    const isVerifiedActive =
-      effectiveVerified &&
-      accountStatus === "active" &&
-      effectiveProfile.profileActive !== false &&
-      effectiveProfile.profilePaused !== true;
-
+    const accountStatus = effectiveProfile.accountStatus === "banned" || effectiveProfile.accountStatus === "suspended" ? effectiveProfile.accountStatus : "active";
     const inviteCode = p.inviteCode ?? null;
     const inviteLink = inviteCode ? `${baseUrl}/invite/${inviteCode}` : null;
 
@@ -259,14 +213,6 @@ router.get("/me", requireAuth, async (req, res) => {
       inviteLink: inviteLink,
       invite_count: p.inviteCount ?? 0,
       is_verified: effectiveVerified,
-      institution_verified: p?.institutionVerified ?? false,
-      institution: p?.institution ?? null,
-      verification_method: p?.verificationMethod ?? null,
-      registration_number: p?.registrationNumber ?? null,
-      campus: p?.campus ?? null,
-      earlyAccess,
-      vouched_by: vouchedBy,
-      vouchedBy,
     });
   } catch (err: any) {
     console.error("[GET /me] internal error", err);
@@ -290,6 +236,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
   }
+  if (updates.primaryIntent !== undefined) updates.intentClass = updates.primaryIntent;
 
   if (
     updates.preferredGender !== undefined ||
@@ -347,8 +294,8 @@ router.patch("/me", requireAuth, async (req, res) => {
     const hasRealPhone = Boolean(cleanPhone) && !cleanPhone.startsWith("user:");
     // KINN is designed for African communities; accept international phone
     // formats rather than restricting accounts to one country's numbering plan.
-    const internationalPhoneRegex = /^\\+[1-9]\\d{7,14}$/;
-    const localPhoneRegex = /^0\\d{7,13}$/;
+    const internationalPhoneRegex = /^\+[1-9]\d{7,14}$/;
+    const localPhoneRegex = /^0\d{7,13}$/;
     if (hasRealPhone && !internationalPhoneRegex.test(cleanPhone) && !localPhoneRegex.test(cleanPhone)) {
       res.status(400).json({
         error: "INVALID_PHONE_NUMBER",
@@ -421,7 +368,7 @@ router.patch("/me", requireAuth, async (req, res) => {
           inviteCode: generateInviteCode(),
           tokensRemaining: 3,
           profileActive: true,
-          accountStatus: "waitlisted",
+          accountStatus: "active",
           ...updates,
         } as any)
         .onConflictDoNothing()
@@ -525,14 +472,14 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
   // Preserve the user's existing values when optional questions are skipped.
   const intentMap: Record<string, string> = {
     "Serious Marriage": "Marriage",
-    "Long-term Relationship": "Serious",
-    "Casual Dating": "Casual",
+    "Long-term Relationship": "Long-term partner",
+    "Casual Dating": "Short-term fun",
     "marriage": "Marriage",
-    "long_term": "Serious",
-    "casual": "Casual",
+    "long_term": "Long-term partner",
+    "casual": "Short-term fun",
     "Marriage": "Marriage",
-    "Serious": "Serious",
-    "Casual": "Casual",
+    "Serious": "Long-term partner",
+    "Casual": "Short-term fun",
     "long_term_partner": "Long-term partner",
     "long_term_open_short": "Long-term, open to short",
     "short_term_open_long": "Short-term, open to long",
@@ -546,7 +493,6 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
     gender,
     dateOfBirth,
     accountStatus: "active",
-    verifiedAdult: true,
     onboardingComplete: true,
   };
 
@@ -604,7 +550,6 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
         tokensRemaining: 3,
         profileActive: true,
         accountStatus: "active",
-        verifiedAdult: true,
         hiddenTier: updates.hiddenTier ?? 1,
         primaryIntent: updates.primaryIntent ?? null,
         intentClass: updates.intentClass ?? null,
@@ -1109,7 +1054,7 @@ router.post("/me/voice-bio", requireAuth, async (req, res) => {
   res.json({ success: true, voiceBioUrl, profile: updated ? mapProfile(updated) : null });
 });
 
-// POST /me/location — Real Rwanda Geofence + Neighborhood Confirmation + Travel Detection
+// POST /me/location — Global coordinate validation + area confirmation + travel detection
 router.post("/me/location", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { latitude, longitude, confirm } = req.body as {
@@ -1209,6 +1154,5 @@ router.post("/me/verify-voice", requireAuth, async (req, res) => {
 });
 
 // UR registration verification
-router.post("/me/ur/verify-registration", requireAuth, verifyURRegistration);
 
 export default router;

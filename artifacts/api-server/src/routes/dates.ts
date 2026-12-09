@@ -177,8 +177,7 @@ router.get("/dates/:inviteId/share-card", requireAuth, async (req, res) => {
   const [partner] = await db
     .select({
       fullName: profilesTable.fullName,
-      isVerified: profilesTable.isVerified,
-      verificationStatus: profilesTable.verificationStatus,
+      selfieStatus: profilesTable.selfieStatus,
     })
     .from(profilesTable)
     .where(eq(profilesTable.id, partnerId))
@@ -188,7 +187,7 @@ router.get("/dates/:inviteId/share-card", requireAuth, async (req, res) => {
     partnerName: partner?.fullName?.trim().split(" ")[0] ?? "kinn Member",
     spotName: `${invite.spotName} (${invite.spotArea})`,
     time: invite.proposedTime,
-    verifiedBadge: Boolean(partner?.isVerified || partner?.verificationStatus === "verified"),
+    verifiedBadge: partner?.selfieStatus === "verified",
     link: `https://kinn.ink/p/${partnerId}`,
   });
 });

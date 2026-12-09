@@ -21,14 +21,13 @@ jobs:
       - name: Run group dating E2E against staging
         env:
           KINN_E2E_API_URL: ${{ secrets.KINN_E2E_API_URL }}
-          KINN_E2E_CITY: ${{ secrets.KINN_E2E_CITY }}
           KINN_E2E_USER_A1_TOKEN: ${{ secrets.KINN_E2E_USER_A1_TOKEN }}
           KINN_E2E_USER_A2_TOKEN: ${{ secrets.KINN_E2E_USER_A2_TOKEN }}
           KINN_E2E_USER_B1_TOKEN: ${{ secrets.KINN_E2E_USER_B1_TOKEN }}
           KINN_E2E_USER_B2_TOKEN: ${{ secrets.KINN_E2E_USER_B2_TOKEN }}
           KINN_E2E_MUTATIONS_CONFIRMED: YES
         run: |
-          for name in KINN_E2E_API_URL KINN_E2E_CITY KINN_E2E_USER_A1_TOKEN KINN_E2E_USER_A2_TOKEN KINN_E2E_USER_B1_TOKEN KINN_E2E_USER_B2_TOKEN; do
+          for name in KINN_E2E_API_URL KINN_E2E_USER_A1_TOKEN KINN_E2E_USER_A2_TOKEN KINN_E2E_USER_B1_TOKEN KINN_E2E_USER_B2_TOKEN; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing required repository secret: $name"
               exit 1

@@ -96,17 +96,19 @@
       "enterDateFormat": "Enter date as YYYY-MM-DD",
       "mustBe18": "Must be 18 or older",
       "selectGender": "Select your gender",
-      "saveFailed": "Failed to save profile. Please try again."
+      "saveFailed": "Failed to save profile. Please try again.",
+      "phonePlaceholder": "Country code + number",
+      "phoneInvalid": "Enter a valid phone number, including the country code for international numbers."
     },
     "occupation": {
       "step": "Step 2 of 3",
-      "title": "Your situation",
+      "title": "Your intentions",
       "careerLabel": "Career / Occupation",
       "careerPlaceholder": "e.g. Software Engineer, Doctor, Student...",
       "intentLabel": "Your Intent",
-      "seriousMarriage": "Serious Marriage",
-      "longTerm": "Long-term Relationship",
-      "casualDating": "Casual Dating",
+      "seriousMarriage": "Marriage",
+      "longTerm": "Long-term partner",
+      "casualDating": "Short-term fun",
       "tier1Badge": "Tier 1",
       "selectOccupation": "Select your occupation",
       "selectIntent": "Select your primary intent",
@@ -122,11 +124,19 @@
       "city": "AREA / TOWN / CITY",
       "cityPlaceholder": "Enter your area, town or city",
       "lookingFor": "WHAT ARE YOU LOOKING FOR?",
-      "photoLabel": "Profile Photo",
+      "photoLabel": "Profile photos",
       "uploadPhoto": "Upload Photo",
       "photoUploaded": "Photo ready",
-      "photoRequired": "Upload at least 1 photo",
-      "finish": "Finish"
+      "photoRequired": "Add at least two profile photos to continue.",
+      "finish": "Continue to KINN",
+      "longTermOpenShort": "Long-term, open to short",
+      "shortTermOpenLong": "Short-term, open to long",
+      "newFriends": "New friends",
+      "figuringItOut": "Still figuring it out",
+      "intentHint": "Your choice helps us prioritise relevant introductions. It never limits who you can discover, like or connect with.",
+      "photoHint": "Add at least two clear photos. You can add up to six.",
+      "minimumPhotos": "At least two photos are required",
+      "personalDetailsRequired": "Please complete your name, gender and date of birth before continuing."
     },
     "ur": {
       "step": "Step 3 of 3",
@@ -152,7 +162,10 @@
       "continueToWaiting": "Continue to Waiting Room",
       "enterCodeError": "Please enter an invite code",
       "invalidCode": "Invalid or expired invite code.",
-      "verifiedByMember": "Verified by community member!"
+      "verifiedByMember": "Verified by community member!",
+      "optionalNote": "A referral code is optional. It only records who introduced you and never controls access to KINN.",
+      "skipNote": "You can skip this step and continue using KINN.",
+      "referralApplied": "Referral recorded. Your account access is unchanged."
     }
   },
   "waiting": {
@@ -167,7 +180,11 @@
     "share": "Share Invite Link",
     "previewDiscovery": "Preview Discovery",
     "earlyAccessTitle": "Early access — you're in",
-    "enterKin": "Enter kinn"
+    "enterKin": "Enter kinn",
+    "accountReady": "Your KINN account is ready",
+    "accountReadyDescription": "You can now discover people and build meaningful connections.",
+    "accountUnavailable": "This account is currently unavailable",
+    "contactSupport": "If you believe this is a mistake, contact KINN support."
   },
   "intent": {
     "marriage": "💍 Marriage",
@@ -371,7 +388,7 @@
   },
   "leaderboard": {
     "title": "Trending",
-    "allRwanda": "Across KINN",
+    "allRwanda": "Across Africa",
     "spotlight": "VIP Spotlight",
     "mostWanted": "Most Wanted",
     "points": "pts",
@@ -386,7 +403,8 @@
     "commentPlaceholder": "Write a comment",
     "sendComment": "Send",
     "commentSent": "Comment sent",
-    "noMoreProfiles": "No more profiles"
+    "noMoreProfiles": "No more profiles",
+    "allAfrica": "Across Africa"
   },
   "rush": {
     "title": "8 PM Rush 🔥",
@@ -420,7 +438,8 @@
   },
   "safety": {
     "shareDateBestie": "🛡️ Share Date with Bestie",
-    "shareDateText": "Date with {{name}} at {{spot}} ({{time}}). Verified profile: {{link}}"
+    "shareDateText": "Date with {{name}} at {{spot}} ({{time}}). Profile link: {{link}}",
+    "agreedMeetingPlace": "the place we agreed to meet"
   },
   "nudge": {
     "sendNudge": "⚡ Nudge",
@@ -464,7 +483,15 @@
     "addStory": "Your Story",
     "replyPlaceholder": "Reply to story...",
     "sendRose": "Send reply",
-    "postCta": "Post Story"
+    "postCta": "Post Story",
+    "locationOptional": "Optional location",
+    "captionPlaceholder": "Add a caption...",
+    "chooseMedia": "Choose a photo or video",
+    "mediaSelected": "Media selected",
+    "mediaPermission": "Allow KINN to access your photos and videos to post a story.",
+    "unsupportedMedia": "Choose a JPEG, PNG, WebP, MP4, MOV or WebM file.",
+    "videoDurationLimit": "Choose a video that is 30 seconds or shorter.",
+    "mediaSizeLimit": "Choose a photo or video that is 6 MB or smaller."
   },
   "crush": {
     "title": "Secret Crush 💘",
@@ -600,7 +627,15 @@
     "yearOfStudy": "Year of study",
     "yearOfStudyPlaceholder": "e.g. 2",
     "educationYearInvalid": "Enter a valid year of study (1–10).",
-    "yearShort": "Year {{year}}"
+    "yearShort": "Year {{year}}",
+    "addVideo": "Add video",
+    "videoUploadHint": "MP4, MOV or WebM · up to 30 seconds · 6 MB maximum per video.",
+    "videoUploadFailed": "Video upload failed",
+    "videoDelete": "Delete video",
+    "videoDeleteConfirm": "Remove this video from your profile?",
+    "videoPlay": "Play video",
+    "videoLimitHint": "Up to 6 videos. MP4, MOV or WebM · 30 seconds · 6 MB maximum each.",
+    "intentHint": "Intent guides recommendation priority only. It never limits who you can discover, like or connect with."
   },
   "tags": {
     "faith": "Faith",
@@ -770,7 +805,9 @@
     "addPhoto": "Add photo",
     "webCaptureNotice": "Screenshots not blocked on web",
     "likes": "likes",
-    "characterCount": "{{count}}/200"
+    "characterCount": "{{count}}/200",
+    "optionalLocation": "Optional location",
+    "photoPermissionRequired": "Allow KINN to access your photos to attach them to a post."
   },
   "moderation": {
     "title": "Community Moderation",

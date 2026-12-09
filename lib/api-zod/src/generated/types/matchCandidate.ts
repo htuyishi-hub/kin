@@ -18,12 +18,7 @@ export interface MatchCandidate {
   hostelName?: string | null;
   city?: string | null;
   primaryIntent?: MatchCandidatePrimaryIntent;
-  vouchCount: number;
   primaryPhotoPath?: string | null;
-  /** Shared milieu score for ordering */
-  milieuScore: number;
-  /** Number of shared vouchers */
-  vouchOverlap: number;
   bio?: string | null;
   tags?: string[];
   voiceIntroPath?: string | null;

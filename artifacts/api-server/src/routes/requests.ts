@@ -19,23 +19,13 @@ function isRequestsEnabled(): boolean {
   return process.env.REQUESTS_ENABLED !== "false" && process.env.REQUESTS_ENABLED !== "0";
 }
 
-function isMemberVerified(profile: {
+function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
   profilePaused?: boolean | null;
-  institutionVerified?: boolean | null;
-  isVerified?: boolean | null;
-  invitedByProfile?: string | null;
-  vouchCount?: number | null;
 }): boolean {
-  if (profile.accountStatus !== "active") return false;
-  if (profile.profileActive === false || profile.profilePaused === true) return false;
-  return (
-    Boolean(profile.institutionVerified) ||
-    Boolean(profile.isVerified) ||
-    Boolean(profile.invitedByProfile) ||
-    (profile.vouchCount ?? 0) >= 1
-  );
+  return profile.accountStatus !== "banned" && profile.accountStatus !== "suspended" &&
+    profile.profileActive !== false && profile.profilePaused !== true;
 }
 
 function calculateAge(dateOfBirth: string | Date): number {
@@ -62,19 +52,19 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!viewer || !isMemberVerified(viewer)) {
+  if (!viewer || !isActiveMember(viewer)) {
     res.status(403).json({
       error: "forbidden",
       code: "VIEWER_NOT_ELIGIBLE",
-      message: "Active verified status required",
+      message: "An active account is required",
     });
     return;
   }
 
   // Visibility conditions for senders of pending requests:
   // - Request is pending and unexpired
-  // - Sender is active & verified
-  // - Same primary intent
+  // - Sender is active
+  // - Intent is informational and does not restrict requests
   // - Matchable under hidden tier & crossing rules
   // - Neither has reported or blocked the other
   // - Not already matched
@@ -92,11 +82,10 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
     eq(talkRequestsTable.status, "pending"),
     sql`${talkRequestsTable.expiresAt} > now()`,
 
-    // Sender active and verified
+    // Sender active
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
-    sql`(${profilesTable.isVerified} = TRUE OR ${profilesTable.institutionVerified} = TRUE OR ${profilesTable.invitedByProfile} IS NOT NULL OR COALESCE(${profilesTable.vouchCount}, 0) >= 1)`,
 
     // Neither has reported or blocked the other
     notExists(
@@ -138,8 +127,7 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
       senderDistrict: profilesTable.district,
       senderBio: profilesTable.bio,
       senderTags: profilesTable.tags,
-      senderIsVerified: profilesTable.isVerified,
-      senderInstitutionVerified: profilesTable.institutionVerified,
+      senderSelfieStatus: profilesTable.selfieStatus,
     })
     .from(talkRequestsTable)
     .innerJoin(profilesTable, eq(talkRequestsTable.senderId, profilesTable.id))
@@ -178,7 +166,7 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
           // fallback
         }
       }
-      if (p.publicUrl) {
+      if (!p.storagePath && p.publicUrl) {
         photoMap.set(p.userId, p.publicUrl);
       }
     }
@@ -203,7 +191,7 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
       bio: r.senderBio ?? null,
       tags: (r.senderTags as string[]) ?? [],
       photoUrl: photoMap.get(r.senderId) ?? null,
-      isVerified: Boolean(r.senderIsVerified || r.senderInstitutionVerified),
+      isVerified: r.senderSelfieStatus === "verified",
       createdAt: r.createdAt.toISOString(),
     };
   });
@@ -231,11 +219,11 @@ router.post("/requests", requireAuth, async (req, res) => {
   }
 
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  if (!viewer || !isMemberVerified(viewer)) {
+  if (!viewer || !isActiveMember(viewer)) {
     res.status(403).json({
       error: "forbidden",
       code: "VIEWER_NOT_ELIGIBLE",
-      message: "Active verified status required",
+      message: "An active account is required",
     });
     return;
   }
@@ -304,17 +292,10 @@ router.post("/requests", requireAuth, async (req, res) => {
     return;
   }
 
-  // Verify recipient eligibility and intent matching
+  // Verify active-account eligibility only; intent never blocks a request.
   const [recipient] = await db.select().from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1);
-  if (!recipient || !isMemberVerified(recipient)) {
+  if (!recipient || !isActiveMember(recipient)) {
     res.status(400).json({ error: "bad_request", message: "Recipient is not eligible" });
-    return;
-  }
-
-  const viewerIntent = viewer.intentClass ?? viewer.primaryIntent ?? "Serious";
-  const recipientIntent = recipient.intentClass ?? recipient.primaryIntent ?? "Serious";
-  if (viewerIntent !== recipientIntent) {
-    res.status(400).json({ error: "intent_mismatch", message: "Intent mismatch" });
     return;
   }
 

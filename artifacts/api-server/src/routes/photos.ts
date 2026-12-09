@@ -6,11 +6,20 @@ import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
-function mapPhoto(p: typeof profilePhotosTable.$inferSelect) {
+async function mapPhoto(p: typeof profilePhotosTable.$inferSelect) {
+  let publicUrl: string | null = null;
+  const admin = getStorageAdmin();
+  if (admin && p.storagePath) {
+    const { data } = await admin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+    publicUrl = data?.signedUrl ?? null;
+  } else if (!p.storagePath && p.publicUrl) {
+    publicUrl = p.publicUrl;
+  }
   return {
     id:          p.id,
     storagePath: p.storagePath,
-    publicUrl:   p.publicUrl ?? null,
+    publicUrl,
+    url:          publicUrl,
     isPrimary:   p.isPrimary ?? false,
     isBlurred:   p.isBlurred ?? true,
     sortOrder:   p.sortOrder ?? 0,
@@ -25,7 +34,7 @@ router.get("/me/photos", requireAuth, async (req, res) => {
     .select()
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, userId));
-  res.json(photos.map(mapPhoto));
+  res.json(await Promise.all(photos.map(mapPhoto)));
 });
 
 // PATCH /me/photos/reorder — persist the member's chosen photo order
@@ -61,9 +70,10 @@ router.patch("/me/photos/reorder", requireAuth, async (req, res) => {
     res.status(400).json({ error: "bad_request", code: "INVALID_PHOTO_ORDER" });
     return;
   }
-  res.json(updated
+  res.json(await Promise.all(updated
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-    .map(mapPhoto));
+    .map(mapPhoto)));
+
 });
 
 // PATCH /me/photos/:photoId/primary — make an owned photo the primary profile photo
@@ -92,60 +102,17 @@ router.patch("/me/photos/:photoId/primary", requireAuth, async (req, res) => {
     res.status(404).json({ error: "not_found", code: "PHOTO_NOT_FOUND" });
     return;
   }
-  res.json(mapPhoto(updated));
+  res.json(await mapPhoto(updated));
 });
 
-// POST /me/photos — accepts Supabase Storage URL or legacy base64
-router.post("/me/photos", requireAuth, async (req, res) => {
-  const userId = (req as AuthedRequest).userId;
-  const {
-    publicUrl,
-    storagePath: storagePathParam,
-    base64Data,
-    isPrimary   = false,
-    sortOrder: sortOrderParam,
-  } = req.body as {
-    publicUrl?:   string;
-    storagePath?: string;
-    base64Data?:  string;
-    isPrimary?:   boolean;
-    sortOrder?:   number;
-  };
-
-  const storagePath = storagePathParam ?? base64Data;
-  if (!storagePath && !publicUrl) {
-    res.status(400).json({ error: "bad_request", message: "publicUrl or base64Data is required" });
-    return;
-  }
-
-  if (isPrimary) {
-    await db
-      .update(profilePhotosTable)
-      .set({ isPrimary: false })
-      .where(eq(profilePhotosTable.userId, userId));
-  }
-
-  const existing = await db
-    .select()
-    .from(profilePhotosTable)
-    .where(eq(profilePhotosTable.userId, userId));
-
-  const shouldBePrimary = isPrimary || existing.length === 0;
-  const sortOrder       = sortOrderParam ?? existing.length;
-
-  const [photo] = await db
-    .insert(profilePhotosTable)
-    .values({
-      userId,
-      storagePath: storagePath ?? publicUrl ?? "",
-      publicUrl:   publicUrl ?? null,
-      isPrimary:   shouldBePrimary,
-      isBlurred:   !shouldBePrimary,
-      sortOrder:   sortOrder as any,
-    })
-    .returning();
-
-  res.status(201).json(mapPhoto(photo!));
+// POST /me/photos — legacy direct inserts are disabled. All new media must
+// pass through the signed upload + server-side confirmation pipeline in media.ts.
+router.post("/me/photos", requireAuth, async (_req, res) => {
+  res.status(410).json({
+    error: "legacy_upload_disabled",
+    code: "USE_SIGNED_PHOTO_UPLOAD",
+    message: "Use /media/photo/upload-url followed by /media/photo/confirm.",
+  });
 });
 
 // DELETE /me/photos/:photoId

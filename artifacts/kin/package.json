@@ -85,6 +85,7 @@
     "@livekit/react-native-webrtc": "150.2.0",
     "@livekit/react-native-expo-plugin": "1.2.0",
     "@config-plugins/react-native-webrtc": "13.0.0",
-    "livekit-client": "^2.23.0"
+    "livekit-client": "^2.23.0",
+    "expo-video": "~3.0.16"
   }
 }

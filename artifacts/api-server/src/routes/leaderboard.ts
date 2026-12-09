@@ -9,41 +9,35 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
 // GET /leaderboard — Most Wanted Trending Leaderboard
 router.get("/leaderboard", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
-  const zone = String(req.query["zone"] ?? "All");
   const now = new Date();
 
   const conditions = [
     ne(profilesTable.id, userId),
+    eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     eq(profilesTable.onboardingComplete, true),
-    eq(profilesTable.selfieStatus, "verified"),
     eq(profilesTable.isIncognito, false),
   ];
 
-  if (zone && zone !== "All") {
-    conditions.push(eq(profilesTable.campusZone, zone));
-  }
 
   const allProfiles = await db
     .select({
       id: profilesTable.id,
       fullName: profilesTable.fullName,
-      campusName: profilesTable.campusName,
-      campusZone: profilesTable.campusZone,
-      city: profilesTable.city,
       popularityScore: profilesTable.popularityScore,
       spotlightUntil: profilesTable.spotlightUntil,
       selfieStatus: profilesTable.selfieStatus,
     })
     .from(profilesTable)
     .where(and(...conditions))
-    .orderBy(desc(profilesTable.popularityScore), desc(profilesTable.approvalScore))
+    .orderBy(desc(profilesTable.popularityScore))
     .limit(50);
 
   const ids = allProfiles.map((p) => p.id);
@@ -60,9 +54,16 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     : [];
 
   const photoMap = new Map<string, string>();
+  const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!photoMap.has(ph.userId)) {
-      const url = ph.publicUrl || ph.storagePath;
+      let url: string | null = null;
+      if (storageAdmin && ph.storagePath) {
+        const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
+        if (data?.signedUrl) url = data.signedUrl;
+      } else if (!ph.storagePath && ph.publicUrl) {
+        url = ph.publicUrl;
+      }
       if (url) photoMap.set(ph.userId, url);
     }
   }
@@ -71,7 +72,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     id: p.id,
     rank: idx + 1,
     firstName: p.fullName?.trim().split(" ")[0] ?? "kinn Member",
-    zone: p.campusZone ?? p.campusName ?? p.city ?? "Your area",
+    zone: "Across KINN",
     popularityScore: p.popularityScore ?? 0,
     isSpotlight: Boolean(p.spotlightUntil && p.spotlightUntil > now),
     isVerified: p.selfieStatus === "verified",
@@ -89,7 +90,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
           id: userId,
           rank: null,
           firstName: "You",
-          zone: "Kigali",
+          zone: "Your area",
           popularityScore: 0,
           isSpotlight: false,
           isVerified: false,
@@ -174,8 +175,8 @@ router.post("/leaderboard/comment", requireAuth, async (req, res) => {
     .from(profilesTable)
     .where(and(
       eq(profilesTable.id, targetUserId),
+      eq(profilesTable.accountStatus, "active"),
       eq(profilesTable.profileActive, true),
-      eq(profilesTable.selfieStatus, "verified"),
     ))
     .limit(1);
   if (!target) {

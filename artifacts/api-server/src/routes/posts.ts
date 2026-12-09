@@ -24,26 +24,15 @@ function isFeedEnabled(): boolean {
   return process.env.FEED_ENABLED !== "false";
 }
 
-// Verification and active status helper
-function isMemberVerified(profile: {
+// Active-account helper; identity review never controls feed access.
+function isActiveMember(profile: {
   accountStatus?: string | null;
   profileActive?: boolean | null;
   profilePaused?: boolean | null;
-  institutionVerified?: boolean | null;
-  selfieStatus?: string | null;
-  isVerified?: boolean | null;
-  invitedByProfile?: string | null;
-  vouchCount?: number | null;
 }): boolean {
-  if (profile.accountStatus !== "active") return false;
-  if (profile.selfieStatus !== "verified") return false;
+  if (profile.accountStatus === "banned" || profile.accountStatus === "suspended") return false;
   if (profile.profileActive === false || profile.profilePaused === true) return false;
-  return (
-    Boolean(profile.institutionVerified) ||
-    Boolean(profile.isVerified) ||
-    Boolean(profile.invitedByProfile) ||
-    (profile.vouchCount ?? 0) >= 1
-  );
+  return true;
 }
 
 // Age calculator
@@ -72,8 +61,8 @@ router.post("/posts/media/upload-url", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [userProfile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!userProfile || !isMemberVerified(userProfile)) {
-    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active verified status required" });
+  if (!userProfile || !isActiveMember(userProfile)) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
@@ -134,10 +123,10 @@ router.post("/posts/media/confirm", requireAuth, async (req, res) => {
   const arrayBuffer = await blob.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // Check size: cap 500 KB (512,000 bytes)
-  if (buffer.length > 500 * 1024) {
+  // Check size: cap 2 MB (2,097,152 bytes)
+  if (buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("post-photos").remove([path]);
-    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 500 KB" });
+    res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
     return;
   }
 
@@ -166,7 +155,7 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
 
   const userId = (req as AuthedRequest).userId;
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  if (!viewer || !isMemberVerified(viewer)) {
+  if (!viewer || !isActiveMember(viewer)) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE" });
     return;
   }
@@ -215,7 +204,7 @@ router.post("/posts/:postId/comments", requireAuth, async (req, res) => {
 
   const userId = (req as AuthedRequest).userId;
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  if (!profile || !isMemberVerified(profile)) {
+  if (!profile || !isActiveMember(profile)) {
     res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE" });
     return;
   }
@@ -318,8 +307,8 @@ router.post("/posts", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [userProfile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!userProfile || !isMemberVerified(userProfile)) {
-    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active verified status required" });
+  if (!userProfile || !isActiveMember(userProfile)) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
@@ -422,7 +411,7 @@ router.post("/posts", requireAuth, async (req, res) => {
   const firstName = userProfile.fullName?.trim().split(" ")[0] ?? "Member";
   const age = calculateAge(userProfile.dateOfBirth);
   const location = userProfile.campusName || userProfile.city || null;
-  const isVerified = Boolean(userProfile.isVerified || userProfile.institutionVerified);
+  const isVerified = userProfile.selfieStatus === "verified";
 
   res.status(201).json({
     id: newPost!.id,
@@ -451,13 +440,12 @@ router.get("/posts", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
 
-  if (!viewer || !isMemberVerified(viewer)) {
-    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active verified status required" });
+  if (!viewer || !isActiveMember(viewer)) {
+    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 
   const FEED_MAX_IMPRESSIONS = Number(process.env.FEED_MAX_IMPRESSIONS ?? 40);
-  const viewerIntent = viewer.intentClass ?? viewer.primaryIntent ?? "Serious";
 
   // 1. Viewer daily impression cap: max 30 distinct posts per day
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -485,8 +473,8 @@ router.get("/posts", requireAuth, async (req, res) => {
 
   // Build visibility conditions:
   // - Post not hidden and not expired
-  // - Author verified and active
-  // - Same primary intent
+  // - Author active
+  // - Intent is informational and never filters feed visibility
   // - Matchable under hidden tier & crossing rules
   // - Neither blocked nor reported the other
   // - Author not hidden by viewer
@@ -497,7 +485,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     sql`${postsTable.expiresAt} > now()`,
     cursorDate && !isNaN(cursorDate.getTime()) ? lt(postsTable.createdAt, cursorDate) : undefined,
 
-    // Author active and verified
+    // Author active
 
     // Incognito authors are visible only to viewers who have already liked them.
     or(
@@ -511,10 +499,10 @@ router.get("/posts", requireAuth, async (req, res) => {
     eq(profilesTable.accountStatus, "active"),
     eq(profilesTable.profileActive, true),
     sql`(${profilesTable.profilePaused} IS FALSE OR ${profilesTable.profilePaused} IS NULL)`,
-    sql`(${profilesTable.isVerified} = TRUE OR ${profilesTable.institutionVerified} = TRUE OR ${profilesTable.invitedByProfile} IS NOT NULL OR COALESCE(${profilesTable.vouchCount}, 0) >= 1)`,
+    
 
-    // Intent Gating: STRICTLY identical intent
-    eq(sql`COALESCE(${profilesTable.intentClass}, ${profilesTable.primaryIntent})`, viewerIntent),
+    // Intent never excludes a post from the feed
+    
 
     // Neither has reported or blocked the other
     notExists(
@@ -560,8 +548,7 @@ router.get("/posts", requireAuth, async (req, res) => {
       authorDateOfBirth: profilesTable.dateOfBirth,
       authorCampusName: profilesTable.campusName,
       authorCity: profilesTable.city,
-      authorIsVerified: profilesTable.isVerified,
-      authorInstitutionVerified: profilesTable.institutionVerified,
+      authorSelfieStatus: profilesTable.selfieStatus,
     })
     .from(postsTable)
     .innerJoin(profilesTable, eq(postsTable.authorId, profilesTable.id))
@@ -634,7 +621,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     const firstName = p.authorFullName?.trim().split(" ")[0] ?? "Member";
     const age = calculateAge(p.authorDateOfBirth);
     const location = p.authorCampusName || p.authorCity || null;
-    const isVerified = Boolean(p.authorIsVerified || p.authorInstitutionVerified);
+    const isVerified = p.authorSelfieStatus === "verified";
     const photoUrls = ((p.photoPaths as string[]) ?? [])
       .map((path) => signedUrlMap.get(path))
       .filter((u): u is string => Boolean(u));
@@ -715,8 +702,8 @@ router.post("/posts/:postId/like", requireAuth, async (req, res) => {
   const postId = String(req.params.postId);
 
   const [viewer] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
-  if (!viewer || !isMemberVerified(viewer)) {
-    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active verified status required" });
+  if (!viewer || !isActiveMember(viewer)) {
+    res.status(403).json({ error: "forbidden", code: "VIEWER_NOT_ELIGIBLE", message: "Active account required" });
     return;
   }
 

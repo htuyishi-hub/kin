@@ -73,10 +73,14 @@ function formatShortName(fullName: string | null | undefined): string {
 }
 
 function getIntentBadgeLabel(intent: string | null | undefined, t: (k: string) => string): string {
-  const val = (intent || '').toLowerCase();
-  if (val.includes('marriage')) return t('intent.marriage');
-  if (val.includes('casual')) return t('intent.casual');
-  return t('intent.serious');
+  const val = (intent || '').toLowerCase().replace(/[_-]+/g, ' ');
+  if (val.includes('marriage')) return t('onboarding.occupation.seriousMarriage');
+  if (val === 'serious' || val.includes('long term partner')) return t('onboarding.occupation.longTerm');
+  if (val.includes('long term') && val.includes('short')) return t('onboarding.occupation.longTermOpenShort');
+  if (val.includes('short term') && val.includes('long')) return t('onboarding.occupation.shortTermOpenLong');
+  if (val === 'casual' || val.includes('short term fun')) return t('onboarding.occupation.casualDating');
+  if (val.includes('new friends')) return t('onboarding.occupation.newFriends');
+  return t('onboarding.occupation.figuringItOut');
 }
 
 function getDateKey(isoDateStr: string): string {
@@ -112,6 +116,47 @@ function formatMessageTime(isoDateStr: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+async function getVideoDurationSeconds(file: File): Promise<number> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.src = objectUrl;
+    return await new Promise<number>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve(video.duration);
+      video.onerror = () => reject(new Error('Could not read this video.'));
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function compressProfileImage(file: File): Promise<Blob> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Could not read this image.'));
+    });
+    for (const [maxDim, quality] of [[1200, 0.8], [900, 0.68], [720, 0.56]] as const) {
+      const scale = Math.min(1, maxDim / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Image processing is unavailable in this browser.');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob && blob.size > 0 && blob.size <= 2 * 1024 * 1024) return blob;
+    }
+    throw new Error('Photo must be 2 MB or smaller after compression.');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 interface Candidate {
   id: string;
   name: string;
@@ -143,9 +188,9 @@ const SAMPLE_PROFILES: Candidate[] = [
     name: 'Keza Diane',
     age: 23,
     location: 'Your area',
-    occupation: 'Software Engineer & UR Alum',
+    occupation: 'Software Engineer',
     isVerified: true,
-    intent: 'Serious Marriage',
+    intent: 'Marriage',
     photoUrl: '/images/couple1.jpg',
     photos: ['/images/couple1.jpg', '/images/couple2.jpg', '/images/couple3.jpg'],
     tags: ['technology', 'faith', 'reading'],
@@ -158,9 +203,9 @@ const SAMPLE_PROFILES: Candidate[] = [
     name: 'Manzi Eric',
     age: 25,
     location: 'Nearby community',
-    occupation: 'UR Medicine Student (Year 4)',
+    occupation: 'Healthcare Student',
     isVerified: true,
-    intent: 'Long-term Relationship',
+    intent: 'Long-term partner',
     photoUrl: '/images/couple2.jpg',
     photos: ['/images/couple2.jpg', '/images/couple3.jpg'],
     tags: ['education', 'fitness', 'music'],
@@ -187,7 +232,7 @@ import { KinnLogo } from '@/components/KinnLogo';
 
 export default function AppScreen() {
   const [, setLocation] = useLocation();
-  const { user, token, signOut } = useAuth();
+  const { user, token, signOut, isLoading: authLoading } = useAuth();
   const { t } = useTranslation();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
@@ -210,12 +255,13 @@ export default function AppScreen() {
   const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
   const [deckLoaded, setDeckLoaded] = useState(false);
   const [webFiltersOpen, setWebFiltersOpen] = useState(false);
-  const [webIntentFilter, setWebIntentFilter] = useState('');
   const [webLanguageFilter, setWebLanguageFilter] = useState('');
   const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
+  const [currentProfileVideos, setCurrentProfileVideos] = useState<any[]>([]);
+  const [currentProfileVideosLoading, setCurrentProfileVideosLoading] = useState(false);
   const [swipeHistory, setSwipeHistory] = useState<Array<{ index: number; candidateId: string }>>([]);
   const [swipesRemaining, setSwipesRemaining] = useState<number>(25);
   const [outOfSwipesOpen, setOutOfSwipesOpen] = useState(false);
@@ -272,12 +318,17 @@ export default function AppScreen() {
   const [likeRequestSentIds, setLikeRequestSentIds] = useState<Set<string>>(new Set());
   const [profileSection, setProfileSection] = useState<'overview' | 'media' | 'settings' | 'edit' | 'discovery' | 'privacy' | 'preferences' | 'account' | 'preview' | 'verification' | 'membership'>('overview');
   const [managedPhotos, setManagedPhotos] = useState<any[]>([]);
+  const [managedVideos, setManagedVideos] = useState<any[]>([]);
+  const [managedVideosLoading, setManagedVideosLoading] = useState(false);
+  const [managedVideosError, setManagedVideosError] = useState("");
+  const [videoUploadBusy, setVideoUploadBusy] = useState(false);
   const [profileMediaTab, setProfileMediaTab] = useState<'photos' | 'videos'>('photos');
   const [managedPhotosLoading, setManagedPhotosLoading] = useState(false);
   const [managedPhotosError, setManagedPhotosError] = useState('');
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [photoOrderBusy, setPhotoOrderBusy] = useState(false);
   const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const profileVideoInputRef = useRef<HTMLInputElement | null>(null);
   const [chatMessages, setChatMessages] = useState<WebChatMessage[]>([]);
   const openingMessages = chatMessages.filter((message) => message.promptKey === 'opening_message');
   const isOpeningStage = Boolean(selectedMatch && openingMessages.length < 2 && (!selectedMatch.firstMessageSent || openingMessages.length > 0));
@@ -314,6 +365,10 @@ export default function AppScreen() {
   const [wingmanLoading, setWingmanLoading] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
+  useEffect(() => {
+    if (!authLoading && !token) setLocation('/welcome');
+  }, [authLoading, token, setLocation]);
+
   const refreshMarriageProfile = useCallback(async () => {
     if (!token) return;
     const response = await apiFetch('/api/me', {
@@ -322,10 +377,15 @@ export default function AppScreen() {
     if (!response.ok) throw new Error('PROFILE_FETCH_FAILED');
     const data = await response.json();
     setMarriageProfile(data);
-    setAccountStatus(data.accountStatus ?? data.account_status ?? 'active');
-    setIsSelfieVerified(Boolean(data.isVerified || data.verificationStatus === 'verified'));
+    const nextAccountStatus = data.accountStatus ?? data.account_status ?? 'active';
+    setAccountStatus(nextAccountStatus);
+    setIsSelfieVerified(Boolean(data.isVerified || data.selfieStatus === 'verified'));
     setIsIncognito(Boolean(data.isIncognito));
-  }, [token]);
+    const photoCount = Number(data.photoCount ?? data.photo_count ?? 0);
+    if (nextAccountStatus !== 'banned' && (photoCount < 2 || !data.onboardingComplete)) {
+      setLocation('/onboarding/occupation');
+    }
+  }, [token, setLocation]);
 
   useEffect(() => {
     if (!token) {
@@ -762,11 +822,11 @@ export default function AppScreen() {
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const files = Array.from(e.target.files).slice(0, 2 - createPostPhotos.length);
-    const validJpegs = files.filter(f => f.type === 'image/jpeg' || f.type === 'image/jpg');
-    if (validJpegs.length === 0) return;
+    const validImages = files.filter(f => f.type.startsWith('image/'));
+    if (validImages.length === 0) return;
 
-    setCreatePostPhotos(prev => [...prev, ...validJpegs].slice(0, 2));
-    const previews = validJpegs.map(f => URL.createObjectURL(f));
+    setCreatePostPhotos(prev => [...prev, ...validImages].slice(0, 2));
+    const previews = validImages.map(f => URL.createObjectURL(f));
     setCreatePostPhotoPreviews(prev => [...prev, ...previews].slice(0, 2));
   };
 
@@ -784,23 +844,19 @@ export default function AppScreen() {
       const uploadedPaths: string[] = [];
 
       for (const file of createPostPhotos) {
-        if (file.size > 500 * 1024) {
-          throw new Error('Photo exceeds 500 KB');
-        }
+        const compressedFile = await compressProfileImage(file);
 
         const urlRes = await apiFetch('/api/posts/media/upload-url', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!urlRes.ok) throw new Error('Failed to get upload URL');
-        const { uploadUrl, path } = await urlRes.json();
+        const { path, token: uploadToken } = await urlRes.json();
 
-        const putRes = await fetch(uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'image/jpeg' },
-          body: file,
-        });
-        if (!putRes.ok) throw new Error('Upload failed');
+        const { error: postPhotoUploadError } = await getSupabaseClient().storage
+          .from('post-photos')
+          .uploadToSignedUrl(path, uploadToken, compressedFile, { contentType: 'image/jpeg' });
+        if (postPhotoUploadError) throw new Error(postPhotoUploadError.message || 'Upload failed');
 
         const confRes = await apiFetch('/api/posts/media/confirm', {
           method: 'POST',
@@ -1792,19 +1848,22 @@ export default function AppScreen() {
   const orderedManagedPhotos = [...managedPhotos].sort((a: any, b: any) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)) || Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 
   useEffect(() => {
-    if (token && activeTab === 'profile') void refreshManagedPhotos();
+    if (token && activeTab === 'profile') {
+      void refreshManagedPhotos();
+      void refreshManagedVideos();
+    }
   }, [token, activeTab]);
 
   async function refreshManagedPhotos() {
     if (!token) return;
     setManagedPhotosLoading(true); setManagedPhotosError('');
     try {
-      const response = await apiFetch('/me/photos', { headers: { Authorization: `Bearer ${token}` } });
+      const response = await apiFetch('/api/me/photos', { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error('Could not load your photos.');
       const rows = await response.json();
       const photos = await Promise.all((Array.isArray(rows) ? rows : []).map(async (photo: any) => {
         try {
-          const signed = await apiFetch(`/media/photo/${encodeURIComponent(photo.id)}/url`, { headers: { Authorization: `Bearer ${token}` } });
+          const signed = await apiFetch(`/api/media/photo/${encodeURIComponent(photo.id)}/url`, { headers: { Authorization: `Bearer ${token}` } });
           const data = signed.ok ? await signed.json() : {};
           return { ...photo, previewUrl: data.url || photo.publicUrl || '' };
         } catch { return { ...photo, previewUrl: photo.publicUrl || '' }; }
@@ -1814,22 +1873,122 @@ export default function AppScreen() {
     finally { setManagedPhotosLoading(false); }
   }
 
+
+  async function refreshManagedVideos() {
+    if (!token) return;
+    setManagedVideosLoading(true);
+    setManagedVideosError("");
+    try {
+      const response = await apiFetch('/api/media/videos/me', { headers: { Authorization: "Bearer " + token } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not load your videos.');
+      setManagedVideos(Array.isArray(data.videos) ? data.videos : []);
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Could not load your videos.');
+    } finally {
+      setManagedVideosLoading(false);
+    }
+  }
+
+  async function refreshProfileVideoUrl(videoId: string) {
+    if (!token) return;
+    try {
+      const response = await apiFetch(`/api/media/video/${encodeURIComponent(videoId)}/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.url) return;
+      setManagedVideos((current) => current.map((video: any) => video.id === videoId ? { ...video, url: data.url } : video));
+    } catch {}
+  }
+
+  async function refreshCandidateVideoUrl(videoId: string) {
+    if (!token) return;
+    try {
+      const response = await apiFetch(`/api/media/video/${encodeURIComponent(videoId)}/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
+        setCurrentProfileVideos((current) => current.map((video: any) => video.id === videoId ? { ...video, url: data.url } : video));
+      }
+    } catch {}
+  }
+
+  async function handleProfileVideoUpload(file?: File) {
+    if (!file || !token) return;
+    const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+    if (!allowedTypes.includes(file.type)) { setManagedVideosError('Choose an MP4, MOV or WebM video.'); return; }
+    if (file.size > 6 * 1024 * 1024) { setManagedVideosError('Video must be 6 MB or smaller.'); return; }
+    if (managedVideos.length >= 6) { setManagedVideosError('You can upload up to six videos.'); return; }
+    setVideoUploadBusy(true);
+    setManagedVideosError('');
+    try {
+      const durationSeconds = await getVideoDurationSeconds(file);
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) {
+        throw new Error('Choose a video that is 30 seconds or shorter.');
+      }
+      const request = await apiFetch('/api/media/video/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
+        body: JSON.stringify({ mimeType: file.type }),
+      });
+      const upload = await request.json().catch(() => ({}));
+      if (!request.ok) throw new Error(upload.message || 'Could not start video upload.');
+      const { error: videoUploadError } = await getSupabaseClient().storage
+        .from('profile-videos')
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+      if (videoUploadError) throw new Error(videoUploadError.message || 'Video upload failed. Please try again.');
+      const confirm = await apiFetch('/api/media/video/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: "Bearer " + token },
+        body: JSON.stringify({ path: upload.path, mimeType: file.type, caption: '' }),
+      });
+      const result = await confirm.json().catch(() => ({}));
+      if (!confirm.ok) throw new Error(result.message || 'Could not finalize the uploaded video.');
+      await refreshManagedVideos();
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Video upload failed.');
+    } finally {
+      setVideoUploadBusy(false);
+      if (profileVideoInputRef.current) profileVideoInputRef.current.value = '';
+    }
+  }
+
+  async function handleDeleteProfileVideo(videoId: string) {
+    if (!token || !window.confirm('Delete this video permanently?')) return;
+    setManagedVideosError('');
+    try {
+      const response = await apiFetch('/api/media/video/' + encodeURIComponent(videoId), {
+        method: 'DELETE',
+        headers: { Authorization: "Bearer " + token },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || 'Could not delete this video.');
+      setManagedVideos((current) => current.filter((video: any) => video.id !== videoId));
+    } catch (error) {
+      setManagedVideosError(error instanceof Error ? error.message : 'Could not delete this video.');
+    }
+  }
+
   async function handleProfilePhotoUpload(file?: File) {
     if (!file || !token) return;
-    if (file.type !== 'image/jpeg') { setManagedPhotosError('Choose a JPEG image.'); return; }
-    if (file.size > 500 * 1024) { setManagedPhotosError('Photo must be 500 KB or smaller.'); return; }
+    if (!file.type.startsWith('image/')) { setManagedPhotosError('Choose an image file.'); return; }
     setPhotoUploadBusy(true); setManagedPhotosError('');
     try {
+      const compressedFile = await compressProfileImage(file);
       const usedSlots = new Set(managedPhotos.map((photo: any) => Number(photo.sortOrder ?? 0)));
       let slotIndex = 0;
       while (usedSlots.has(slotIndex) && slotIndex < 6) slotIndex += 1;
       if (slotIndex >= 6) throw new Error('You can upload up to six photos.');
-      const request = await apiFetch('/media/photo/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ slotIndex }) });
+      const request = await apiFetch('/api/media/photo/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ slotIndex }) });
       const upload = await request.json().catch(() => ({}));
       if (!request.ok) throw new Error(upload.message || 'Could not start photo upload.');
-      const uploaded = await fetch(upload.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: await file.arrayBuffer() });
-      if (!uploaded.ok) throw new Error('Photo upload failed. Please try again.');
-      const confirm = await apiFetch('/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
+      const { error: photoUploadError } = await getSupabaseClient().storage
+        .from('profile-photos')
+        .uploadToSignedUrl(upload.path, upload.token, compressedFile, { contentType: 'image/jpeg' });
+      if (photoUploadError) throw new Error(photoUploadError.message || 'Photo upload failed. Please try again.');
+      const confirm = await apiFetch('/api/media/photo/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ path: upload.path, slotIndex: upload.slotIndex }) });
       const result = await confirm.json().catch(() => ({}));
       if (!confirm.ok) throw new Error(result.message || 'Could not save the uploaded photo.');
       await refreshManagedPhotos();
@@ -1841,7 +2000,7 @@ export default function AppScreen() {
     if (!token || !window.confirm('Delete this photo permanently?')) return;
     setManagedPhotosError('');
     try {
-      const response = await apiFetch(`/me/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const response = await apiFetch(`/api/me/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || 'Could not delete this photo.');
       await refreshManagedPhotos();
@@ -1858,7 +2017,7 @@ export default function AppScreen() {
     setPhotoOrderBusy(true);
     setManagedPhotosError('');
     try {
-      const response = await apiFetch('/me/photos/reorder', {
+      const response = await apiFetch('/api/me/photos/reorder', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ photoIds: current.map((photo: any) => photo.id) }),
@@ -1877,7 +2036,7 @@ export default function AppScreen() {
     if (!token) return;
     setManagedPhotosError('');
     try {
-      const response = await apiFetch(`/me/photos/${encodeURIComponent(photoId)}/primary`, {
+      const response = await apiFetch(`/api/me/photos/${encodeURIComponent(photoId)}/primary`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -2760,7 +2919,6 @@ export default function AppScreen() {
     if (!token) return;
     setDeckLoaded(false);
     const params = new URLSearchParams();
-    if (webIntentFilter) params.set('intent', webIntentFilter);
     if (webLanguageFilter) params.set('language', webLanguageFilter);
     if (webInterestFilter) params.set('interest', webInterestFilter);
     const query = params.toString();
@@ -2783,7 +2941,7 @@ export default function AppScreen() {
               location: c.location || c.campusName || c.city || t('location.yourArea'),
               occupation: c.occupation || '',
               isVerified: Boolean(c.isVerified),
-              intent: c.primaryIntent || c.intent_class || 'Serious',
+              intent: c.primaryIntent || c.intent_class || 'Still figuring it out',
               photoUrl: photos[0] || '/images/couple1.jpg',
               photos,
               bio: c.bio ?? null,
@@ -2818,7 +2976,7 @@ export default function AppScreen() {
         }
       })
       .catch(() => {});
-  }, [token, webIntentFilter, webLanguageFilter, webInterestFilter]);
+  }, [token, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
 
@@ -2826,6 +2984,23 @@ export default function AppScreen() {
     setCardPhotoIndex(0);
     setShowProfileDetail(false);
   }, [profileIndex, currentProfile?.id]);
+
+  useEffect(() => {
+    if (!showProfileDetail || !token || !currentProfile?.id) {
+      setCurrentProfileVideos([]);
+      return;
+    }
+    let active = true;
+    setCurrentProfileVideosLoading(true);
+    apiFetch(`/api/media/videos/${encodeURIComponent(currentProfile.id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => response.ok ? response.json() : { videos: [] })
+      .then((data) => { if (active) setCurrentProfileVideos(Array.isArray(data?.videos) ? data.videos : []); })
+      .catch(() => { if (active) setCurrentProfileVideos([]); })
+      .finally(() => { if (active) setCurrentProfileVideosLoading(false); });
+    return () => { active = false; };
+  }, [showProfileDetail, token, currentProfile?.id]);
 
   async function handleLanguageSelect(lang: SupportedLanguage) {
     await changeLanguage(lang);
@@ -2992,6 +3167,10 @@ export default function AppScreen() {
   ];
   const completedProfileItems = profileCompletionItems.filter((item) => item.complete).length;
   const profileCompletionPercent = Math.round((completedProfileItems / profileCompletionItems.length) * 100);
+
+  if (authLoading || !token) {
+    return <div className="min-h-screen flex items-center justify-center bg-[#101010] text-[#B7B4AC]">Loading KINN…</div>;
+  }
 
   if (accountStatus === 'banned') {
     return <AccountAppealPage token={token} onSignOut={() => void handleSignOut()} />;
@@ -3851,6 +4030,31 @@ export default function AppScreen() {
                             >
                               #{t(`tags.${tag}`, { defaultValue: tag })}
                             </span>
+                          ))}
+                        </div>
+                      )}
+                      {currentProfileVideosLoading && <p className="text-xs text-[#B7B4AC]">Loading profile videos…</p>}
+                      {currentProfileVideos.length > 0 && (
+                        <div className="flex flex-col gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#B7B4AC]">Profile videos</p>
+                          {currentProfileVideos.map((video: any) => (
+                            <div key={video.id} className="rounded-xl overflow-hidden border border-[#353535] bg-[#101010]">
+                              {video.url ? (
+                                <video
+                                  src={video.url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full aspect-video bg-black"
+                                  onError={(event) => {
+                                    const element = event.currentTarget;
+                                    if (element.dataset.urlRefreshAttempted === "true") return;
+                                    element.dataset.urlRefreshAttempted = "true";
+                                    void refreshCandidateVideoUrl(video.id);
+                                  }}
+                                />
+                              ) : <p className="p-3 text-xs text-[#B7B4AC]">Video preview unavailable.</p>}
+                            </div>
                           ))}
                         </div>
                       )}
@@ -5008,7 +5212,7 @@ export default function AppScreen() {
                   </div>
                   {profileMediaTab === 'photos' ? (
                     <>
-                      <input ref={profilePhotoInputRef} type="file" accept="image/jpeg" className="hidden" onChange={(event) => void handleProfilePhotoUpload(event.target.files?.[0])} />
+                      <input ref={profilePhotoInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void handleProfilePhotoUpload(event.target.files?.[0])} />
                       <button type="button" onClick={() => profilePhotoInputRef.current?.click()} disabled={photoUploadBusy || managedPhotos.length >= 6} className="w-full rounded-xl bg-[#E94057] text-white py-3 text-sm font-bold disabled:opacity-50">{photoUploadBusy ? 'Uploading…' : 'Add a photo'}</button>
                       {managedPhotosLoading && <p className="text-xs text-[#B7B4AC]">Loading your photos…</p>}
                       {managedPhotosError && <p role="alert" className="text-xs text-[#FF6B6B]">{managedPhotosError}</p>}
@@ -5031,20 +5235,28 @@ export default function AppScreen() {
                         </div>)}
                       </div>
                       {!managedPhotosLoading && managedPhotos.length === 0 && <p className="text-center text-sm text-[#B7B4AC] py-8">No photos uploaded yet.</p>}
-                      <p className="text-[11px] text-[#8B949E]">Add up to six JPEG photos (500 KB maximum each). Keep at least two photos on your profile; one will be your primary photo.</p>
+                      <p className="text-[11px] text-[#8B949E]">Add up to six JPEG photos (2 MB maximum each). Keep at least two photos on your profile; one will be your primary photo.</p>
                     </>
                   ) : (
                     <div className="rounded-2xl border border-[#FFC629]/35 bg-[#1D1D1D] p-4 flex flex-col gap-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-[#FFC629]/10 flex items-center justify-center"><Play className="w-5 h-5 text-[#FFC629]" /></div>
-                        <div className="min-w-0"><h3 className="text-sm font-bold text-[#F7F5EF]">Profile videos</h3><p className="text-[11px] text-[#FFC629] font-semibold">Storage preparation in progress</p></div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0"><h3 className="text-sm font-bold text-[#F7F5EF]">Profile videos</h3><p className="text-[11px] text-[#B7B4AC]">Up to six short clips on your profile.</p></div>
+                        <input ref={profileVideoInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(event) => void handleProfileVideoUpload(event.target.files?.[0])} />
+                        <button type="button" onClick={() => profileVideoInputRef.current?.click()} disabled={videoUploadBusy || managedVideos.length >= 6} className="rounded-xl bg-[#E94057] text-white px-4 py-2 text-xs font-bold disabled:opacity-50">{videoUploadBusy ? 'Uploading…' : 'Add video'}</button>
                       </div>
-                      <p className="text-xs leading-5 text-[#D1D5DB]">Video uploads are not available yet. We are preparing secure video storage, playback, moderation and deletion support before enabling this feature.</p>
-                      <div className="rounded-xl bg-[#101010]/70 border border-[#30363D] p-3">
-                        <p className="text-[11px] font-semibold text-[#F7F5EF] mb-1">Storage provider</p>
-                        <p className="text-[11px] leading-5 text-[#B7B4AC]">Google Drive is being evaluated as one possible option. It is not connected yet, and no videos are stored there through KINN today.</p>
+                      {managedVideosError && <p role="alert" className="text-xs text-[#FF6B6B]">{managedVideosError}</p>}
+                      {managedVideosLoading && <p className="text-xs text-[#B7B4AC]">Loading your videos…</p>}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {managedVideos.map((video: any) => <div key={video.id} className="rounded-xl overflow-hidden border border-[#30363D] bg-[#101010]">
+                          {video.url ? <video src={video.url} controls playsInline preload="metadata" className="w-full aspect-video bg-black" onError={(event) => { const element = event.currentTarget; if (element.dataset.urlRefreshAttempted === "true") return; element.dataset.urlRefreshAttempted = "true"; void refreshProfileVideoUrl(video.id); }} /> : <div className="aspect-video flex items-center justify-center text-xs text-[#B7B4AC]">Video preview unavailable</div>}
+                          <div className="p-2 flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-[#B7B4AC]">{(Number(video.fileSizeBytes || 0) / (1024 * 1024)).toFixed(1)} MB</span>
+                            <button type="button" onClick={() => void handleDeleteProfileVideo(video.id)} className="text-xs font-semibold text-[#FF6B6B]">Delete</button>
+                          </div>
+                        </div>)}
                       </div>
-                      <button type="button" disabled className="w-full rounded-xl border border-[#3B424C] py-3 text-xs font-bold text-[#8B949E] cursor-not-allowed">Video uploads coming later</button>
+                      {!managedVideosLoading && managedVideos.length === 0 && <p className="text-center text-sm text-[#B7B4AC] py-5">No videos uploaded yet.</p>}
+                      <p className="text-[11px] leading-5 text-[#8B949E]">MP4, MOV or WebM · 30 seconds · 6 MB maximum per video.</p>
                     </div>
                   )}
                 </section>
@@ -5580,10 +5792,9 @@ export default function AppScreen() {
         <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-3xl border border-[#353535] bg-[#161B22] p-5 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between"><h3 className="font-serif text-xl font-bold text-[#F7F5EF]">Discovery filters</h3><button type="button" onClick={() => setWebFiltersOpen(false)} aria-label="Close filters"><X className="w-5 h-5"/></button></div>
-            <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">RELATIONSHIP INTENTION</p><div className="flex flex-wrap gap-2">{[['','Any'],['marriage','Marriage'],['serious','Serious'],['casual','Casual']].map(([value,label]) => <button key={value || 'any-intent'} type="button" onClick={() => setWebIntentFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webIntentFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
             <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SPOKEN LANGUAGE</p><div className="flex flex-wrap gap-2">{[['','Any'],['Kinyarwanda','Kinyarwanda'],['English','English'],['French','French'],['Swahili','Swahili']].map(([value,label]) => <button key={value || 'any-language'} type="button" onClick={() => setWebLanguageFilter(value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webLanguageFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{label}</button>)}</div></div>
             <div><p className="mb-2 text-[10px] font-bold tracking-widest text-[#8B949E]">SHARED INTEREST</p><div className="flex flex-wrap gap-2">{ALL_TAGS.map((value) => <button key={value} type="button" onClick={() => setWebInterestFilter(webInterestFilter === value ? '' : value)} className={`rounded-full px-3 py-2 text-xs font-semibold ${webInterestFilter === value ? 'bg-[#FFC629] text-[#101010]' : 'bg-[#252B35] text-[#F7F5EF]'}`}>{value}</button>)}</div></div>
-            <div className="flex gap-2"><button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
+            <div className="flex gap-2"><button type="button" onClick={() => { setWebLanguageFilter(''); setWebInterestFilter(''); }} className="flex-1 rounded-xl border border-[#353535] py-3 text-xs font-bold">Reset</button><button type="button" onClick={() => setWebFiltersOpen(false)} className="flex-1 rounded-xl bg-[#FFC629] py-3 text-xs font-bold text-[#101010]">Show matches</button></div>
           </div>
         </div>
       )}
@@ -5744,8 +5955,8 @@ export default function AppScreen() {
         <div className="fixed inset-0 z-[65] bg-[#080D12] flex flex-col items-center justify-center px-8 text-center">
           <div className="h-16 w-16 rounded-full border border-[#FFC629]/40 bg-[#1D2732] flex items-center justify-center text-[#FFC629] text-2xl">⌕</div>
           <h3 className="mt-5 font-serif text-2xl font-bold text-[#F7F5EF]">No matches found</h3>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your intentions, language or interest filters. New people join KINN regularly.</p>
-          <button type="button" onClick={() => { setWebIntentFilter(''); setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-[#8B949E]">Try widening your language or interest filters. New people join KINN regularly.</p>
+          <button type="button" onClick={() => { setWebLanguageFilter(''); setWebInterestFilter(''); }} className="mt-5 rounded-full bg-[#FFC629] px-6 py-3 text-xs font-bold text-[#101010]">Clear filters</button>
         </div>
       )}
       {webCallOpen && selectedMatch && <LiveKitCallModal matchId={selectedMatch.id} callType={webCallType} onClose={() => setWebCallOpen(false)} />}
@@ -5910,7 +6121,7 @@ export default function AppScreen() {
                     <span className="text-[10px] font-semibold">{t('posts.addPhoto')}</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/jpg"
+                      accept="image/*"
                       onChange={handlePhotoSelect}
                       className="hidden"
                     />

@@ -28,7 +28,7 @@ async function resolveMatchPhotos(userIds: string[]): Promise<Map<string, string
         }
       } catch {}
     }
-    if (p.publicUrl) {
+    if (!p.storagePath && p.publicUrl) {
       photoMap.set(p.userId, p.publicUrl);
     }
   }
@@ -44,21 +44,10 @@ function calculateAge(dateOfBirth: string): number {
   return age;
 }
 
-function buildMilieuCards(me: typeof profilesTable.$inferSelect, other: typeof profilesTable.$inferSelect): string[] {
-  const cards: string[] = [];
-  if (me.campusName && me.campusName === other.campusName) {
-    cards.push(`You both study at ${me.campusName}.`);
-  }
-  if (me.faculty && me.faculty === other.faculty) {
-    cards.push(`You are both in the Faculty of ${me.faculty}.`);
-  }
-  if (me.hostelName && me.hostelName === other.hostelName) {
-    cards.push(`You both live in ${me.hostelName}.`);
-  }
-  if (me.yearOfStudy && me.yearOfStudy === other.yearOfStudy) {
-    cards.push(`You are both in Year ${me.yearOfStudy}.`);
-  }
-  return cards;
+function buildMilieuCards(): string[] {
+  // Education, faculty and community identity are optional profile details,
+  // not a basis for ranking or presenting members to one another.
+  return [];
 }
 
 function mapMatch(
@@ -186,9 +175,9 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
   const photoMap = await resolveMatchPhotos([otherId]);
   const primaryPhotoUrl = photoMap.get(otherId) ?? null;
 
-  const milieuCards = buildMilieuCards(me[0], other[0]);
+  const milieuCards = buildMilieuCards();
 
-  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} has been vouched for by people in their community and is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and community trust."}\n\nWe think you two should talk.`;
+  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and meaningful conversation."}\n\nWe think you two should talk.`;
 
   const baseMatch = mapMatch(match, userId, other[0], primaryPhotoUrl, 0);
 
@@ -205,14 +194,11 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
       hostelName: other[0].hostelName ?? null,
       city: other[0].city ?? null,
       primaryIntent: other[0].primaryIntent ?? null,
-      vouchCount: other[0].vouchCount ?? 0,
       primaryPhotoPath: primaryPhotoUrl,
       bio: other[0].bio ?? null,
       tags: (other[0].tags as string[]) ?? [],
       voiceIntroPath: other[0].voiceIntroPath ?? null,
       voiceIntroDurationMs: other[0].voiceIntroDurationMs ?? null,
-      milieuScore: 0,
-      vouchOverlap: 0,
       milieuCards,
     },
     introductionCard,

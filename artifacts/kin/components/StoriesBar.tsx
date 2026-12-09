@@ -1,6 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import { VideoView, useVideoPlayer } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +25,7 @@ import { useAuth } from "@/contexts/AuthContext";
 interface StoryItem {
   id: string;
   mediaUrl: string;
+  mediaType?: "image" | "video";
   caption: string | null;
   locationName: string | null;
   viewsCount?: number;
@@ -54,6 +59,14 @@ interface HighlightAlbum {
 
 const HIGHLIGHT_CATEGORIES = ["☕ Cafes", "🌊 Trips", "🎓 Campus", "👗 Style"];
 
+function StoryVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.play();
+  });
+  return <VideoView player={player} style={{ width: "100%", height: "100%" }} nativeControls contentFit="contain" />;
+}
+
 export function StoriesBar() {
   const { token } = useAuth();
   const { t } = useTranslation();
@@ -64,8 +77,9 @@ export function StoriesBar() {
   const [replyText, setReplyText] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState("");
-  const [locationName, setLocationName] = useState("Kigali");
+  const [locationName, setLocationName] = useState("");
   const [posting, setPosting] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [viewers, setViewers] = useState<StoryViewerItem[]>([]);
 
@@ -133,21 +147,89 @@ export function StoriesBar() {
     fetchStories();
   }
 
+  async function handleChooseStoryMedia() {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(t("stories.chooseMedia"), t("stories.mediaPermission"));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images", "videos"],
+        quality: 0.8,
+        videoMaxDuration: 30,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        const mimeType = (asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg")).toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"].includes(mimeType)) {
+          throw new Error(t("stories.unsupportedMedia"));
+        }
+        if (asset.duration && asset.duration > 30_000) throw new Error(t("stories.videoDurationLimit"));
+        let size = asset.fileSize ?? asset.file?.size;
+        if (typeof size !== "number" && Platform.OS !== "web") {
+          const info = await FileSystem.getInfoAsync(asset.uri);
+          if (info.exists && typeof info.size === "number") size = info.size;
+        }
+        if (typeof size === "number" && (size <= 0 || size > 6 * 1024 * 1024)) throw new Error(t("stories.mediaSizeLimit"));
+        setSelectedMedia(asset);
+      }
+    } catch (error) {
+      Alert.alert(t("stories.chooseMedia"), error instanceof Error ? error.message : t("errors.generic"));
+    }
+  }
+
+  async function uploadStoryMedia(asset: ImagePicker.ImagePickerAsset): Promise<string> {
+    if (!token) throw new Error("Authentication required.");
+    const mimeType = (asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg")).toLowerCase();
+    const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+    const prepare = await fetch(apiBaseUrl + "/api/stories/upload-url", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ mimeType }),
+    });
+    const uploadInfo = await prepare.json().catch(() => ({}));
+    if (!prepare.ok || !uploadInfo.uploadUrl || !uploadInfo.path) throw new Error(uploadInfo.message || "Could not prepare story upload.");
+
+    if (Platform.OS === "web") {
+      const file = asset.file ?? await fetch(asset.uri).then((response) => {
+        if (!response.ok) throw new Error("Could not read the selected media.");
+        return response.blob();
+      });
+      if (!file || file.size <= 0 || file.size > 6 * 1024 * 1024) throw new Error(t("stories.mediaSizeLimit"));
+      const uploaded = await fetch(uploadInfo.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: file });
+      if (!uploaded.ok) throw new Error("Story upload failed. Please try again.");
+    } else {
+      const uploaded = await FileSystem.uploadAsync(uploadInfo.uploadUrl, asset.uri, {
+        httpMethod: "PUT",
+        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+        headers: { "Content-Type": mimeType },
+      });
+      if (uploaded.status < 200 || uploaded.status >= 300) throw new Error(uploaded.body || "Story upload failed.");
+    }
+    return uploadInfo.path as string;
+  }
+
   async function handlePostStory() {
-    if (!token) return;
+    if (!token || posting) return;
     setPosting(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/stories`, {
+      const mediaUrl = selectedMedia ? await uploadStoryMedia(selectedMedia) : undefined;
+      const res = await fetch(apiBaseUrl + "/api/stories", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ caption: caption.trim(), locationName: locationName.trim() }),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ mediaUrl, caption: caption.trim(), locationName: locationName.trim() }),
       });
-      if (res.ok) {
-        Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
-        setAddOpen(false);
-        setCaption("");
-        await fetchStories();
-      }
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.message || result.code || "Could not post story.");
+      Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
+      setAddOpen(false);
+      setCaption("");
+      setLocationName("");
+      setSelectedMedia(null);
+      await fetchStories();
+    } catch (error) {
+      Alert.alert(t("stories.addStory"), error instanceof Error ? error.message : t("errors.generic"));
     } finally {
       setPosting(false);
     }
@@ -288,17 +370,21 @@ export function StoriesBar() {
                 <Feather name="x" size={20} color={Colors.boneDim} />
               </TouchableOpacity>
             </View>
+            <TouchableOpacity onPress={handleChooseStoryMedia} disabled={posting} style={{ backgroundColor: Colors.ink, borderRadius: 10, padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Feather name="image" size={17} color={Colors.gold} />
+              <Text style={{ color: Colors.bone, fontSize: 13 }}>{selectedMedia ? (selectedMedia.fileName || t("stories.mediaSelected")) : t("stories.chooseMedia")}</Text>
+            </TouchableOpacity>
             <TextInput
               value={caption}
               onChangeText={setCaption}
-              placeholder="..."
+              placeholder={t("stories.captionPlaceholder")}
               placeholderTextColor={Colors.boneGhost}
               style={{ backgroundColor: Colors.ink, color: Colors.bone, borderRadius: 10, padding: 10, fontSize: 13 }}
             />
             <TextInput
               value={locationName}
               onChangeText={setLocationName}
-              placeholder="Kimihurura"
+              placeholder={t("stories.locationOptional")}
               placeholderTextColor={Colors.boneGhost}
               style={{ backgroundColor: Colors.ink, color: Colors.bone, borderRadius: 10, padding: 10, fontSize: 13 }}
             />
@@ -334,13 +420,14 @@ export function StoriesBar() {
 
             <TouchableOpacity
               activeOpacity={0.95}
+              disabled={currentStory.mediaType === "video"}
               style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}
               onPress={() => {
                 if (storyIdx + 1 < activeGroup.stories.length) setStoryIdx(storyIdx + 1);
                 else setActiveGroup(null);
               }}
             >
-              <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+              {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
               {!!currentStory.caption && (
                 <View style={{ position: "absolute", bottom: 16, left: 16, right: 16, backgroundColor: "rgba(0,0,0,0.65)", padding: 10, borderRadius: 12 }}>
                   <Text style={{ color: "#FFF", textAlign: "center", fontSize: 14 }}>{currentStory.caption}</Text>

@@ -39,28 +39,27 @@ export function isValidEmail(email: string): boolean {
 }
 
 /**
- * Formats a local Rwandan phone number into strict E.164 format (+2507XXXXXXXX).
+ * Normalizes international phone numbers to E.164.
+ * Explicit country codes are accepted for every supported country; legacy
+ * Rwandan local mobile numbers remain accepted for existing members.
  */
-export function formatRwandanPhone(phone: string): { formatted: string; isValid: boolean } {
-  if (!phone) return { formatted: '', isValid: false };
+export function formatInternationalPhone(phone: string): { formatted: string; isValid: boolean } {
+  if (!phone || typeof phone !== 'string') return { formatted: '', isValid: false };
+  let cleaned = phone.trim().replace(/[\s().-]/g, '');
+  if (cleaned.startsWith('00')) cleaned = '+' + cleaned.slice(2);
 
-  let cleaned = phone.trim().replace(/[\s-]/g, '');
-
-  if (cleaned.startsWith('+250')) {
-    cleaned = cleaned.substring(4);
-  } else if (cleaned.startsWith('250')) {
-    cleaned = cleaned.substring(3);
-  } else if (cleaned.startsWith('07')) {
-    cleaned = cleaned.substring(1);
+  if (/^07[2389]\d{7}$/.test(cleaned)) {
+    cleaned = '+250' + cleaned.slice(1);
+  } else if (/^[1-9]\d{7,14}$/.test(cleaned)) {
+    cleaned = '+' + cleaned;
   }
 
-  // 9 digits starting with 72, 73, 78, 79
-  const isValid = /^7[2389]\d{7}$/.test(cleaned);
-  return {
-    formatted: `+250${cleaned}`,
-    isValid,
-  };
+  const isValid = /^\+[1-9]\d{7,14}$/.test(cleaned);
+  return { formatted: isValid ? cleaned : '', isValid };
 }
+
+// Backwards-compatible export name; normalization is now international.
+export const formatRwandanPhone = formatInternationalPhone;
 
 /**
  * Initiates Google OAuth Sign-In with Expo deep-linking redirect (kin://callback).
@@ -488,6 +487,9 @@ export async function verifyEmailOtp(
   const normalized = email.trim().toLowerCase();
   const cleanToken = token.trim();
 
+  if (!isValidEmail(normalized)) {
+    return { success: false, error: 'Enter a valid email address.' };
+  }
   if (!cleanToken || cleanToken.length !== 6) {
     return {
       success: false,
@@ -567,15 +569,15 @@ export const sendStudentEmailOtp = sendOtpForSignUp;
 export const verifyStudentEmailOtp = verifyEmailOtp;
 
 /**
- * Send SMS OTP to Rwandan mobile number.
+ * Send SMS OTP to an international mobile number.
  */
 export async function sendPhoneOtp(phone: string): Promise<SendOtpResult> {
-  const { formatted, isValid } = formatRwandanPhone(phone);
+  const { formatted, isValid } = formatInternationalPhone(phone);
 
   if (!isValid) {
     return {
       success: false,
-      error: 'Please enter a valid Rwandan phone number (+250 7X XXX XXXX).',
+      error: 'Enter a valid international phone number, including its country code (for example, +250 78 123 4567).',
     };
   }
 
@@ -613,7 +615,7 @@ export async function sendPhoneOtp(phone: string): Promise<SendOtpResult> {
  * Verify SMS OTP.
  */
 export async function verifyPhoneOtp(phone: string, token: string): Promise<AuthResult> {
-  const { formatted } = formatRwandanPhone(phone);
+  const { formatted, isValid } = formatInternationalPhone(phone);
   const cleanToken = token.trim();
 
   if (!cleanToken || cleanToken.length !== 6) {
@@ -675,7 +677,8 @@ export interface ProfileRoutingResult {
 }
 
 /**
- * Checks a verified user's profile to determine exact post-auth resume route.
+ * Resume onboarding without legacy vouch, institution, or waitlist gates.
+ * Education and occupation are optional; two photos and an intent are required.
  */
 export async function fetchProfileRouting(userId: string): Promise<ProfileRoutingResult> {
   const fallback: ProfileRoutingResult = {
@@ -685,74 +688,51 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
     hasOccupation: false,
     isUrStudent: false,
     isVerified: false,
-    accountStatus: 'waitlisted',
+    accountStatus: 'active',
     nextRoute: '/(onboarding)/personal',
   };
 
   try {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, date_of_birth, gender, faculty, primary_intent, onboarding_complete, campus_name, campus, institution, is_verified, institution_verified, vouch_count, account_status')
+      .select('id, full_name, date_of_birth, gender, occupation, primary_intent, onboarding_complete, selfie_status, account_status')
       .eq('id', userId)
       .maybeSingle();
 
-    if (error || !data) {
-      return fallback;
-    }
+    if (error || !data) return fallback;
 
     const hasPersonal = Boolean(
-      data.full_name &&
-      data.full_name.trim().length > 0 &&
-      data.date_of_birth &&
-      data.gender &&
-      data.gender.trim().length > 0
+      data.full_name?.trim() && data.date_of_birth && data.gender?.trim()
     );
-
-    const hasOccupation = Boolean(
-      data.faculty &&
-      data.faculty.trim().length > 0 &&
-      data.primary_intent &&
-      data.primary_intent.trim().length > 0
-    );
-
-    const isUrStudent = Boolean(
-      data.faculty === 'Student' &&
-      (data.campus_name === 'University of Rwanda' || data.institution === 'university_of_rwanda')
-    );
-
-    const hasUrCampus = Boolean(data.campus && data.campus.trim().length > 0);
-
+    const hasIntent = Boolean(data.primary_intent?.trim());
+    const { count: photoCount, error: photosError } = await supabase
+      .from('profile_photos')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    const savedPhotoCount = photosError ? 0 : (photoCount ?? 0);
     const onboardingComplete = Boolean(
-      data.onboarding_complete && hasPersonal && hasOccupation && (!isUrStudent || hasUrCampus)
+      data.onboarding_complete && hasPersonal && hasIntent && savedPhotoCount >= 2
     );
+    const accountStatus = data.account_status || 'active';
+    const isVerified = data.selfie_status === 'verified';
 
-    const isVerified = Boolean(
-      data.is_verified ||
-      data.institution_verified ||
-      (data.vouch_count ?? 0) >= 1
-    );
-
-    let nextRoute = '/(onboarding)/personal';
-    if (!hasPersonal) {
+    let nextRoute = '/(tabs)';
+    if (accountStatus === 'banned' || accountStatus === 'suspended') {
+      nextRoute = '/(onboarding)/appeal';
+    } else if (!hasPersonal) {
       nextRoute = '/(onboarding)/personal';
-    } else if (!hasOccupation) {
+    } else if (!hasIntent || savedPhotoCount < 2 || !data.onboarding_complete) {
       nextRoute = '/(onboarding)/occupation';
-    } else if (isUrStudent && !hasUrCampus) {
-      nextRoute = '/(onboarding)/ur-campus';
-    } else if (!isVerified) {
-      nextRoute = '/(onboarding)/invite';
-    } else {
-      nextRoute = '/(tabs)';
     }
 
     return {
       onboardingComplete,
-      hasName: Boolean(data.full_name && data.full_name.trim().length > 0),
+      hasName: Boolean(data.full_name?.trim()),
       hasPersonal,
-      hasOccupation,
-      isUrStudent,
+      hasOccupation: Boolean(data.occupation),
+      isUrStudent: false,
       isVerified,
-      accountStatus: data.account_status || 'waitlisted',
+      accountStatus,
       nextRoute,
     };
   } catch {

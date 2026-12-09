@@ -9,9 +9,10 @@ import {
 } from "@workspace/api-client-react";
 import { router } from "expo-router";
 import React, { useState, useEffect } from "react";
+import { useVideoPlayer, VideoView } from "expo-video";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   useAudioRecorder,
   useAudioRecorderState,
@@ -39,11 +40,40 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLanguage } from "@workspace/i18n";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/colors";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ProfilePromptsSection } from "@/components/ProfilePromptsSection";
+import { PhotoGrid, PhotoSlot } from "@/components/PhotoGrid";
+import { uploadProfileVideo, type ProfileVideo } from "@/services/profileVideoService";
+
+function ProfileVideoPlayerModal({ url, onClose }: { url: string; onClose: () => void }) {
+  const player = useVideoPlayer(url, (instance) => {
+    instance.loop = false;
+    instance.play();
+  });
+
+  return (
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "#000", justifyContent: "center" }}>
+        <View style={{ position: "absolute", top: 52, right: 18, zIndex: 2 }}>
+          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close video" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.65)", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="x" size={23} color="#fff" />
+          </TouchableOpacity>
+        </View>
+        <VideoView
+          player={player}
+          style={{ width: "100%", height: "72%" }}
+          nativeControls
+          allowsFullscreen
+          contentFit="contain"
+        />
+      </View>
+    </Modal>
+  );
+}
 
 const ALL_TAGS = [
   "faith", "family", "career", "education", "business",
@@ -51,23 +81,6 @@ const ALL_TAGS = [
   "honesty", "ambition", "nature", "cooking", "reading",
   "art", "fitness", "technology", "community", "culture",
 ];
-import { PhotoGrid, PhotoSlot } from "@/components/PhotoGrid";
-
-const TRUST_LABELS: [number, string][] = [
-  [0,  "Building trust"],
-  [31, "Growing"],
-  [56, "Reliable"],
-  [76, "Active & Reliable"],
-  [90, "Highly Trusted"],
-];
-
-function trustLabel(score: number) {
-  let label = TRUST_LABELS[0]![1];
-  for (const [threshold, text] of TRUST_LABELS) {
-    if (score >= threshold) label = text;
-  }
-  return label;
-}
 
 function ProfileVoiceSection({
   voiceIntroPath,
@@ -315,6 +328,7 @@ export default function ProfileScreen() {
   // IMPORTANT: don’t call /api/me until the auth token is restored.
   // Without this, web reloads can fire an unauthenticated request and crash the UI.
   const { token, isLoading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const { data: profile, isLoading, refetch } = useGetMe({
     query: { enabled: !authLoading && !!token },
   } as any);
@@ -329,6 +343,13 @@ export default function ProfileScreen() {
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileMediaTab, setProfileMediaTab] = useState<"videos" | "photos">("videos");
+  const [intentModalOpen, setIntentModalOpen] = useState(false);
+  const [selectedIntent, setSelectedIntent] = useState<string>("");
+  const [savingIntent, setSavingIntent] = useState(false);
+  const [profileVideos, setProfileVideos] = useState<ProfileVideo[]>([]);
+  const [playingProfileVideoUrl, setPlayingProfileVideoUrl] = useState<string | null>(null);
+  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
 
   // Education is optional profile information, never an account-type or onboarding requirement.
   const [educationInstitution, setEducationInstitution] = useState("");
@@ -647,10 +668,11 @@ export default function ProfileScreen() {
       });
       if (capture.canceled || !capture.assets?.[0]?.uri) return;
 
+      // Keep the live-photo evidence below the Storage bucket's 512 KB cap.
       const compressed = await ImageManipulator.manipulateAsync(
         capture.assets[0].uri,
-        [{ resize: { width: 800, height: 800 } }],
-        { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG, base64: false },
+        [{ resize: { width: 640, height: 640 } }],
+        { compress: 0.55, format: ImageManipulator.SaveFormat.JPEG, base64: false },
       );
       const uploadUrlRes = await fetch(`${apiBaseUrl}/api/me/verify-selfie/upload-url`, {
         method: "POST",
@@ -662,12 +684,21 @@ export default function ProfileScreen() {
       });
       if (!uploadUrlRes.ok) throw new Error("SELFIE_UPLOAD_URL_FAILED");
       const { uploadUrl, path } = await uploadUrlRes.json();
-      const base64 = await FileSystem.readAsStringAsync(compressed.uri, { encoding: "base64" });
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      let bytes: Uint8Array;
+      if (Platform.OS === "web") {
+        const imageResponse = await fetch(compressed.uri);
+        if (!imageResponse.ok) throw new Error("SELFIE_FILE_READ_FAILED");
+        bytes = new Uint8Array(await imageResponse.arrayBuffer());
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(compressed.uri, { encoding: "base64" });
+        const binaryString = atob(base64);
+        bytes = new Uint8Array(binaryString.length);
+        for (let index = 0; index < binaryString.length; index++) bytes[index] = binaryString.charCodeAt(index);
+      }
       const uploadRes = await fetch(uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": "image/jpeg" },
-        body: bytes,
+        body: bytes as unknown as BodyInit,
       });
       if (!uploadRes.ok) throw new Error("SELFIE_UPLOAD_FAILED");
 
@@ -729,7 +760,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    fetch(`${apiBaseUrl}/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${apiBaseUrl}/api/media/photo`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error("PHOTO_LIST_FAILED");
         return response.json();
@@ -758,6 +789,66 @@ export default function ProfileScreen() {
   const handleAvatarUpload = (publicUrl: string, storagePath: string) => {
     setPrimaryPhotoUrl(publicUrl);
     setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, publicUrl, storagePath } : s));
+  };
+
+  useEffect(() => {
+    if (!token) { setProfileVideos([]); return; }
+    let active = true;
+    setLoadingVideos(true);
+    fetch(`${apiBaseUrl}/api/media/videos/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("VIDEO_LIST_FAILED");
+        return response.json();
+      })
+      .then((data) => { if (active && Array.isArray(data.videos)) setProfileVideos(data.videos); })
+      .catch(() => { if (active) setProfileVideos([]); })
+      .finally(() => { if (active) setLoadingVideos(false); });
+    return () => { active = false; };
+  }, [token, apiBaseUrl]);
+
+  const handleAddProfileVideo = async () => {
+    if (!token || uploadingVideo || profileVideos.length >= 6) return;
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(t("errors.generic"));
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["videos"],
+        allowsEditing: false,
+        videoMaxDuration: 30,
+        quality: 0.65,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_960x540,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      setUploadingVideo(true);
+      const uploaded = await uploadProfileVideo(picked.assets[0], token, apiBaseUrl, "");
+      setProfileVideos((current) => [...current, uploaded].sort((a, b) => a.sortOrder - b.sortOrder));
+    } catch (error: any) {
+      Alert.alert(t("profile.videoUploadFailed"), error?.message || t("errors.generic"));
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
+  const handleDeleteProfileVideo = (video: ProfileVideo) => {
+    if (!token) return;
+    Alert.alert(t("profile.videoDelete"), t("profile.videoDeleteConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("profile.videoDelete"), style: "destructive", onPress: async () => {
+        try {
+          const response = await fetch(`${apiBaseUrl}/api/media/video/${encodeURIComponent(video.id)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error("VIDEO_DELETE_FAILED");
+          setProfileVideos((current) => current.filter((item) => item.id !== video.id));
+        } catch {
+          Alert.alert(t("errors.generic"));
+        }
+      } },
+    ]);
   };
 
   const handlePhotoGridChange = (updated: PhotoSlot[]) => {
@@ -839,6 +930,40 @@ export default function ProfileScreen() {
         tags: [],
       },
     });
+  };
+
+
+  const intentOptions = [
+    { value: "Marriage", label: t("onboarding.occupation.seriousMarriage") },
+    { value: "Long-term partner", label: t("onboarding.occupation.longTerm") },
+    { value: "Long-term, open to short", label: t("onboarding.occupation.longTermOpenShort") },
+    { value: "Short-term, open to long", label: t("onboarding.occupation.shortTermOpenLong") },
+    { value: "Short-term fun", label: t("onboarding.occupation.casualDating") },
+    { value: "New friends", label: t("onboarding.occupation.newFriends") },
+    { value: "Still figuring it out", label: t("onboarding.occupation.figuringItOut") },
+  ];
+
+  const openIntentEditor = () => {
+    const current = (profile as any)?.primaryIntent;
+    setSelectedIntent(current === "Serious" ? "Long-term partner" : current === "Casual" ? "Short-term fun" : current || "Still figuring it out");
+    setIntentModalOpen(true);
+  };
+
+  const handleSaveIntent = () => {
+    if (!selectedIntent || savingIntent) return;
+    setSavingIntent(true);
+    updateMe(
+      { data: { primaryIntent: selectedIntent as any } },
+      {
+        onSuccess: () => {
+          setIntentModalOpen(false);
+          refetch();
+          void queryClient.invalidateQueries({ queryKey: ["/api/match-queue"] });
+        },
+        onError: () => Alert.alert(t("errors.generic")),
+        onSettled: () => setSavingIntent(false),
+      },
+    );
   };
 
   const isPaused = profile?.profilePaused ?? false;
@@ -1194,7 +1319,7 @@ export default function ProfileScreen() {
           <View style={styles.statDivider} />
           <StatBox label={t('profile.statsTokens')} value={String(profile?.tokensRemaining ?? 0)} gold />
           <View style={styles.statDivider} />
-          <StatBox label={t('profile.statsIntent')} value={profile?.primaryIntent ?? "—"} />
+          <TouchableOpacity onPress={openIntentEditor} activeOpacity={0.75} style={{ flex: 1 }}><StatBox label={t('profile.statsIntent')} value={profile?.primaryIntent ?? "—"} /></TouchableOpacity>
         </View>
 
         {/* Profile media: creator-style tabs below the profile details. */}
@@ -1222,12 +1347,60 @@ export default function ProfileScreen() {
               <PhotoGrid slots={photoSlots} onChange={handlePhotoGridChange} />
             </View>
           ) : (
-            <View style={{ minHeight: 180, alignItems: "center", justifyContent: "center", gap: 10, padding: 24, backgroundColor: Colors.ink, borderRadius: 16 }}>
-              <Feather name="video" size={30} color={Colors.boneDim} />
-              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 13 }}>{t("profile.mediaEmptyVideos")}</Text>
-              <TouchableOpacity onPress={() => router.push("/(tabs)/social")} activeOpacity={0.8}>
-                <Text style={{ color: Colors.trust, fontFamily: "Inter_700Bold", fontSize: 13 }}>{t("profile.shareVideo")}</Text>
-              </TouchableOpacity>
+            <View style={{ gap: 12, padding: 14, backgroundColor: Colors.ink, borderRadius: 16 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 12 }}>{t("profile.videoUploadHint")}</Text>
+                <TouchableOpacity
+                  onPress={handleAddProfileVideo}
+                  disabled={uploadingVideo || profileVideos.length >= 6}
+                  style={{ backgroundColor: Colors.trust, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 999, opacity: uploadingVideo || profileVideos.length >= 6 ? 0.55 : 1, flexDirection: "row", alignItems: "center", gap: 7 }}
+                >
+                  {uploadingVideo ? <ActivityIndicator size="small" color={Colors.bone} /> : <Feather name="plus" size={15} color={Colors.bone} />}
+                  <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 12 }}>{uploadingVideo ? t("common.loading") : t("profile.addVideo")}</Text>
+                </TouchableOpacity>
+              </View>
+              {loadingVideos ? (
+                <ActivityIndicator color={Colors.trust} />
+              ) : profileVideos.length === 0 ? (
+                <View style={{ minHeight: 130, alignItems: "center", justifyContent: "center", gap: 8 }}>
+                  <Feather name="video" size={30} color={Colors.boneDim} />
+                  <Text style={{ color: Colors.boneDim, fontFamily: "Inter_500Medium", fontSize: 13 }}>{t("profile.mediaEmptyVideos")}</Text>
+                </View>
+              ) : (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                  {profileVideos.map((video) => (
+                    <View key={video.id} style={{ width: "48%", minHeight: 132, borderRadius: 12, backgroundColor: Colors.inkRaised, overflow: "hidden", borderWidth: 1, borderColor: Colors.divider }}>
+                      <TouchableOpacity
+                        onPress={async () => {
+                          if (!token) return;
+                          try {
+                            const response = await fetch(`${apiBaseUrl}/api/media/video/${encodeURIComponent(video.id)}/url`, {
+                              headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const data = await response.json().catch(() => ({}));
+                            if (!response.ok || !data.url) throw new Error("VIDEO_URL_FAILED");
+                            setPlayingProfileVideoUrl(data.url);
+                          } catch {
+                            Alert.alert(t("errors.generic"));
+                          }
+                        }}
+                        disabled={!video.id}
+                        style={{ flex: 1, minHeight: 94, alignItems: "center", justifyContent: "center", gap: 6 }}
+                      >
+                        <Feather name="play-circle" size={34} color={Colors.trust} />
+                        <Text style={{ color: Colors.boneDim, fontSize: 11 }}>{t("profile.videoPlay")}</Text>
+                      </TouchableOpacity>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 9, paddingVertical: 7 }}>
+                        <Text style={{ color: Colors.boneDim, fontSize: 10 }}>{(video.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB</Text>
+                        <TouchableOpacity onPress={() => handleDeleteProfileVideo(video)} accessibilityLabel={t("profile.videoDelete")}>
+                          <Feather name="trash-2" size={15} color={Colors.danger} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+              <Text style={{ color: Colors.boneGhost, fontSize: 10 }}>{t("profile.videoLimitHint")}</Text>
             </View>
           )}
         </View>
@@ -1620,6 +1793,30 @@ export default function ProfileScreen() {
           </View>
         </Modal>
       </View>
+      {playingProfileVideoUrl ? <ProfileVideoPlayerModal url={playingProfileVideoUrl} onClose={() => setPlayingProfileVideoUrl(null)} /> : null}
+
+      <Modal visible={intentModalOpen} transparent animationType="slide" onRequestClose={() => setIntentModalOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: Colors.inkRaised, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, gap: 14 }}>
+            <Text style={{ color: Colors.bone, fontFamily: "Inter_700Bold", fontSize: 20 }}>{t("profile.statsIntent")}</Text>
+            <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 }}>{t("profile.intentHint")}</Text>
+            {intentOptions.map((option) => (
+              <TouchableOpacity key={option.value} onPress={() => setSelectedIntent(option.value)} style={{ minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: selectedIntent === option.value ? Colors.trust : Colors.divider, backgroundColor: selectedIntent === option.value ? "rgba(255,198,41,0.10)" : Colors.night, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 14, flex: 1 }}>{option.label}</Text>
+                {selectedIntent === option.value ? <Feather name="check-circle" size={18} color={Colors.trust} /> : null}
+              </TouchableOpacity>
+            ))}
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setIntentModalOpen(false)} style={{ flex: 1, borderWidth: 1, borderColor: Colors.divider, borderRadius: 12, paddingVertical: 14, alignItems: "center" }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>{t("common.cancel")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSaveIntent} disabled={savingIntent || !selectedIntent} style={{ flex: 1, backgroundColor: Colors.trust, borderRadius: 12, paddingVertical: 14, alignItems: "center", opacity: savingIntent || !selectedIntent ? 0.6 : 1 }}>
+                {savingIntent ? <ActivityIndicator color={Colors.night} /> : <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold" }}>{t("common.save")}</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -1666,46 +1863,6 @@ const styles = StyleSheet.create({
     fontSize:   22,
     color:      Colors.bone,
     lineHeight: 26,
-  },
-  vouchRow: {
-    flexDirection: "row",
-    alignItems:    "center",
-    flexWrap:      "wrap",
-  },
-  goldDot: {
-    width:           7,
-    height:          7,
-    borderRadius:    4,
-    backgroundColor: Colors.gold,
-    marginRight:     5,
-  },
-  vouchText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize:   13,
-    color:      Colors.gold,
-  },
-  vouchDim: {
-    fontFamily: "Inter_400Regular",
-    fontSize:   13,
-    color:      Colors.boneDim,
-  },
-  trustChainBadge: {
-    flexDirection:   "row",
-    alignItems:      "center",
-    gap:             5,
-    backgroundColor: Colors.inkRaised,
-    borderColor:     Colors.trustDim,
-    borderWidth:     1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius:    8,
-    alignSelf:       "flex-start",
-    marginTop:       4,
-  },
-  trustChainText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize:   12,
-    color:      Colors.bone,
   },
   section: { gap: 10 },
   sectionLabel: {

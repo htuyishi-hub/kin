@@ -31,6 +31,7 @@ type AdmirerItem = {
   occupation: string | null;
   campus: string;
   isVerified: boolean;
+  isGoldenBid?: boolean;
   introduction?: string | null;
 };
 

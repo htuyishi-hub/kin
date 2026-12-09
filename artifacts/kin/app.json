@@ -53,7 +53,14 @@
           }
         }
       ],
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow KINN to access selected photos and videos so you can add profile media.",
+          "cameraPermission": "Allow KINN to take an optional live profile photo."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

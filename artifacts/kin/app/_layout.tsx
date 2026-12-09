@@ -147,8 +147,45 @@ function RootLayoutNav() {
       (currentProfile as any)?.accountStatus ?? (currentProfile as any)?.account_status;
     if (accountStatus === "banned" && !pathname.endsWith("/appeal")) {
       router.replace("/(onboarding)/appeal");
+      return;
     }
-  }, [currentProfile, pathname]);
+
+    // A member without the required two saved photos may only remain in
+    // onboarding/profile setup; deep links into app features are redirected.
+    const isOnboardingRoute =
+      pathname === "/" ||
+      pathname.includes("(onboarding)") ||
+      pathname.startsWith("/onboarding") ||
+      pathname.startsWith("/callback");
+    if (token && currentProfile && !isOnboardingRoute) {
+      const hasPersonal = Boolean(
+        (currentProfile as any).fullName?.trim() &&
+        ((currentProfile as any).dateOfBirth || (currentProfile as any).age) &&
+        (currentProfile as any).gender?.trim()
+      );
+      if (!hasPersonal) {
+        router.replace("/(onboarding)/personal");
+        return;
+      }
+
+      const photoCount = Number(
+        (currentProfile as any).photoCount ??
+        (currentProfile as any).photo_count ??
+        0
+      );
+      const onboardingComplete = Boolean(
+        (currentProfile as any).onboardingComplete ??
+        (currentProfile as any).onboarding_complete
+      );
+      const hasIntent = Boolean(
+        (currentProfile as any).primaryIntent ??
+        (currentProfile as any).primary_intent
+      );
+      if (photoCount < 2 || !onboardingComplete || !hasIntent) {
+        router.replace("/(onboarding)/occupation");
+      }
+    }
+  }, [currentProfile, pathname, token]);
 
   useEffect(() => {
     async function loadSavedLanguage() {

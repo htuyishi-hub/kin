@@ -32,7 +32,6 @@ export default function GroupDatingScreen() {
   const [message, setMessage] = useState("");
   const [groupType, setGroupType] = useState<"pair" | "hangout">("pair");
   const [groupName, setGroupName] = useState("");
-  const [city, setCity] = useState("");
   const [activity, setActivity] = useState("");
   const [activityAt, setActivityAt] = useState("");
   const [activityLocation, setActivityLocation] = useState("");
@@ -101,7 +100,7 @@ export default function GroupDatingScreen() {
     setBusy(true); setError("");
     try {
       const data = await request("/group-dating/groups", { method: "POST", body: JSON.stringify({
-        groupType, name: groupName, city, activity, activityAt, activityLocation,
+        groupType, name: groupName, activity, activityAt, activityLocation,
       }) });
       setCreatedInvite(data.inviteCode);
       setActiveGroup(data.id);
@@ -134,7 +133,7 @@ export default function GroupDatingScreen() {
     try {
       const data = await request("/group-dating/discover");
       setCandidates(data.groups ?? []);
-      if (!data.groups?.length) setError("No new groups are available in your city yet.");
+      if (!data.groups?.length) setError("No new groups are available yet.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not find groups."); }
   };
 
@@ -322,7 +321,6 @@ export default function GroupDatingScreen() {
               {(["pair", "hangout"] as const).map((type) => <Pressable key={type} onPress={() => setGroupType(type)} style={[styles.mode, { backgroundColor: groupType === type ? colors.primary : colors.secondary }]}><Text style={{ color: groupType === type ? "#111" : colors.foreground, fontWeight: "700" }}>{type === "pair" ? "Double Date" : "Group Hangout"}</Text></Pressable>)}
             </View>
             <TextInput value={groupName} onChangeText={setGroupName} placeholder="Group name (optional)" placeholderTextColor={colors.mutedForeground} style={[styles.input, input]}/>
-            <TextInput value={city} onChangeText={setCity} placeholder="City (required)" placeholderTextColor={colors.mutedForeground} style={[styles.input, input]}/>
             {groupType === "hangout" ? <>
               <TextInput value={activity} onChangeText={setActivity} placeholder="Activity (e.g. coffee, live music)" placeholderTextColor={colors.mutedForeground} style={[styles.input, input]}/>
               <TextInput value={activityAt} onChangeText={setActivityAt} placeholder="Date & time (ISO, e.g. 2026-12-10T18:00:00)" placeholderTextColor={colors.mutedForeground} style={[styles.input, input]}/>

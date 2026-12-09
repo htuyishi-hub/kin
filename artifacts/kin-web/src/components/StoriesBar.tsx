@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 interface StoryItem {
   id: string;
   mediaUrl: string;
+  mediaType?: "image" | "video";
   caption: string | null;
   locationName: string | null;
   viewsCount?: number;
@@ -48,8 +49,9 @@ export function StoriesBar({ token }: { token: string | null }) {
   const [replyText, setReplyText] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState('');
-  const [locationName, setLocationName] = useState('Kigali');
+  const [locationName, setLocationName] = useState('');
   const [posting, setPosting] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<File | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [viewers, setViewers] = useState<StoryViewerItem[]>([]);
   const [pinSaved, setPinSaved] = useState(false);
@@ -119,20 +121,58 @@ export function StoriesBar({ token }: { token: string | null }) {
   }
 
   async function handlePostStory() {
-    if (!token) return;
+    if (!token || posting) return;
     setPosting(true);
     try {
+      let mediaUrl: string | undefined;
+      if (selectedMedia) {
+        const mimeType = selectedMedia.type.toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"].includes(mimeType)) {
+          throw new Error(t("stories.unsupportedMedia", { defaultValue: "Choose a supported photo or video." }));
+        }
+        if (selectedMedia.size <= 0 || selectedMedia.size > 6 * 1024 * 1024) {
+          throw new Error(t("stories.mediaSizeLimit", { defaultValue: "Choose media that is 6 MB or smaller." }));
+        }
+        if (mimeType.startsWith("video/")) {
+          const objectUrl = URL.createObjectURL(selectedMedia);
+          try {
+            const duration = await new Promise<number>((resolve, reject) => {
+              const video = document.createElement("video");
+              video.preload = "metadata";
+              video.onloadedmetadata = () => resolve(video.duration);
+              video.onerror = () => reject(new Error("Could not read the selected video."));
+              video.src = objectUrl;
+            });
+            if (duration > 30) throw new Error(t("stories.videoDurationLimit", { defaultValue: "Choose a video that is 30 seconds or shorter." }));
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        }
+        const prepared = await apiFetch('/api/stories/upload-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ mimeType }),
+        });
+        const upload = await prepared.json().catch(() => ({}));
+        if (!prepared.ok || !upload.uploadUrl || !upload.path) throw new Error(upload.message || "Could not prepare story upload.");
+        const uploaded = await fetch(upload.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: selectedMedia });
+        if (!uploaded.ok) throw new Error("Story upload failed. Please try again.");
+        mediaUrl = upload.path;
+      }
       const res = await apiFetch('/api/stories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ caption: caption.trim(), locationName: locationName.trim() }),
+        body: JSON.stringify({ mediaUrl, caption: caption.trim(), locationName: locationName.trim() }),
       });
-      if (!res.ok) throw new Error('STORY_POST_FAILED');
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.message || result.code || 'STORY_POST_FAILED');
       setAddOpen(false);
       setCaption('');
+      setLocationName('');
+      setSelectedMedia(null);
       await fetchStories();
-    } catch {
-      window.alert(t('errors.generic'));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : t('errors.generic'));
     } finally {
       setPosting(false);
     }
@@ -234,11 +274,20 @@ export function StoriesBar({ token }: { token: string | null }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <label className="w-full rounded-xl border border-[#21262D] bg-[#0D1117] px-3 py-3 text-xs text-[#F0EDE6] cursor-pointer">
+              <span>{selectedMedia ? selectedMedia.name : t("stories.chooseMedia", { defaultValue: "Choose a photo or video" })}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                className="hidden"
+                onChange={(event) => setSelectedMedia(event.target.files?.[0] ?? null)}
+              />
+            </label>
             <input
               type="text"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              placeholder="..."
+              placeholder={t("stories.captionPlaceholder", { defaultValue: "Add a caption..." })}
               maxLength={140}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
             />
@@ -246,7 +295,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               type="text"
               value={locationName}
               onChange={(e) => setLocationName(e.target.value)}
-              placeholder="Kimihurura"
+              placeholder={t("stories.locationOptional", { defaultValue: "Optional location" })}
               maxLength={60}
               className="w-full bg-[#0D1117] border border-[#21262D] rounded-xl px-3 py-2 text-xs text-[#F0EDE6] outline-none"
             />
@@ -292,7 +341,7 @@ export function StoriesBar({ token }: { token: string | null }) {
               else setActiveGroup(null);
             }}
           >
-            <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />
+            {currentStory.mediaType === "video" ? <video src={currentStory.mediaUrl} controls autoPlay playsInline onClick={(event) => event.stopPropagation()} className="w-full h-full object-contain" /> : <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />}
             {currentStory.caption && (
               <div className="absolute bottom-4 inset-x-4 p-3 rounded-xl bg-black/65 text-white text-sm text-center">
                 {currentStory.caption}

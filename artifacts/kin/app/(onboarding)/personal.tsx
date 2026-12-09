@@ -34,7 +34,7 @@ export default function PersonalScreen() {
   const [year, setYear] = useState("");
   const [activePicker, setActivePicker] = useState<"day" | "month" | "year" | null>(null);
   const [gender, setGender] = useState("");
-  const [phoneSuffix, setPhoneSuffix] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [error, setError] = useState("");
 
   const genders = [
@@ -55,15 +55,9 @@ export default function PersonalScreen() {
         const initialName = draft?.fullName || profile?.fullName || "";
         const initialGender = draft?.gender || profile?.gender || "";
         const rawDob = draft?.dateOfBirth || (profile as any)?.dateOfBirth || "";
-        const rawPhone = String(draft?.phoneSuffix || (profile as any)?.phoneNumber || "").replace(/\s+/g, "");
-
-        if (initialName && !fullName) setFullName(initialName);
-        if (initialGender && !gender) setGender(initialGender);
-        if (rawPhone && !phoneSuffix) {
-          if (rawPhone.startsWith("+250")) setPhoneSuffix(rawPhone.slice(4));
-          else if (rawPhone.startsWith("07")) setPhoneSuffix(rawPhone.slice(1));
-          else if (/^7[2389]\d{7}$/.test(rawPhone)) setPhoneSuffix(rawPhone);
-        }
+        const savedPhone = String(draft?.phoneNumber || (profile as any)?.phoneNumber || (draft?.phoneSuffix ? `+250${draft.phoneSuffix}` : "")).replace(/\s+/g, "");
+        const rawPhone = savedPhone.startsWith("user:") ? "" : savedPhone;
+        if (rawPhone && !phoneNumber) setPhoneNumber(rawPhone);
 
         if (rawDob && !dateOfBirth) {
           const match = String(rawDob).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -87,7 +81,7 @@ export default function PersonalScreen() {
     const dobStr = d && m && y ? `${y}-${m}-${d}` : "";
     AsyncStorage.setItem(
       "@kin_personal_draft",
-      JSON.stringify({ fullName: name, dateOfBirth: dobStr, gender: g, phoneSuffix: p ?? phoneSuffix })
+      JSON.stringify({ fullName: name, dateOfBirth: dobStr, gender: g, phoneNumber: p ?? phoneNumber })
     ).catch(() => {});
   }
 
@@ -110,16 +104,16 @@ export default function PersonalScreen() {
     if (d && m && y) {
       const dobStr = `${y}-${m}-${d}`;
       setDateOfBirth(dobStr);
-      saveDraft(fullName, d, m, y, gender);
+      saveDraft(fullName, d, m, y, gender, phoneNumber);
       setError("");
     }
   }
 
   function handleNext() {
     if (!fullName.trim()) { setError(t("onboarding.personal.enterFullName")); return; }
-    const cleanSuffix = phoneSuffix.replace(/\s+/g, "").replace(/^0/, "");
-    if (cleanSuffix && !/^7[2389]\d{7}$/.test(cleanSuffix)) {
-      setError(t("contacts.phoneRequired"));
+    const cleanPhone = phoneNumber.trim().replace(/[\s().-]/g, "");
+    if (cleanPhone && !/^\+[1-9]\d{7,14}$/.test(cleanPhone) && !/^0\d{7,13}$/.test(cleanPhone)) {
+      setError(t("onboarding.personal.phoneInvalid"));
       return;
     }
     if (!dateOfBirth || !dateOfBirth.match(/^\d{4}-\d{2}-\d{2}$/)) {
@@ -144,7 +138,7 @@ export default function PersonalScreen() {
     updateMe({
       data: {
         fullName: fullName.trim(),
-        ...(cleanSuffix ? { phoneNumber: `+250${cleanSuffix}` } : {}),
+        ...(cleanPhone ? { phoneNumber: cleanPhone } : {}),
         dateOfBirth,
         gender: gender as UpdateProfileRequestGender,
       } as any,
@@ -175,7 +169,7 @@ export default function PersonalScreen() {
             value={fullName}
             onChangeText={(t) => {
               setFullName(t);
-              saveDraft(t, day, month, year, gender);
+              saveDraft(t, day, month, year, gender, phoneNumber);
               setError("");
             }}
             autoCapitalize="words"
@@ -184,23 +178,19 @@ export default function PersonalScreen() {
         </Field>
 
         <Field label={t("auth.phoneLabel", { defaultValue: "Phone" }) + " (optional)"} colors={colors}>
-          <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card, overflow: "hidden" }}>
-            <Text style={{ paddingHorizontal: 12, color: colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 15 }}>+250</Text>
-            <TextInput
-              style={[styles.input, { flex: 1, borderWidth: 0, color: colors.foreground, backgroundColor: "transparent" }]}
-              placeholder="788 123 456"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType="phone-pad"
-              maxLength={10}
-              value={phoneSuffix}
-              onChangeText={(val) => {
-                const cleaned = val.replace(/[^\d]/g, "");
-                setPhoneSuffix(cleaned);
-                saveDraft(fullName, day, month, year, gender, cleaned);
-                setError("");
-              }}
-            />
-          </View>
+          <TextInput
+            style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
+            placeholder={t("onboarding.personal.phonePlaceholder")}
+            placeholderTextColor={colors.mutedForeground}
+            keyboardType="phone-pad"
+            maxLength={20}
+            value={phoneNumber}
+            onChangeText={(value) => {
+              setPhoneNumber(value);
+              saveDraft(fullName, day, month, year, gender, value);
+              setError("");
+            }}
+          />
           <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18 }}>
             {t("onboarding.personal.phoneOptional", { defaultValue: "You can skip this and add it later. Email is enough to get started." })}
           </Text>
@@ -297,7 +287,7 @@ export default function PersonalScreen() {
                 ]}
                 onPress={() => {
                   setGender(g.value);
-                  saveDraft(fullName, day, month, year, g.value);
+                  saveDraft(fullName, day, month, year, g.value, phoneNumber);
                   setError("");
                 }}
                 activeOpacity={0.8}

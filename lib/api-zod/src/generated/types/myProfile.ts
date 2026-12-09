@@ -22,7 +22,8 @@ export interface MyProfile {
   city?: string | null;
   district?: string | null;
   primaryIntent?: MyProfilePrimaryIntent;
-  vouchCount: number;
+  inviteCount: number;
+  language: string;
   tokensRemaining: number;
   crossingFeePaid: boolean;
   profileActive: boolean;

@@ -96,17 +96,19 @@
       "enterDateFormat": "Andika itariki muri ubu buryo: YYYY-MM-DD",
       "mustBe18": "Ugomba kuba ufite nibura imyaka 18",
       "selectGender": "Hitamo igitsina cyawe",
-      "saveFailed": "Kubika amakuru byanze. Ongera ugerageze."
+      "saveFailed": "Kubika amakuru byanze. Ongera ugerageze.",
+      "phonePlaceholder": "Kode y'igihugu + nimero",
+      "phoneInvalid": "Injiza nimero ya telefoni yemewe, ushyiremo kode y'igihugu niba ari nimero mpuzamahanga."
     },
     "occupation": {
       "step": "Intambwe ya 2 kuri 3",
-      "title": "Imimerere yawe",
+      "title": "Intego zawe",
       "careerLabel": "Umwuga / Ibyo Ukora",
       "careerPlaceholder": "urugero: Software Engineer, Umuganga, Umunyeshuri...",
       "intentLabel": "Intego Yawe",
       "seriousMarriage": "Gushyingirwa",
-      "longTerm": "Umubano w'Igihe Kirekire",
-      "casualDating": "Kumenyana Gusa",
+      "longTerm": "Umukunzi w'igihe kirekire",
+      "casualDating": "Kumenyana mu gihe gito",
       "tier1Badge": "Tier 1",
       "selectOccupation": "Hitamo ibyo ukora",
       "selectIntent": "Hitamo intego yawe nyamukuru",
@@ -122,11 +124,19 @@
       "city": "AGACE / UMUJI",
       "cityPlaceholder": "Andika agace cyangwa umujyi utuyemo",
       "lookingFor": "URASHAKA IKI?",
-      "photoLabel": "Ifoto yawe",
+      "photoLabel": "Amafoto yawe",
       "uploadPhoto": "Shyiraho Ifoto",
       "photoUploaded": "Ifoto yagiye",
-      "photoRequired": "Shyiraho nibura ifoto 1",
-      "finish": "Rangiza"
+      "photoRequired": "Shyiraho nibura amafoto abiri kugira ngo ukomeze.",
+      "finish": "Komeza kuri KINN",
+      "longTermOpenShort": "Igihe kirekire, ariko yemera n'igihe gito",
+      "shortTermOpenLong": "Igihe gito, ariko yemera n'igihe kirekire",
+      "newFriends": "Inshuti nshya",
+      "figuringItOut": "Ndacyatekereza icyo nshaka",
+      "intentHint": "Ibyo uhisemo bidufasha gushyira imbere abantu bashobora guhuza nawe. Ntibikubuza kubona, gukunda cyangwa kuvugana n'abandi.",
+      "photoHint": "Shyiraho nibura amafoto abiri agaragara neza. Ushobora kongeraho agera kuri atandatu.",
+      "minimumPhotos": "Hasabwa nibura amafoto abiri",
+      "personalDetailsRequired": "Uzuza amazina yawe, igitsina n'itariki y'amavuko mbere yo gukomeza."
     },
     "ur": {
       "step": "Intambwe ya 3 kuri 3",
@@ -152,7 +162,10 @@
       "continueToWaiting": "Komeza mu Cyumba cyo Gutegereza",
       "enterCodeError": "Injiza kode y'ubutumire",
       "invalidCode": "Kode y'ubutumire ntabwo yemewe cyangwa yarangiye.",
-      "verifiedByMember": "Yemejwe n'umunyamuryango wa kinn!"
+      "verifiedByMember": "Yemejwe n'umunyamuryango wa kinn!",
+      "optionalNote": "Kode y'ubutumire si ngombwa. Yerekana gusa uwakumenyesheje KINN kandi ntigena uburenganzira bwo kuyikoresha.",
+      "skipNote": "Ushobora gusimbuka iyi ntambwe ugakomeza gukoresha KINN.",
+      "referralApplied": "Ubutumire bwanditswe. Uburenganzira bwa konti yawe ntibwahindutse."
     }
   },
   "waiting": {
@@ -167,7 +180,11 @@
     "share": "Sangiza Umurongo w'Ubutumire",
     "previewDiscovery": "Reba Isura y'Ibanze",
     "earlyAccessTitle": "Uhawe kwinjira mbere",
-    "enterKin": "Injira muri kinn"
+    "enterKin": "Injira muri kinn",
+    "accountReady": "Konti yawe ya KINN iriteguye",
+    "accountReadyDescription": "Ubu ushobora kumenya abantu no kubaka umubano ufite intego.",
+    "accountUnavailable": "Iyi konti ntishobora gukoreshwa ubu",
+    "contactSupport": "Niba utekereza ko habaye ikosa, hamagara ubufasha bwa KINN."
   },
   "intent": {
     "marriage": "💍 Gushyingirwa",
@@ -371,7 +388,7 @@
   },
   "leaderboard": {
     "title": "Abakunzwe",
-    "allRwanda": "Abanyamuryango ba KINN",
+    "allRwanda": "Muri Afurika yose",
     "spotlight": "VIP Spotlight",
     "mostWanted": "Abakunzwe Cyane",
     "points": "amanota",
@@ -386,7 +403,8 @@
     "commentPlaceholder": "Andika igitekerezo",
     "sendComment": "Ohereza",
     "commentSent": "Igitekerezo cyoherejwe",
-    "noMoreProfiles": "Nta bandi bantu"
+    "noMoreProfiles": "Nta bandi bantu",
+    "allAfrica": "Muri Afurika yose"
   },
   "rush": {
     "title": "8 PM Rush 🔥",
@@ -420,7 +438,8 @@
   },
   "safety": {
     "shareDateBestie": "🛡️ Menyesha Inshuti",
-    "shareDateText": "Ngiye guhura na {{name}} kuri {{spot}} ({{time}}). Profile yemejwe: {{link}}"
+    "shareDateText": "Ngiye guhura na {{name}} ahantu twemeranyije guhura ({{time}}). Umwirondoro: {{link}}",
+    "agreedMeetingPlace": "ahantu twemeranyije guhura"
   },
   "nudge": {
     "sendNudge": "⚡ Nudge",
@@ -464,7 +483,15 @@
     "addStory": "Story Yawe",
     "replyPlaceholder": "Subiza kuri story...",
     "sendRose": "Ohereza igisubizo",
-    "postCta": "Shyiraho Story"
+    "postCta": "Shyiraho Story",
+    "locationOptional": "Ahantu (si ngombwa)",
+    "captionPlaceholder": "Andika amagambo aherekeza story...",
+    "chooseMedia": "Hitamo ifoto cyangwa videwo",
+    "mediaSelected": "Itangazamakuru ryatoranyijwe",
+    "mediaPermission": "Emera KINN kubona amafoto na videwo byawe kugira ngo ushyireho story.",
+    "unsupportedMedia": "Hitamo dosiye ya JPEG, PNG, WebP, MP4, MOV cyangwa WebM.",
+    "videoDurationLimit": "Hitamo videwo itarengeje amasegonda 30.",
+    "mediaSizeLimit": "Hitamo ifoto cyangwa videwo itarengeje MB 6."
   },
   "crush": {
     "title": "Secret Crush 💘",
@@ -599,7 +626,15 @@
     "yearOfStudy": "Umwaka w'amashuri",
     "yearOfStudyPlaceholder": "Urugero: 2",
     "educationYearInvalid": "Andika umwaka w'amashuri wemewe (1–10).",
-    "yearShort": "Umwaka wa {{year}}"
+    "yearShort": "Umwaka wa {{year}}",
+    "addVideo": "Ongeraho videwo",
+    "videoUploadHint": "MP4, MOV cyangwa WebM · amasegonda 30 ntarengwa · 6 MB kuri buri videwo.",
+    "videoUploadFailed": "Videwo ntiyoherejwe",
+    "videoDelete": "Siba videwo",
+    "videoDeleteConfirm": "Urashaka gukura iyi videwo kuri porofayili yawe?",
+    "videoPlay": "Reba videwo",
+    "videoLimitHint": "Videwo zigera kuri 6. MP4, MOV cyangwa WebM · amasegonda 30 · 6 MB ntarengwa kuri buri imwe.",
+    "intentHint": "Intego yawe igira uruhare gusa mu gushyira imbere abo ushobora guhuza na bo. Ntabwo ikubuza kubona, gukunda cyangwa kuvugana n'abandi."
   },
   "tags": {
     "faith": "Ukwemera",
@@ -769,7 +804,8 @@
     "addPhoto": "Ongeraho ifoto",
     "webCaptureNotice": "Screenshots ntizifunzwe kuri web",
     "likes": "abakunze",
-    "characterCount": "{{count}}/200"
+    "characterCount": "{{count}}/200",
+    "optionalLocation": "Ahantu (si ngombwa)"
   },
   "moderation": {
     "title": "Igenzura ry'umuryango",

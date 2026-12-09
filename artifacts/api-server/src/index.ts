@@ -151,6 +151,7 @@ async function ensureDatabaseSchema() {
     await pool.query("CREATE INDEX IF NOT EXISTS idx_group_direct_chat_requests_match ON group_direct_chat_requests(group_match_id, created_at);");
 
     await pool.query("ALTER TABLE profiles ALTER COLUMN phone_number DROP NOT NULL;");
+    await pool.query("ALTER TABLE profiles ALTER COLUMN account_status SET DEFAULT 'active';");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_today INTEGER DEFAULT 0;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bonus_swipes_date TEXT;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS unblurred_likes_until TIMESTAMPTZ DEFAULT NULL;");
@@ -165,7 +166,8 @@ async function ensureDatabaseSchema() {
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_incognito BOOLEAN NOT NULL DEFAULT FALSE;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS popularity_score INTEGER NOT NULL DEFAULT 0;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_rank INTEGER DEFAULT NULL;");
-    await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS campus_zone TEXT DEFAULT 'Kigali';");
+    await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS campus_zone TEXT;");
+    await pool.query("ALTER TABLE profiles ALTER COLUMN campus_zone DROP DEFAULT;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS spotlight_until TIMESTAMPTZ DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS voice_bio_url TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS height_cm INTEGER DEFAULT NULL;");
@@ -184,7 +186,8 @@ async function ensureDatabaseSchema() {
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_weekend TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_first_date TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vibe_getaway TEXT DEFAULT NULL;");
-    await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS location_name TEXT DEFAULT 'Kigali';");
+    await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS location_name TEXT;");
+    await pool.query("ALTER TABLE posts ALTER COLUMN location_name DROP DEFAULT;");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}';");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS music_title TEXT DEFAULT NULL;");
     await pool.query("ALTER TABLE posts ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'approved';");
@@ -481,12 +484,109 @@ async function ensureDatabaseSchema() {
         END;
       END $$;
     `);
+    // Retire the former vouch / trust-score / waitlist-approval automation.
+    // Keep historical vouches and trust_events rows; remove only active triggers and RPC functions.
+    await pool.query(`
+      DROP TRIGGER IF EXISTS trg_interest_trust_score ON public.interests;
+      DROP TRIGGER IF EXISTS trg_penalize_voucher_on_bad_actor ON public.profiles;
+      DROP FUNCTION IF EXISTS public.trg_increment_trust_on_interest();
+      DROP FUNCTION IF EXISTS public.penalize_voucher_on_bad_actor();
+      DROP FUNCTION IF EXISTS public.increment_trust_score(uuid, integer);
+      DROP FUNCTION IF EXISTS public.execute_vouch(uuid, uuid);
+      DROP FUNCTION IF EXISTS public.approve_waitlisted_user(uuid, uuid);
+    `);
+    // Remove legacy University of Rwanda auto-verification from Supabase Auth.
+    // The only identity badge now comes from optional front-camera selfie review.
+    await pool.query(`
+      CREATE OR REPLACE FUNCTION public.handle_new_user()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = public, pg_temp
+      AS $function$
+      DECLARE
+        v_invite_code text;
+      BEGIN
+        v_invite_code := 'KIN-' || UPPER(SUBSTRING(MD5(RANDOM()::text || clock_timestamp()::text) FROM 1 FOR 6));
+        INSERT INTO public.profiles (
+          id, phone_number, email, invite_code, institution,
+          institution_verified, is_verified, verification_method,
+          account_status, profile_active, created_at, last_active
+        )
+        VALUES (
+          NEW.id, NEW.phone, NEW.email, v_invite_code, NULL,
+          false, false, NULL, 'active', true, NOW(), NOW()
+        )
+        ON CONFLICT (id) DO NOTHING;
+        RETURN NEW;
+      END;
+      $function$;
+      REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+      DO $secure_trigger_functions$
+      BEGIN
+        IF to_regprocedure('public.protect_privileged_profile_columns()') IS NOT NULL THEN
+          EXECUTE 'ALTER FUNCTION public.protect_privileged_profile_columns() SET search_path = public, auth, pg_temp';
+          EXECUTE 'REVOKE EXECUTE ON FUNCTION public.protect_privileged_profile_columns() FROM PUBLIC, anon, authenticated';
+        END IF;
+        IF to_regprocedure('public.trg_cascade_report_confirmation()') IS NOT NULL THEN
+          EXECUTE 'ALTER FUNCTION public.trg_cascade_report_confirmation() SET search_path = public, pg_temp';
+          EXECUTE 'REVOKE EXECUTE ON FUNCTION public.trg_cascade_report_confirmation() FROM PUBLIC, anon, authenticated';
+        END IF;
+        IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+          EXECUTE 'ALTER FUNCTION public.rls_auto_enable() SET search_path = pg_catalog';
+          EXECUTE 'REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+        END IF;
+      END;
+      $secure_trigger_functions$;
+    `);
+
+    // Profile videos are stored in a private bucket; the API issues short-lived
+    // signed URLs after checking profile visibility and ownership.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS profile_videos (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        storage_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        caption VARCHAR(140),
+        sort_order SMALLINT NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT profile_videos_file_size_check
+          CHECK (file_size_bytes > 0 AND file_size_bytes <= 6291456)
+      );
+      ALTER TABLE profile_videos DROP CONSTRAINT IF EXISTS profile_videos_file_size_check;
+      ALTER TABLE profile_videos ADD CONSTRAINT profile_videos_file_size_check
+        CHECK (file_size_bytes > 0 AND file_size_bytes <= 6291456);
+      CREATE INDEX IF NOT EXISTS profile_videos_user_sort_idx
+        ON profile_videos(user_id, sort_order, created_at);
+      ALTER TABLE profile_videos ENABLE ROW LEVEL SECURITY;
+    `);
+
     const admin = getStorageAdmin();
     if (admin) {
-      await admin.storage.createBucket("chat-media", { public: false }).catch(() => {});
-      const { error: selfieBucketError } = await admin.storage.createBucket("selfie-verifications", { public: false });
-      if (selfieBucketError && !selfieBucketError.message.toLowerCase().includes("already exists")) {
-        logger.warn({ err: selfieBucketError.message }, "Failed to initialize private selfie storage");
+      const requiredBuckets = [
+        { name: "profile-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
+        { name: "profile-videos", fileSizeLimit: 6 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
+        { name: "post-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
+        { name: "chat-media", fileSizeLimit: 20 * 1024 * 1024 },
+        { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
+      ] as const;
+      for (const bucket of requiredBuckets) {
+        const options = {
+          public: false,
+          fileSizeLimit: bucket.fileSizeLimit,
+          ...("allowedMimeTypes" in bucket ? { allowedMimeTypes: [...bucket.allowedMimeTypes] } : {}),
+        };
+        const { error: createError } = await admin.storage.createBucket(bucket.name, options);
+        if (createError && !createError.message.toLowerCase().includes("already exists")) {
+          logger.warn({ bucket: bucket.name, err: createError.message }, "Failed to create private media bucket");
+        }
+        // createBucket does not change an existing bucket's visibility or limits.
+        const { error: updateError } = await admin.storage.updateBucket(bucket.name, options);
+        if (updateError) {
+          logger.warn({ bucket: bucket.name, err: updateError.message }, "Failed to enforce private media bucket settings");
+        }
       }
     }
     logger.info("Database schema verified: profiles, matches, messages, chat_gifts, realtime, storage buckets up to date");

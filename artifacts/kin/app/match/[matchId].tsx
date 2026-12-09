@@ -1769,7 +1769,7 @@ export default function MatchScreen() {
                   setChatMenuOpen(false);
                   const text = t("safety.shareDateText", {
                     name: match.otherUserName || "",
-                    spot: "Kigali",
+                    spot: t("safety.agreedMeetingPlace"),
                     time: dateTimeText,
                     link: `https://kinn.ink/p/${match.otherUserId || match.id}`,
                   });

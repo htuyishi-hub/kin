@@ -15,8 +15,9 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
-import { normalizeRwandaPhone } from "./contacts.js";
+import { normalizePhoneNumber } from "./contacts.js";
 import { haversineKm } from "../lib/geo.js";
+import { getStorageAdmin } from "../lib/storage.js";
 
 const router = Router();
 
@@ -32,6 +33,62 @@ function calculateAge(dateOfBirth: string): number {
 function isMarriageIntent(intent: string | null | undefined): boolean {
   const normalized = (intent ?? "").trim().toLowerCase().replace(/[_-]+/g, " ");
   return normalized.includes("marriage");
+}
+
+function normalizeIntent(intent: string | null | undefined): string {
+  const normalized = (intent ?? "").trim().toLowerCase().replace(/[,_-]+/g, " ").replace(/\s+/g, " ");
+  // Map historical values into the current KINN intent vocabulary.
+  if (normalized === "serious" || normalized === "long term relationship") return "long term partner";
+  if (normalized === "serious marriage") return "marriage";
+  if (normalized === "casual" || normalized === "casual dating") return "short term fun";
+  return normalized;
+}
+
+function displayIntent(intent: string | null | undefined): string {
+  const normalized = normalizeIntent(intent);
+  const labels: Record<string, string> = {
+    marriage: "Marriage",
+    "long term partner": "Long-term partner",
+    "long term open to short": "Long-term, open to short",
+    "short term open to long": "Short-term, open to long",
+    "short term fun": "Short-term fun",
+    "new friends": "New friends",
+    "still figuring it out": "Still figuring it out",
+  };
+  return labels[normalized] ?? (intent?.trim() || "Still figuring it out");
+}
+
+function intentCompatibilityScore(viewerIntent: string | null | undefined, candidateIntent: string | null | undefined): number {
+  const viewer = normalizeIntent(viewerIntent);
+  const candidate = normalizeIntent(candidateIntent);
+  if (!viewer || !candidate) return 0;
+  if (viewer === candidate) return 80;
+
+  // Intent contributes to recommendation order only. It must never remove a
+  // candidate from Discover, Likes, matching, or communication eligibility.
+  const pair = [viewer, candidate].sort().join("|");
+  const compatibility: Record<string, number> = {
+    "long term open to short|long term partner": 60,
+    "long term partner|marriage": 65,
+    "long term partner|short term open to long": 30,
+    "long term open to short|marriage": 50,
+    "long term open to short|short term fun": 35,
+    "long term open to short|short term open to long": 50,
+    "marriage|short term open to long": 25,
+    "new friends|short term fun": 10,
+    "new friends|short term open to long": 10,
+    "long term open to short|new friends": 10,
+    "long term partner|new friends": 5,
+    "marriage|new friends": 0,
+    "short term fun|short term open to long": 60,
+  };
+  if (pair === "new friends|still figuring it out" ||
+      pair === "long term partner|still figuring it out" ||
+      pair === "long term open to short|still figuring it out" ||
+      pair === "marriage|still figuring it out" ||
+      pair === "short term fun|still figuring it out" ||
+      pair === "short term open to long|still figuring it out") return 15;
+  return compatibility[pair] ?? 0;
 }
 
 // GET /match-queue — Preference-ranked swipe deck
@@ -175,9 +232,9 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .select({ blockedPhone: blockedContactsTable.blockedPhone })
     .from(blockedContactsTable)
     .where(eq(blockedContactsTable.userId, userId));
-  const myBlockedPhones = new Set(myBlockedRows.map((r) => normalizeRwandaPhone(r.blockedPhone)));
+  const myBlockedPhones = new Set(myBlockedRows.map((r) => normalizePhoneNumber(r.blockedPhone)));
 
-  const myNormalizedPhone = myProfile.phoneNumber ? normalizeRwandaPhone(myProfile.phoneNumber) : "";
+  const myNormalizedPhone = myProfile.phoneNumber ? normalizePhoneNumber(myProfile.phoneNumber) : "";
   const blockedMeRows = myNormalizedPhone
     ? await db
         .select({ userId: blockedContactsTable.userId })
@@ -188,9 +245,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
 
   const viewerAge = myProfile.dateOfBirth ? calculateAge(String(myProfile.dateOfBirth)) : null;
   const visibleCandidates = candidates.filter((c) => {
-    const candidateIntent = c.intentClass ?? c.primaryIntent;
-    const viewerIntent = myProfile.intentClass ?? myProfile.primaryIntent;
-    // Intent is displayed as a profile badge; it never excludes a person from discovery.
+    // Intent is profile information; it never excludes a person from discovery.
     if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
     if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
@@ -224,7 +279,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     if (distanceKm !== null && distanceKm > c.preferredDistanceKm) return false;
 
     if (blockedMeIds.has(c.id)) return false;
-    if (c.phoneNumber && myBlockedPhones.has(normalizeRwandaPhone(c.phoneNumber))) return false;
+    if (c.phoneNumber && myBlockedPhones.has(normalizePhoneNumber(c.phoneNumber))) return false;
     return true;
   });
 
@@ -268,6 +323,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
   // 4. Fetch photos (up to 6 photos per user for story-style tapping)
   const photos = await db
     .select({
+      id: profilePhotosTable.id,
       userId: profilePhotosTable.userId,
       publicUrl: profilePhotosTable.publicUrl,
       storagePath: profilePhotosTable.storagePath,
@@ -278,12 +334,23 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .orderBy(asc(profilePhotosTable.sortOrder));
 
   const photoMap = new Map<string, string[]>();
+  const photoIdMap = new Map<string, string[]>();
+  const storageAdmin = getStorageAdmin();
   for (const p of photos) {
     if (!photoMap.has(p.userId)) photoMap.set(p.userId, []);
+    if (!photoIdMap.has(p.userId)) photoIdMap.set(p.userId, []);
     const list = photoMap.get(p.userId)!;
-    const url = p.publicUrl || p.storagePath;
+    const photoIds = photoIdMap.get(p.userId)!;
+    let url: string | null = null;
+    if (storageAdmin && p.storagePath) {
+      const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+      if (data?.signedUrl) url = data.signedUrl;
+    } else if (!p.storagePath && p.publicUrl) {
+      url = p.publicUrl;
+    }
     if (list.length < 6 && url) {
       list.push(url);
+      photoIds.push(p.id);
     }
   }
 
@@ -309,24 +376,29 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       const candidateLanguages = (c.languages ?? []).map((language) => language.trim().toLowerCase());
       const sharedLanguages = [...new Set(myLanguages)].filter((language) => candidateLanguages.includes(language)).length;
       const activeRecently = Boolean(c.lastActive && c.lastActive > new Date(Date.now() - 24 * 60 * 60 * 1000));
+      const intentScore = intentCompatibilityScore(
+        myProfile.intentClass ?? myProfile.primaryIntent,
+        c.intentClass ?? c.primaryIntent,
+      );
       const rank =
         (incoming?.isGoldenBid ? 1000 : 0) +
+        intentScore +
         (distanceKm === null ? (sameArea ? 30 : 0) : Math.max(0, 40 - distanceKm)) +
         sharedTags * 5 +
         sharedLanguages * 8 +
         (activeRecently ? 10 : 0);
 
-      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages };
+      return { c, isGoldenBid: Boolean(incoming?.isGoldenBid), incomingReaction: incoming?.reactionType ?? null, rank, distanceKm, sharedLanguages, intentScore };
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
 
   // 7. Format Swipe Deck payload with rich profile metadata
-  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages }) => {
+  const result = ranked.map(({ c, isGoldenBid, incomingReaction, distanceKm, sharedLanguages, intentScore }) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const candidatePhotos = photoMap.get(c.id) ?? [];
-    const candidateIntent = c.intentClass ?? c.primaryIntent ?? "Serious";
+    const candidateIntent = displayIntent(c.intentClass ?? c.primaryIntent);
     const isVerified = c.selfieStatus === "verified";
     // Only the front-camera identity review can produce the identity-verified badge.
     const profileBadges = [
@@ -334,7 +406,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       ...(isMarriageIntent(candidateIntent) ? [{ key: "marriage", label: "Marriage-minded" }] : []),
       ...(((c.languages as string[] | null)?.length ?? 0) >= 3 ? [{ key: "multilingual", label: "Multilingual" }] : []),
     ];
-    const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Kigali";
+    const location = (c as any).neighborhoodName || c.campusName || c.campus || c.city || c.district || "Your area";
     const roundedDistanceKm = distanceKm === null ? null : Math.round(distanceKm * 10) / 10;
 
     return {
@@ -351,6 +423,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       isVerified,
       badges: profileBadges,
       photos: candidatePhotos,
+      photoIds: photoIdMap.get(c.id) ?? [],
       primaryPhotoPath: candidatePhotos[0] ?? null,
       is_golden_bid: isGoldenBid,
       incoming_reaction: incomingReaction,
@@ -405,9 +478,16 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
         .orderBy(asc(profilePhotosTable.sortOrder))
     : [];
   const pMap = new Map<string, string[]>();
+  const storageAdmin = getStorageAdmin();
   for (const ph of photos) {
     if (!pMap.has(ph.userId)) pMap.set(ph.userId, []);
-    const u = ph.publicUrl || ph.storagePath;
+    let u: string | null = null;
+    if (storageAdmin && ph.storagePath) {
+      const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(ph.storagePath, 300);
+      if (data?.signedUrl) u = data.signedUrl;
+    } else if (!ph.storagePath && ph.publicUrl) {
+      u = ph.publicUrl;
+    }
     if (u) pMap.get(ph.userId)!.push(u);
   }
 
@@ -417,7 +497,7 @@ router.get("/deck/top-picks", requireAuth, async (req, res) => {
       firstName: c.fullName?.trim().split(" ")[0] ?? "kinn Member",
       age: c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null,
       location: c.campusName ?? c.city ?? "Your area",
-      primaryIntent: c.primaryIntent ?? "Serious",
+      primaryIntent: c.primaryIntent ?? "Still figuring it out",
       isVerified: c.selfieStatus === "verified",
       photos: pMap.get(c.id) ?? [],
       isFreeTonight: Boolean((c as any).isFreeTonight),

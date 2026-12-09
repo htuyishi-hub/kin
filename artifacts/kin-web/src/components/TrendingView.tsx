@@ -14,12 +14,7 @@ interface LeaderboardEntry {
   photoUrl: string | null;
 }
 
-const ZONES = [
-  { key: 'All', labelKey: 'leaderboard.allRwanda' },
-  { key: 'UR_Huye', label: 'UR Huye' },
-  { key: 'UR_Gikondo', label: 'UR Gikondo' },
-  { key: 'Kigali', label: 'Kigali' },
-];
+const BOARD_SCOPE_LABEL_KEY = 'leaderboard.allAfrica';
 
 export function TrendingView({
   token,
@@ -29,7 +24,6 @@ export function TrendingView({
   onOpenMatch?: (matchId: string) => void;
 }) {
   const { t } = useTranslation();
-  const [zone, setZone] = useState('All');
   const [spotlight, setSpotlight] = useState<LeaderboardEntry[]>([]);
   const [topPodium, setTopPodium] = useState<LeaderboardEntry[]>([]);
   const [rankings, setRankings] = useState<LeaderboardEntry[]>([]);
@@ -46,7 +40,7 @@ export function TrendingView({
     if (!token) return;
     setLoading(true);
     try {
-      const res = await apiFetch(`/api/leaderboard?zone=${encodeURIComponent(zone)}`, {
+      const res = await apiFetch('/api/leaderboard', {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -58,7 +52,7 @@ export function TrendingView({
     } finally {
       setLoading(false);
     }
-  }, [token, zone]);
+  }, [token]);
 
   useEffect(() => {
     fetchBoard();
@@ -168,26 +162,7 @@ export function TrendingView({
         </div>
       </div>
 
-      {/* Zone Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {ZONES.map((z) => {
-          const active = zone === z.key;
-          return (
-            <button
-              key={z.key}
-              type="button"
-              onClick={() => setZone(z.key)}
-              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#C9A84C] text-[#0D1117] border-[#C9A84C]'
-                  : 'bg-[#1A1A2E] text-[#A8A49E] border-[#21262D]'
-              }`}
-            >
-              {z.labelKey ? t(z.labelKey) : z.label}
-            </button>
-          );
-        })}
-      </div>
+      <p className="text-xs text-[#A8A49E]">{t(BOARD_SCOPE_LABEL_KEY)}</p>
 
       {/* VIP Spotlight Carousel */}
       {spotlight.length > 0 && (

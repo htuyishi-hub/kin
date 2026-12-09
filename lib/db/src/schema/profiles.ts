@@ -47,7 +47,7 @@ export const profilesTable = pgTable("profiles", {
   registrationNumber: text("registration_number"),
   institutionVerified: boolean("institution_verified").default(false),
   verificationMethod: text("verification_method").$type<"ur_registry" | "community" | "invite" | null>(),
-  accountStatus: text("account_status").$type<"waitlisted" | "active" | "banned" | "suspended">().default("waitlisted"),
+  accountStatus: text("account_status").$type<"waitlisted" | "active" | "banned" | "suspended">().default("active"),
 
   // Feature flags
   proximityConsent: boolean("proximity_consent").default(false),
@@ -65,7 +65,7 @@ export const profilesTable = pgTable("profiles", {
   isIncognito: boolean("is_incognito").default(false).notNull(),
   popularityScore: integer("popularity_score").default(0).notNull(),
   weeklyRank: integer("weekly_rank"),
-  campusZone: text("campus_zone").default("Kigali"),
+  campusZone: text("campus_zone"),
   spotlightUntil: timestamp("spotlight_until", { withTimezone: true }),
   voiceBioUrl: text("voice_bio_url"),
   heightCm: integer("height_cm"),
