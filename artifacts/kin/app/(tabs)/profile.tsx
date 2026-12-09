@@ -959,7 +959,7 @@ export default function ProfileScreen() {
             <Text style={styles.name}>
               {profile?.fullName ?? "—"}{profile?.age ? `, ${profile.age}` : ""}
             </Text>
-            {(Boolean((profile as any)?.isVerified || (profile as any)?.verificationStatus === "verified")) ? (
+            {(verificationStatus === "verified") ? (
               <Text style={styles.trustBadge}>{t("trust.verified")}</Text>
             ) : verificationStatus === "pending" ? (
               <Text style={styles.trustBadge}>{t("trust.verificationPending")}</Text>
@@ -1155,7 +1155,7 @@ export default function ProfileScreen() {
           <View style={styles.trustHeaderRow}>
             <Text style={styles.trustLabel}>{t('profile.inviteLink')}</Text>
             <Text style={styles.trustBadge}>
-              {t('profile.invitedCount', { count: String((profile as any)?.invite_count ?? profile?.vouchCount ?? 0) })}
+              {t('profile.invitedCount', { count: String(profile?.inviteCount ?? (profile as any)?.invite_count ?? 0) })}
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
