@@ -188,7 +188,7 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
 
   const milieuCards = buildMilieuCards(me[0], other[0]);
 
-  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and community trust."}\n\nWe think you two should talk.`;
+  const introductionCard = `${other[0].fullName}, meet someone who shares your values.\nLike you, ${other[0].fullName?.split(" ")[0]} is looking for ${match.conversationPhase === 1 ? "a meaningful connection" : "the same things you are"}. ${milieuCards.length > 0 ? milieuCards[0] : "You both value honesty and meaningful conversation."}\n\nWe think you two should talk.`;
 
   const baseMatch = mapMatch(match, userId, other[0], primaryPhotoUrl, 0);
 
@@ -210,8 +210,6 @@ router.get("/matches/:matchId", requireAuth, async (req, res) => {
       tags: (other[0].tags as string[]) ?? [],
       voiceIntroPath: other[0].voiceIntroPath ?? null,
       voiceIntroDurationMs: other[0].voiceIntroDurationMs ?? null,
-      milieuScore: 0,
-      vouchOverlap: 0,
       milieuCards,
     },
     introductionCard,
