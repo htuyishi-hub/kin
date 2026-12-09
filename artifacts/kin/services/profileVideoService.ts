@@ -45,6 +45,7 @@ export async function uploadProfileVideo(
       if (!response.ok) throw new Error("Could not read the selected video.");
       return response.blob();
     });
+    if (!selectedFile) throw new Error("Could not read the selected video.");
     binary = new Uint8Array(await selectedFile.arrayBuffer());
   } else {
     const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
