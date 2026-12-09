@@ -160,6 +160,29 @@ router.post("/media/video/confirm", requireAuth, async (req, res) => {
   }
 });
 
+router.get("/media/video/:videoId/url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const [video] = await db.select().from(profileVideosTable)
+    .where(and(eq(profileVideosTable.id, String(req.params.videoId)), eq(profileVideosTable.userId, userId)))
+    .limit(1);
+  if (!video) {
+    res.status(404).json({ error: "not_found", code: "VIDEO_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const { data, error } = await admin.storage.from(VIDEO_BUCKET).createSignedUrl(video.storagePath, 300);
+  if (error || !data) {
+    res.status(502).json({ error: "signed_url_failed", code: "VIDEO_URL_FAILED" });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ url: data.signedUrl, expiresIn: 300 });
+});
+
 router.delete("/media/video/:videoId", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const videoId = String(req.params.videoId);
