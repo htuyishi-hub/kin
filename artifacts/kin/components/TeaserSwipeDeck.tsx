@@ -26,6 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useTranslation } from "@workspace/i18n";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { VideoView, useVideoPlayer } from "expo-video";
 
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -35,6 +36,26 @@ import { getPhotoSignedUrl } from "@/services/photoUploadService";
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const SWIPE_THRESHOLD = 120;
 
+function CandidateProfileVideoModal({ url, onClose }: { url: string; onClose: () => void }) {
+  const player = useVideoPlayer(url, (instance) => {
+    instance.loop = false;
+    instance.play();
+  });
+  return (
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "#000", justifyContent: "center" }}>
+        <View style={{ position: "absolute", top: 52, right: 18, zIndex: 2 }}>
+          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close video" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.65)", alignItems: "center", justifyContent: "center" }}>
+            <Feather name="x" size={23} color="#fff" />
+          </TouchableOpacity>
+        </View>
+        <VideoView player={player} style={{ width: "100%", height: "72%" }} nativeControls allowsFullscreen contentFit="contain" />
+      </View>
+    </Modal>
+  );
+}
+
+
 export type TeaserCandidate = {
   id: string;
   firstName: string;
@@ -42,7 +63,6 @@ export type TeaserCandidate = {
   age?: number | null;
   location?: string | null;
   occupation?: string | null;
-  isUrStudent?: boolean;
   isVerified?: boolean;
   photos: string[];
   primaryPhotoPath?: string | null;
@@ -50,9 +70,6 @@ export type TeaserCandidate = {
   incoming_reaction?: "campus" | "coffee" | "serious" | null;
   intent_class?: string;
   primaryIntent?: string;
-  trustScore?: number;
-  approvedBy?: { fullName: string; firstName: string; isVerified: boolean } | null;
-  vouchedBy?: { fullName: string; firstName: string; isVerified: boolean } | null;
   bio?: string | null;
   tags?: string[];
   voiceIntroPath?: string | null;
@@ -208,6 +225,8 @@ export function TeaserSwipeDeck({
   const [complimentSent, setComplimentSent] = useState(false);
   const [pendingCandidate, setPendingCandidate] = useState<TeaserCandidate | null>(null);
   const [useGoldenBid, setUseGoldenBid] = useState(false);
+  const [candidateVideos, setCandidateVideos] = useState<Array<{ id: string; url: string | null; caption?: string | null }>>([]);
+  const [playingVideoUrl, setPlayingVideoUrl] = useState<string | null>(null);
 
   const apiBaseUrl =
     process.env.EXPO_PUBLIC_API_URL ??
@@ -267,6 +286,23 @@ export function TeaserSwipeDeck({
 
   const currentCandidate = candidates[currentIndex];
   const nextCandidate = candidates[currentIndex + 1];
+
+  useEffect(() => {
+    if (!infoModalVisible || !token || !currentCandidate?.id) {
+      setCandidateVideos([]);
+      return;
+    }
+    let active = true;
+    fetch(`${apiBaseUrl}/api/media/videos/${encodeURIComponent(currentCandidate.id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => response.ok ? response.json() : { videos: [] })
+      .then((data) => {
+        if (active) setCandidateVideos(Array.isArray(data?.videos) ? data.videos : []);
+      })
+      .catch(() => { if (active) setCandidateVideos([]); });
+    return () => { active = false; };
+  }, [infoModalVisible, token, currentCandidate?.id, apiBaseUrl]);
 
   const resetPosition = () => {
     "worklet";
@@ -553,7 +589,7 @@ export function TeaserSwipeDeck({
                   <Text style={styles.candidateName}>
                     {currentCandidate.firstName}{currentCandidate.age ? `, ${currentCandidate.age}` : ""}
                   </Text>
-                  {(currentCandidate.isVerified || currentCandidate.isUrStudent) && (
+                  {currentCandidate.isVerified && (
                     <Feather name="check-circle" size={18} color="#38BDF8" />
                   )}
                 </View>
@@ -826,11 +862,6 @@ export function TeaserSwipeDeck({
               <View style={{ backgroundColor: Colors.inkRaised, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                 <Text style={{ color: Colors.bone, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{intentBadgeText}</Text>
               </View>
-              {currentCandidate.isUrStudent && (
-                <View style={{ backgroundColor: "#2563EB", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                  <Text style={{ color: "#FFF", fontSize: 12, fontFamily: "Inter_700Bold" }}>{t("discover.urStudentBadge")}</Text>
-                </View>
-              )}
             </View>
             {!!currentCandidate.location && (
               <Text style={{ color: Colors.boneDim, fontSize: 13 }}>📍 {currentCandidate.location}</Text>
@@ -850,9 +881,22 @@ export function TeaserSwipeDeck({
                 ))}
               </View>
             )}
+            {candidateVideos.length > 0 && (
+              <View style={{ gap: 8 }}>
+                <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 }}>PROFILE VIDEOS</Text>
+                {candidateVideos.map((video) => (
+                  <TouchableOpacity key={video.id} disabled={!video.url} onPress={() => video.url && setPlayingVideoUrl(video.url)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, backgroundColor: Colors.inkRaised }}>
+                    <Feather name="play-circle" size={22} color={Colors.trust} />
+                    <Text style={{ color: Colors.bone, fontSize: 13, flex: 1 }}>{video.caption?.trim() || "Play profile video"}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
         </View>
       </Modal>
+
+      {playingVideoUrl ? <CandidateProfileVideoModal url={playingVideoUrl} onClose={() => setPlayingVideoUrl(null)} /> : null}
 
       {/* CATEGORIZED 'SILENT' LIKE BOTTOM SHEET MODAL (3 ICON-ONLY VIBES) */}
       <Modal
