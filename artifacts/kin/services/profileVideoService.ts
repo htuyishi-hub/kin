@@ -39,9 +39,13 @@ export async function uploadProfileVideo(
     throw new Error("Choose an MP4, MOV or WebM video.");
   }
 
+  if (typeof asset.duration === "number" && Number.isFinite(asset.duration) && asset.duration > 30_000) {
+    throw new Error("Choose a video that is 30 seconds or shorter.");
+  }
+
   const selectedSize = await getSelectedVideoSize(asset);
   if (selectedSize !== null && (selectedSize <= 0 || selectedSize > MAX_VIDEO_BYTES)) {
-    throw new Error("Choose a video smaller than 6 MB.");
+    throw new Error("Choose a video that is 6 MB or smaller.");
   }
 
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
