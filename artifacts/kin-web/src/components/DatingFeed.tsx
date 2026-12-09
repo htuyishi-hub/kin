@@ -180,30 +180,52 @@ export function DatingFeed({ token, onCompliment, onMatched, onReport }: DatingF
   }
 
   async function handleFileSelect(files: FileList | null) {
-    if (!files || !token) return;
-    const remaining = 5 - newPhotoUrls.length;
+    if (!files || !token || uploadingPhoto) return;
+    const remaining = 5 - newPhotos.length;
     const selected = Array.from(files).slice(0, remaining);
     if (selected.length === 0) return;
-
     setUploadingPhoto(true);
     setCreateError(null);
-    for (const file of selected) {
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await apiFetch('/api/posts/upload', {
+    try {
+      const storageClient = getSupabaseClient();
+      for (const file of selected) {
+        if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+        const compressed = await compressPostImage(file);
+        if (compressed.size === 0 || compressed.size > 2 * 1024 * 1024) {
+          throw new Error('Each post image must be smaller than 2 MB after compression.');
+        }
+        const uploadUrlResponse = await apiFetch('/api/posts/media/upload-url', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
-          body: formData,
         });
-        if (res.ok) {
-          const data = await res.json();
-          const url = data?.url || data?.storagePath;
-          if (url) setNewPhotoUrls((prev) => [...prev, url].slice(0, 5));
+        const uploadInfo = await uploadUrlResponse.json().catch(() => ({}));
+        if (!uploadUrlResponse.ok || !uploadInfo.path || !uploadInfo.token) {
+          throw new Error(uploadInfo.message || 'Could not prepare image upload.');
         }
-      } catch {}
+        const { error: uploadError } = await storageClient.storage
+          .from('post-photos')
+          .uploadToSignedUrl(uploadInfo.path, uploadInfo.token, compressed, { contentType: 'image/jpeg' });
+        if (uploadError) {
+          await storageClient.storage.from('post-photos').remove([uploadInfo.path]);
+          throw new Error(uploadError.message || 'Image upload failed.');
+        }
+        const confirmResponse = await apiFetch('/api/posts/media/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ path: uploadInfo.path }),
+        });
+        const confirmation = await confirmResponse.json().catch(() => ({}));
+        if (!confirmResponse.ok || !confirmation.confirmed) {
+          await storageClient.storage.from('post-photos').remove([uploadInfo.path]);
+          throw new Error(confirmation.message || 'Image could not be finalized.');
+        }
+        setNewPhotos((prev) => [...prev, { path: uploadInfo.path, previewUrl: URL.createObjectURL(compressed) }].slice(0, 5));
+      }
+    } catch (error: any) {
+      setCreateError(error?.message || t('errors.generic'));
+    } finally {
+      setUploadingPhoto(false);
     }
-    setUploadingPhoto(false);
   }
 
   async function handleCreatePost() {
