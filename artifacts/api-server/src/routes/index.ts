@@ -33,7 +33,6 @@ import notificationsRouter from "./notifications.js";
 import profilePromptsRouter from "./profilePrompts.js";
 import groupDatingRouter from "./groupDating.js";
 import callsRouter from "./calls.js";
-import { requireAuth } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
 
