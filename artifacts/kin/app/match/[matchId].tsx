@@ -42,6 +42,10 @@ import { getVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 
+// Keep voice-note playback exclusive across every message bubble and the recording preview.
+let activeMatchVoicePlayer: any = null;
+
+
 type MessageItem = {
   id: string;
   matchId: string;
@@ -181,7 +185,12 @@ function MatchVoicePlayer({
     if (!player) return;
     if (isPlaying) {
       player.pause();
+      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
     } else {
+      if (activeMatchVoicePlayer && activeMatchVoicePlayer !== player) {
+        activeMatchVoicePlayer.pause();
+      }
+      activeMatchVoicePlayer = player;
       player.play();
     }
   };
@@ -1517,11 +1526,19 @@ export default function MatchScreen() {
               onPress={() => {
                 if (pendingVoicePlayerStatus.playing) {
                   pendingVoicePlayer.pause();
+                  if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null;
                 } else {
+                  if (activeMatchVoicePlayer && activeMatchVoicePlayer !== pendingVoicePlayer) {
+                    activeMatchVoicePlayer.pause();
+                  }
+                  activeMatchVoicePlayer = pendingVoicePlayer;
                   AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).then(() => {
                     pendingVoicePlayer.seekTo(0);
                     pendingVoicePlayer.play();
-                  }).catch(() => Alert.alert(t("errors.generic")));
+                  }).catch(() => {
+                    if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null;
+                    Alert.alert(t("errors.generic"));
+                  });
                 }
               }}
               accessibilityRole="button"
@@ -1537,7 +1554,7 @@ export default function MatchScreen() {
             <TouchableOpacity onPress={handleSendPendingVoice} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Send voice message" style={{ padding: 9, borderRadius: 18, backgroundColor: colors.primary, opacity: isSendingVoice ? 0.5 : 1 }}>
               {isSendingVoice ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={16} color={colors.primaryForeground} />}
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => { pendingVoicePlayer.pause(); setPendingVoiceUri(null); }} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Discard voice recording" style={{ padding: 7 }}>
+            <TouchableOpacity onPress={() => { pendingVoicePlayer.pause(); if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null; setPendingVoiceUri(null); }} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Discard voice recording" style={{ padding: 7 }}>
               <Feather name="x" size={17} color={colors.mutedForeground} />
             </TouchableOpacity>
           </View>
