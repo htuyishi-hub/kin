@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   ActivityIndicator,
   Modal,
   TextInput,
@@ -74,6 +75,42 @@ function formatRelativeTime(isoDateStr: string): string {
   if (diffHours < 24) return `${diffHours}h`;
   const diffDays = Math.floor(diffHours / 24);
   return `${diffDays}d`;
+}
+
+function PostPhotoCarousel({ urls }: { urls: string[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  if (!urls.length) return null;
+  return (
+    <View style={styles.photoCarousel}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(event) => {
+          const next = Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+          setActiveIndex(Math.max(0, Math.min(urls.length - 1, next)));
+        }}
+      >
+        {urls.map((url, index) => (
+          <Image
+            key={`${url}-${index}`}
+            source={{ uri: url }}
+            style={styles.carouselPhoto}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        ))}
+      </ScrollView>
+      {urls.length > 1 && (
+        <View style={styles.photoDots}>
+          {urls.map((_, index) => (
+            <View key={index} style={[styles.photoDot, index === activeIndex && styles.photoDotActive]} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
 }
 
 export function PostsFeed({
@@ -326,23 +363,13 @@ export function PostsFeed({
           </View>
         </View>
 
-        {/* Text */}
-        <Text style={styles.postText}>{item.text}</Text>
-
-        {/* Photos (up to 2) */}
-        {hasPhotos && (
-          <View style={[styles.photoContainer, item.photoUrls.length === 2 && styles.photoGrid]}>
-            {item.photoUrls.slice(0, 2).map((url, idx) => (
-              <Image
-                key={idx}
-                source={{ uri: url }}
-                style={[styles.postPhoto, item.photoUrls.length === 2 && styles.halfPhoto]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-              />
-            ))}
-          </View>
+        {/* Short caption preview; the full caption remains available in the expanded text treatment. */}
+        {!!item.text && (
+          <Text style={styles.postText} numberOfLines={2}>{item.text}</Text>
         )}
+
+        {/* Swipeable full-width media carousel with discreet pagination dots. */}
+        {hasPhotos && <PostPhotoCarousel urls={item.photoUrls} />}
 
         {/* Footer Actions: Private Likes */}
         <View style={styles.cardFooter}>
@@ -865,6 +892,41 @@ function CreatePostModal({
 // =============================================================================
 
 const styles = StyleSheet.create({
+  photoCarousel: {
+    width: SCREEN_WIDTH,
+    alignSelf: "center",
+    position: "relative",
+    backgroundColor: "#050505",
+  },
+  carouselPhoto: {
+    width: SCREEN_WIDTH,
+    height: Math.min(SCREEN_WIDTH * 1.18, 620),
+    backgroundColor: "#050505",
+  },
+  photoDots: {
+    position: "absolute",
+    bottom: 10,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  photoDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.48)",
+  },
+  photoDotActive: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FFFFFF",
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.night,
