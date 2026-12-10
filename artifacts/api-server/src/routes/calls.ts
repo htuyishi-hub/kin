@@ -50,6 +50,48 @@ async function removeMatchParticipants(room: string, userA: string, userB: strin
   }
 }
 
+async function getRoomParticipantCount(room: string): Promise<number> {
+  const config = liveKitConfig();
+  if (!config) return 0;
+  const now = Math.floor(Date.now() / 1000);
+  const adminToken = sign({
+    iss: config.apiKey,
+    sub: "kinn-call-controller",
+    nbf: now - 5,
+    video: { roomAdmin: true, room },
+  }, config.apiSecret, { algorithm: "HS256", expiresIn: 60 });
+  try {
+    const response = await fetch(`${config.url.replace(/^wss:/, "https:").replace(/^ws:/, "http:")}/twirp/livekit.RoomService/ListParticipants`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ room }),
+    });
+    if (!response.ok) return 0;
+    const data = await response.json() as { participants?: unknown[] };
+    return Array.isArray(data.participants) ? data.participants.length : 0;
+  } catch (error) {
+    console.warn("[calls] Could not inspect LiveKit participants", error);
+    return 0;
+  }
+}
+
+async function refundUnconnectedCall(session: typeof callSessionsTable.$inferSelect) {
+  if (session.paidSecondsGranted <= 0) return;
+  const ownerId = session.paidSecondsOwnerId ?? session.initiatedBy;
+  await db.insert(callEntitlementsTable).values({
+    matchId: session.matchId,
+    userId: ownerId,
+    secondsRemaining: session.paidSecondsGranted,
+    updatedAt: new Date(),
+  }).onConflictDoUpdate({
+    target: [callEntitlementsTable.matchId, callEntitlementsTable.userId],
+    set: {
+      secondsRemaining: sql`${callEntitlementsTable.secondsRemaining} + ${session.paidSecondsGranted}`,
+      updatedAt: new Date(),
+    },
+  });
+}
+
 async function getAuthorizedMatch(matchId: string, userId: string) {
   const [match] = await db.select().from(matchesTable).where(and(
     eq(matchesTable.id, matchId),
@@ -88,13 +130,13 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   }
   const [active] = await db.select().from(callSessionsTable).where(and(
     eq(callSessionsTable.matchId, matchId),
-    eq(callSessionsTable.status, "active"),
+    or(eq(callSessionsTable.status, "ringing"), eq(callSessionsTable.status, "active")),
   )).limit(1);
   if (active) {
     const allowed = active.freeSecondsGranted + active.paidSecondsGranted;
-    const elapsed = Math.max(0, Math.floor((Date.now() - active.startedAt.getTime()) / 1000));
-    const remaining = Math.max(0, allowed - elapsed);
-    if (remaining <= 0) {
+    const elapsed = active.connectedAt ? Math.max(0, Math.floor((Date.now() - active.connectedAt.getTime()) / 1000)) : 0;
+    const remaining = active.status === "ringing" ? allowed : Math.max(0, allowed - elapsed);
+    if (active.status === "active" && remaining <= 0) {
       await removeMatchParticipants(active.roomName, match.userA, match.userB);
       await db.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: allowed })
         .where(and(eq(callSessionsTable.id, active.id), eq(callSessionsTable.status, "active")));
@@ -111,6 +153,8 @@ router.post("/calls/start", requireAuth, async (req, res) => {
       paidSecondsGranted: active.paidSecondsGranted,
       durationLimitSeconds: allowed,
       remainingSeconds: remaining,
+      status: active.status,
+      connectedAt: active.connectedAt,
       joinedExistingCall: true,
     });
     return;
@@ -149,7 +193,7 @@ router.post("/calls/start", requireAuth, async (req, res) => {
       initiatedBy: userId,
       roomName,
       callType,
-      status: "active",
+      status: "ringing",
       startedAt: new Date(),
       freeSecondsGranted: freeGrant,
       paidSecondsGranted: paidGrant,
@@ -185,6 +229,9 @@ router.post("/calls/start", requireAuth, async (req, res) => {
     freeSecondsGranted: freeGrant,
     paidSecondsGranted: paidGrant,
     durationLimitSeconds: grantSeconds,
+    remainingSeconds: grantSeconds,
+    status: "ringing",
+    connectedAt: null,
   });
 });
 
@@ -203,16 +250,58 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
     return;
   }
   const allowed = session.freeSecondsGranted + session.paidSecondsGranted;
-  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
-  if (session.status === "active" && elapsed >= allowed) {
-    await removeMatchParticipants(session.roomName, match.userA, match.userB);
-    await db.update(callSessionsTable).set({
+  let current = session;
+
+  if (current.status === "ringing") {
+    const ageSeconds = Math.max(0, Math.floor((Date.now() - current.startedAt.getTime()) / 1000));
+    const participantCount = await getRoomParticipantCount(current.roomName);
+    if (participantCount >= 2) {
+      const connectedAt = new Date();
+      const [connected] = await db.update(callSessionsTable)
+        .set({ status: "active", connectedAt })
+        .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "ringing")))
+        .returning();
+      if (connected) current = connected;
+      else {
+        const [latest] = await db.select().from(callSessionsTable).where(eq(callSessionsTable.id, callId)).limit(1);
+        if (latest) current = latest;
+      }
+    } else if (ageSeconds >= 45) {
+      const [missed] = await db.update(callSessionsTable)
+        .set({ status: "ended", endedAt: new Date(), durationSeconds: 0 })
+        .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "ringing")))
+        .returning();
+      if (missed) {
+        await refundUnconnectedCall(missed);
+        await removeMatchParticipants(missed.roomName, match.userA, match.userB);
+      }
+      res.json({ callId, status: "missed", elapsedSeconds: 0, durationLimitSeconds: allowed, remainingSeconds: allowed });
+      return;
+    }
+  }
+
+  const connectedAt = current.connectedAt ?? (current.status === "active" ? current.startedAt : null);
+  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
+  if (current.status === "active" && elapsed >= allowed) {
+    const [endedSession] = await db.update(callSessionsTable).set({
       status: "ended",
       endedAt: new Date(),
       durationSeconds: allowed,
-    }).where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+    }).where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active"))).returning();
+    await removeMatchParticipants(current.roomName, match.userA, match.userB);
+    current = endedSession ?? current;
   }
-  res.json({ callId, status: elapsed >= allowed ? "ended" : session.status, elapsedSeconds: Math.min(elapsed, allowed), durationLimitSeconds: allowed, remainingSeconds: Math.max(0, allowed - elapsed) });
+  const status = current.status === "ended" ? "ended" : current.status;
+  const remaining = status === "ringing" ? allowed : Math.max(0, allowed - elapsed);
+  res.json({
+    callId,
+    status,
+    elapsedSeconds: status === "ringing" ? 0 : Math.min(elapsed, allowed),
+    durationLimitSeconds: allowed,
+    remainingSeconds: remaining,
+    connectedAt: current.connectedAt,
+    ringingSeconds: current.status === "ringing" ? Math.max(0, Math.floor((Date.now() - current.startedAt.getTime()) / 1000)) : undefined,
+  });
 });
 
 // POST /calls/:callId/extend — Apply newly purchased call seconds to the active room.
@@ -229,7 +318,8 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden" });
     return;
   }
-  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
+  const connectedAt = session.connectedAt ?? (session.status === "active" ? session.startedAt : null);
+  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
   const currentLimit = session.freeSecondsGranted + session.paidSecondsGranted;
   if (elapsed >= currentLimit) {
     await removeMatchParticipants(session.roomName, match.userA, match.userB);
@@ -284,9 +374,10 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
     res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
     return;
   }
-  const elapsed = Math.max(0, Math.floor((Date.now() - session.startedAt.getTime()) / 1000));
+  const connectedAt = session.connectedAt ?? (session.status === "active" ? session.startedAt : null);
+  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
   const allowed = session.freeSecondsGranted + session.paidSecondsGranted;
-  const used = Math.min(elapsed, allowed);
+  const used = session.status === "ringing" ? 0 : Math.min(elapsed, allowed);
   const paidUsed = Math.max(0, used - session.freeSecondsGranted);
   const refund = Math.max(0, session.paidSecondsGranted - paidUsed);
   await db.transaction(async (tx) => {
