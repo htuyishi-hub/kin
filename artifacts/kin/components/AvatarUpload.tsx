@@ -93,6 +93,7 @@ export function AvatarUpload({
     }
 
     onUploadSuccess(result.signedUrl, result.storagePath);
+    Alert.alert('Photo uploaded', 'Your profile photo was uploaded successfully.');
   };
 
   return (

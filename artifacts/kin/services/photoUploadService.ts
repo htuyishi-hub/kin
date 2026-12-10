@@ -74,6 +74,21 @@ export async function requestMediaPermission(): Promise<boolean> {
   return status === 'granted';
 }
 
+export async function pickImages(maxSelection: number): Promise<string[]> {
+  const hasPermission = await requestMediaPermission();
+  if (!hasPermission) throw new Error('Camera roll access denied.');
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: true,
+    selectionLimit: Math.max(1, Math.min(6, maxSelection)),
+    allowsEditing: false,
+    quality: 1,
+    exif: false,
+  });
+  if (result.canceled || !result.assets?.length) return [];
+  return result.assets.slice(0, maxSelection).map(asset => asset.uri).filter(Boolean);
+}
+
 export async function pickImage(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
@@ -206,8 +221,12 @@ export async function uploadToStorage(
 
   const confirmed = await confirmRes.json();
 
-  // 5. Fetch signed playback URL
-  const signedUrl = (await getPhotoSignedUrl(confirmed.id, true)) || '';
+  // 5. Fetch a usable signed display URL. Do not report success if the
+  // photo cannot be rendered immediately; the caller must not fill a blank slot.
+  const signedUrl = await getPhotoSignedUrl(confirmed.id, true);
+  if (!signedUrl) {
+    throw new Error('Photo was saved, but its display URL could not be loaded. Refresh your profile before retrying.');
+  }
 
   return {
     photoId: confirmed.id,
@@ -217,30 +236,17 @@ export async function uploadToStorage(
   };
 }
 
-export async function handlePhotoUpload(
+export async function handlePhotoUploadFromUri(
   userId: string,
-  isPrimary: boolean = true,
-  slotIndex: number  = 0
+  localUri: string,
+  slotIndex: number
 ): Promise<PhotoUploadResult> {
   if (!getSupabaseClient()) {
     return { success: false, error: 'Supabase not configured', code: 'not_configured' };
   }
-
   try {
-    const hasPermission = await requestMediaPermission();
-    if (!hasPermission) {
-      return { success: false, error: 'Camera roll access denied.', code: 'permission_denied' };
-    }
-
-    const localUri = await pickImage();
-    if (!localUri) {
-      return { success: false, error: 'No image selected.', code: 'cancelled' };
-    }
-
     const compressedUri = await compressImage(localUri);
-
-    const result = await uploadToStorage(userId, compressedUri, isPrimary, slotIndex);
-
+    const result = await uploadToStorage(userId, compressedUri, slotIndex === 0, slotIndex);
     return {
       success: true,
       photoId: result.photoId,
@@ -248,11 +254,25 @@ export async function handlePhotoUpload(
       publicUrl: result.publicUrl,
       storagePath: result.storagePath,
     };
-
   } catch (err: any) {
-    if (err.message?.includes('Storage upload') || err.message?.includes('Upload request')) {
-      return { success: false, error: err.message, code: 'upload_failed' };
-    }
-    return { success: false, error: err.message, code: 'compression_failed' };
+    const message = err?.message || 'Photo upload failed.';
+    const uploadError = message.includes('Storage upload') || message.includes('Upload request') || message.includes('Confirmation failed');
+    return { success: false, error: message, code: uploadError ? 'upload_failed' : 'compression_failed' };
+  }
+}
+
+export async function handlePhotoUpload(
+  userId: string,
+  isPrimary: boolean = true,
+  slotIndex: number = 0
+): Promise<PhotoUploadResult> {
+  try {
+    const hasPermission = await requestMediaPermission();
+    if (!hasPermission) return { success: false, error: 'Camera roll access denied.', code: 'permission_denied' };
+    const localUri = await pickImage();
+    if (!localUri) return { success: false, error: 'No image selected.', code: 'cancelled' };
+    return await handlePhotoUploadFromUri(userId, localUri, slotIndex);
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Photo selection failed.', code: 'permission_denied' };
   }
 }

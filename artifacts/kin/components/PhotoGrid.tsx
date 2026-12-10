@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, Alert, StyleSheet, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather } from '@expo/vector-icons';
-import { handlePhotoUpload, getPhotoSignedUrl } from '../services/photoUploadService';
+import { pickImages, handlePhotoUploadFromUri, getPhotoSignedUrl } from '../services/photoUploadService';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '@workspace/i18n';
 import { Colors } from '../constants/colors';
@@ -21,7 +21,7 @@ function SlotImage({ slot, onUrlRefreshed }: { slot: PhotoSlot; onUrlRefreshed: 
 export function PhotoGrid({ slots, onChange }: Props) {
   const { token } = useAuth();
   const { t } = useTranslation();
-  const [loadingSlot, setLoadingSlot] = useState<number | null>(null);
+  const [loadingSlots, setLoadingSlots] = useState<number[]>([]);
   const [savingOrder, setSavingOrder] = useState(false);
   const normalized = Array.from({ length: MAX_PHOTOS }, (_, i) => slots.find(s => s.sortOrder === i) ?? { id: null, publicUrl: null, storagePath: null, isPrimary: false, sortOrder: i });
   const occupied = normalized.filter(s => Boolean(s.id)).sort((a, b) => a.sortOrder - b.sortOrder);
@@ -52,21 +52,52 @@ export function PhotoGrid({ slots, onChange }: Props) {
   const handleSlotTap = async (slot: PhotoSlot) => {
     if (slot.id) { Alert.alert(t('profile.photos'), t('profile.photoActions'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('profile.makePrimary'), onPress: () => makePrimary(slot) }, { text: t('profile.removePhoto'), style: 'destructive', onPress: () => removePhoto(slot) }]); return; }
     if (!token) return;
-    setLoadingSlot(slot.sortOrder);
-    const result = await handlePhotoUpload('current-user', false, slot.sortOrder);
-    setLoadingSlot(null);
-    if (result.success && result.photoId) {
-      const next = [...normalized]; next[slot.sortOrder] = { id: result.photoId, publicUrl: result.signedUrl || result.publicUrl, storagePath: result.storagePath, isPrimary: occupied.length === 0, sortOrder: slot.sortOrder }; onChange(next);
-    } else if (!result.success && result.code !== 'cancelled') Alert.alert(t('profile.photoUpdateFailed'), result.error);
+    const availableSlots = normalized.filter(item => !item.id).map(item => item.sortOrder);
+    if (!availableSlots.length || loadingSlots.length) return;
+    let selectedUris: string[];
+    try {
+      selectedUris = await pickImages(availableSlots.length);
+    } catch (error: any) {
+      Alert.alert(t('profile.photoUpdateFailed'), error?.message || 'Could not open your photo library.');
+      return;
+    }
+    if (!selectedUris.length) return;
+    const targetSlots = availableSlots.slice(0, selectedUris.length);
+    setLoadingSlots(targetSlots);
+    const results = await Promise.all(selectedUris.map((uri, index) =>
+      handlePhotoUploadFromUri('current-user', uri, targetSlots[index])
+    ));
+    const next = [...normalized];
+    let successCount = 0;
+    results.forEach((result, index) => {
+      if (result.success && result.photoId) {
+        const sortOrder = targetSlots[index];
+        next[sortOrder] = {
+          id: result.photoId,
+          publicUrl: result.signedUrl || result.publicUrl,
+          storagePath: result.storagePath,
+          isPrimary: occupied.length === 0 && successCount === 0,
+          sortOrder,
+        };
+        successCount++;
+      }
+    });
+    setLoadingSlots([]);
+    if (successCount) {
+      onChange(next);
+      Alert.alert('Photos uploaded', successCount === 1 ? 'Your profile photo was uploaded successfully.' : `${successCount} profile photos were uploaded successfully.`);
+    }
+    const failedCount = results.length - successCount;
+    if (failedCount) Alert.alert(t('profile.photoUpdateFailed'), `${successCount} uploaded; ${failedCount} failed. Please retry the failed photo slots.`);
   };
 
   return <View style={styles.grid}>{normalized.map(slot => {
     const hasPhoto = Boolean(slot.id && (slot.publicUrl || slot.storagePath));
     const position = occupied.findIndex(s => s.id === slot.id);
     return <View key={slot.sortOrder} style={styles.slotWrap}>
-      <TouchableOpacity onPress={() => handleSlotTap(slot)} activeOpacity={0.8} style={[styles.slot, slot.isPrimary && hasPhoto && styles.slotPrimary]}>
+      <TouchableOpacity onPress={() => handleSlotTap(slot)} disabled={loadingSlots.length > 0 || savingOrder} activeOpacity={0.8} style={[styles.slot, slot.isPrimary && hasPhoto && styles.slotPrimary]}>
         {hasPhoto ? <SlotImage slot={slot} onUrlRefreshed={url => onChange(normalized.map(s => s.id === slot.id ? { ...s, publicUrl: url } : s))} /> : <View style={styles.empty}><Feather name="plus" size={22} color={Colors.boneDim} /></View>}
-        {loadingSlot === slot.sortOrder && <View style={styles.loadingOverlay}><ActivityIndicator color={Colors.bone} /></View>}
+        {loadingSlots.includes(slot.sortOrder) && <View style={styles.loadingOverlay}><ActivityIndicator color={Colors.bone} /></View>}
         {slot.isPrimary && hasPhoto && <View style={styles.primaryBadge}><Feather name="star" size={10} color={Colors.bone} /></View>}
       </TouchableOpacity>
       {hasPhoto && <View style={styles.controls}>
