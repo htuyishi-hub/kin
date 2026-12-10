@@ -85,7 +85,7 @@ router.post("/posts/media/video/upload-url", requireAuth, async (req, res) => {
     return;
   }
 
-  res.json({ uploadUrl: data.signedUrl, token: data.token, path, expiresIn: 120, maxBytes: 6 * 1024 * 1024 });
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, expiresIn: 120, maxBytes: 6 * 1024 * 1024, expiresIn: 7200 });
 });
 
 // POST /posts/media/video/confirm — verify that the uploaded object is a real MP4/MOV file.
