@@ -221,8 +221,12 @@ export async function uploadToStorage(
 
   const confirmed = await confirmRes.json();
 
-  // 5. Fetch signed playback URL
-  const signedUrl = (await getPhotoSignedUrl(confirmed.id, true)) || '';
+  // 5. Fetch a usable signed display URL. Do not report success if the
+  // photo cannot be rendered immediately; the caller must not fill a blank slot.
+  const signedUrl = await getPhotoSignedUrl(confirmed.id, true);
+  if (!signedUrl) {
+    throw new Error('Photo was saved, but its display URL could not be loaded. Refresh your profile before retrying.');
+  }
 
   return {
     photoId: confirmed.id,
