@@ -8,3 +8,8 @@ WHERE "status" = 'active' AND "connected_at" IS NULL;
 
 ALTER TABLE "call_sessions"
   ALTER COLUMN "status" SET DEFAULT 'ringing';
+
+DROP INDEX IF EXISTS "idx_call_sessions_one_active_match";
+CREATE UNIQUE INDEX "idx_call_sessions_one_active_match"
+  ON "call_sessions" ("match_id")
+  WHERE "status" IN ('active', 'ringing');
