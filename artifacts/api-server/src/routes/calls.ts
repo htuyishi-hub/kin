@@ -296,8 +296,10 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
     if (participantIdentities !== null) {
       const bothParticipantsConnected = participantIdentities.includes(match.userA) && participantIdentities.includes(match.userB);
       if (bothParticipantsConnected && current.disconnectedAt) {
+        const gapMs = Math.max(0, Date.now() - current.disconnectedAt.getTime());
+        const priorConnectedAt = current.connectedAt ?? current.startedAt;
         const [reconnected] = await db.update(callSessionsTable)
-          .set({ disconnectedAt: null })
+          .set({ connectedAt: new Date(priorConnectedAt.getTime() + gapMs), disconnectedAt: null })
           .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")))
           .returning();
         if (reconnected) current = reconnected;
@@ -310,7 +312,7 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
           if (disconnected) current = disconnected;
         } else if (Date.now() - current.disconnectedAt.getTime() >= 12000) {
           const connectedAtForDuration = current.connectedAt ?? current.startedAt;
-          const secondsUsed = Math.min(allowed, Math.max(0, Math.floor((Date.now() - connectedAtForDuration.getTime()) / 1000)));
+          const secondsUsed = Math.min(allowed, Math.max(0, Math.floor((current.disconnectedAt!.getTime() - connectedAtForDuration.getTime()) / 1000)));
           const paidUsed = Math.max(0, secondsUsed - current.freeSecondsGranted);
           const refund = Math.max(0, current.paidSecondsGranted - paidUsed);
           const [disconnectedEnd] = await db.update(callSessionsTable)
@@ -328,7 +330,8 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
   }
 
   const connectedAt = current.connectedAt ?? (current.status === "active" ? current.startedAt : null);
-  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
+  const elapsedEnd = current.disconnectedAt ? current.disconnectedAt.getTime() : Date.now();
+  const elapsed = connectedAt ? Math.max(0, Math.floor((elapsedEnd - connectedAt.getTime()) / 1000)) : 0;
   if (current.status === "active" && elapsed >= allowed) {
     const [endedSession] = await db.update(callSessionsTable).set({
       status: "ended",
