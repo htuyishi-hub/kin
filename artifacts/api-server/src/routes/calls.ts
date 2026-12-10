@@ -66,7 +66,7 @@ async function getRoomParticipantIdentities(room: string): Promise<string[]> {
       headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ room }),
     });
-    if (!response.ok) return 0;
+    if (!response.ok) return [];
     const data = await response.json() as { participants?: Array<{ identity?: unknown }> };
     return Array.isArray(data.participants)
       ? data.participants.map((participant) => participant.identity).filter((identity): identity is string => typeof identity === "string")
