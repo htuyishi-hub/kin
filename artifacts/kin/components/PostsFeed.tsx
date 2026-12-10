@@ -1016,7 +1016,7 @@ function CreatePostModal({
               </View>
             ))}
 
-            {photoUris.length < 2 && (
+            {photoUris.length < 10 && (
               <TouchableOpacity
                 style={styles.addPhotoSlot}
                 onPress={handlePickPhoto}
