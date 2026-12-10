@@ -6,6 +6,7 @@ export const postsTable = pgTable("posts", {
   authorId: uuid("author_id").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
   text: varchar("text", { length: 200 }).notNull(),
   photoPaths: text("photo_paths").array().default([]),
+  videoPath: text("video_path"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   hidden: boolean("hidden").default(false).notNull(),
