@@ -154,6 +154,38 @@ export default function MatchCallScreen() {
   }, [remainingSeconds, call, refreshCallStatus]);
 
   useEffect(() => {
+    if (!callOutcome) return;
+    if (Platform.OS !== "web") {
+      Vibration.vibrate([0, 180, 120, 180]);
+      return;
+    }
+    let context: AudioContext | null = null;
+    try {
+      const AudioContextCtor = window.AudioContext;
+      if (!AudioContextCtor) return;
+      context = new AudioContextCtor();
+      const now = context.currentTime;
+      [520, 360].forEach((frequency, index) => {
+        const oscillator = context!.createOscillator();
+        const gain = context!.createGain();
+        const start = now + index * 0.18;
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.035, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+        oscillator.connect(gain);
+        gain.connect(context!.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.14);
+      });
+      const cleanup = setTimeout(() => { if (context && context.state !== "closed") void context.close(); }, 600);
+      return () => { clearTimeout(cleanup); if (context && context.state !== "closed") void context.close(); };
+    } catch {
+      if (context && context.state !== "closed") void context.close();
+    }
+  }, [callOutcome]);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void refreshCallStatus();
     });
