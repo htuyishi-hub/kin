@@ -114,6 +114,21 @@ export function StoriesBar() {
 
   const currentStory = activeGroup?.stories[storyIdx];
 
+  // Stories advance automatically; opening the viewer list pauses progression.
+  useEffect(() => {
+    if (!activeGroup || !currentStory || viewersOpen) return;
+    const duration = currentStory.mediaType === "video" ? 10000 : 5000;
+    const timer = setTimeout(() => {
+      if (storyIdx + 1 < activeGroup.stories.length) {
+        setStoryIdx((index) => index + 1);
+      } else {
+        setActiveGroup(null);
+        setStoryIdx(0);
+      }
+    }, duration);
+    return () => clearTimeout(timer);
+  }, [activeGroup?.userId, activeGroup?.stories.length, currentStory?.id, currentStory?.mediaType, storyIdx, viewersOpen]);
+
   useEffect(() => {
     if (!token || !currentStory || activeGroup?.isOwn) return;
     fetch(`${apiBaseUrl}/api/stories/${currentStory.id}/view`, {
@@ -406,6 +421,11 @@ export function StoriesBar() {
       <Modal visible={Boolean(activeGroup && currentStory)} animationType="slide" onRequestClose={() => setActiveGroup(null)}>
         {activeGroup && currentStory && (
           <View style={{ flex: 1, backgroundColor: "#000", paddingTop: 48, paddingBottom: 24, paddingHorizontal: 16, justifyContent: "space-between" }}>
+            <View style={{ flexDirection: "row", gap: 4, marginBottom: 10 }}>
+              {activeGroup.stories.map((story, index) => (
+                <View key={story.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: index <= storyIdx ? "#FFFFFF" : "rgba(255,255,255,0.28)" }} />
+              ))}
+            </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ color: "#FFF", fontSize: 16, fontFamily: "Inter_700Bold" }}>{activeGroup.displayName}</Text>
