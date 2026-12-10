@@ -265,7 +265,7 @@ export default function MatchCallScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#080D12", paddingTop: Platform.OS === "web" ? 12 : 44, paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}><Feather name="arrow-left" size={22} color={Colors.bone} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => { if (call) void endCall().finally(() => router.back()); else router.back(); }} style={{ padding: 8 }}><Feather name="arrow-left" size={22} color={Colors.bone} /></TouchableOpacity>
         <View style={{ alignItems: "center", gap: 3 }}>
           <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 20 }}>{callType === "video" ? "Video date" : "Voice date"}</Text>
           <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>Private call with your KINN match</Text>
