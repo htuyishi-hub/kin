@@ -334,11 +334,11 @@ router.post("/posts", requireAuth, async (req, res) => {
     return;
   }
 
-  // Validate photos: max 2 photos
+  // Validate photos: up to 10 photos per post for the swipeable carousel.
   const safePhotoPaths: string[] = [];
   if (Array.isArray(photoPaths)) {
-    if (photoPaths.length > 2) {
-      res.status(400).json({ error: "bad_request", code: "TOO_MANY_PHOTOS", message: "Maximum 2 photos per post" });
+    if (photoPaths.length > 10) {
+      res.status(400).json({ error: "bad_request", code: "TOO_MANY_PHOTOS", message: "Maximum 10 photos per post" });
       return;
     }
     for (const p of photoPaths) {
