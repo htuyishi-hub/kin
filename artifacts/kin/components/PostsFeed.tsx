@@ -142,6 +142,7 @@ export function PostsFeed({
   const [sendingComment, setSendingComment] = useState(false);
   const [expandedCaptionId, setExpandedCaptionId] = useState<string | null>(null);
   const [proposalPost, setProposalPost] = useState<PostItem | null>(null);
+  const [proposalActionPostId, setProposalActionPostId] = useState<string | null>(null);
   const [proposalDraft, setProposalDraft] = useState("");
   const [sendingProposal, setSendingProposal] = useState(false);
   const pendingPhotoTap = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -278,8 +279,7 @@ export function PostsFeed({
       pendingPhotoTap.current = null;
       if (!post.isOwn) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        setProposalPost(post);
-        setProposalDraft("");
+        setProposalActionPostId(post.id);
       }
       return;
     }
@@ -446,9 +446,30 @@ export function PostsFeed({
 
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
         {hasPhotos && (
-          <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
-            <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
-          </TouchableOpacity>
+          <View style={styles.mediaInteractionLayer}>
+            <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
+              <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
+            </TouchableOpacity>
+            <View style={styles.sideActions}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open comments" style={styles.sideActionButton} onPress={() => openComments(item)}>
+                <Feather name="message-circle" size={23} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+            {proposalActionPostId === item.id && !item.isOwn && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.proposeMatchButton}
+                onPress={() => {
+                  setProposalPost(item);
+                  setProposalDraft("");
+                  setProposalActionPostId(null);
+                }}
+              >
+                <Feather name="heart" size={16} color={Colors.night} />
+                <Text style={styles.proposeMatchText}>Propose a Match</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
 
         {/* Footer Actions: Private Likes */}
@@ -1026,6 +1047,44 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH,
     height: Math.min(SCREEN_WIDTH * 1.18, 620),
     backgroundColor: "#050505",
+  },
+  mediaInteractionLayer: {
+    position: "relative",
+  },
+  sideActions: {
+    position: "absolute",
+    right: 12,
+    bottom: 30,
+    gap: 12,
+  },
+  sideActionButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  proposeMatchButton: {
+    position: "absolute",
+    bottom: 24,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.gold,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 24,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  proposeMatchText: {
+    color: Colors.night,
+    fontSize: 13,
+    fontWeight: "800",
   },
   captionMore: {
     color: Colors.trust,
