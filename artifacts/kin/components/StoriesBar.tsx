@@ -61,9 +61,10 @@ interface HighlightAlbum {
 
 const HIGHLIGHT_CATEGORIES = ["☕ Cafes", "🌊 Trips", "🎓 Campus", "👗 Style"];
 
-function StoryVideo({ uri, paused, onFinish }: { uri: string; paused: boolean; onFinish: () => void }) {
+function StoryVideo({ uri, paused, onFinish, onProgress }: { uri: string; paused: boolean; onFinish: () => void; onProgress: (progress: number) => void }) {
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
+    instance.timeUpdateEventInterval = 0.2;
     instance.play();
   });
 
@@ -73,9 +74,16 @@ function StoryVideo({ uri, paused, onFinish }: { uri: string; paused: boolean; o
   }, [paused, player]);
 
   useEffect(() => {
-    const subscription = player.addListener("playToEnd", onFinish);
-    return () => subscription.remove();
-  }, [player, onFinish]);
+    const finishedSubscription = player.addListener("playToEnd", onFinish);
+    const progressSubscription = player.addListener("timeUpdate", (event) => {
+      const duration = player.duration;
+      if (duration > 0) onProgress(Math.max(0, Math.min(1, event.currentTime / duration)));
+    });
+    return () => {
+      finishedSubscription.remove();
+      progressSubscription.remove();
+    };
+  }, [player, onFinish, onProgress]);
 
   return <VideoView player={player} style={{ width: "100%", height: "100%" }} nativeControls={false} contentFit="cover" />;
 }
@@ -129,6 +137,11 @@ export function StoriesBar() {
   }, [fetchStories]);
 
   const currentStory = activeGroup?.stories[storyIdx];
+
+  const handleStoryVideoProgress = useCallback((progress: number) => {
+    storyProgressValue.current = progress;
+    storyProgress.setValue(progress);
+  }, [storyProgress]);
 
   const advanceStory = useCallback(() => {
     if (!activeGroup) return;
@@ -469,7 +482,7 @@ export function StoriesBar() {
                       style={{
                         height: "100%",
                         backgroundColor: "#FFFFFF",
-                        width: currentStory.mediaType === "video" ? "0%" : storyProgress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }),
+                        width: storyProgress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }),
                       }}
                     />
                   )}
@@ -489,7 +502,7 @@ export function StoriesBar() {
             </View>
 
             <View style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}>
-              {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} paused={storyPaused || viewersOpen} onFinish={advanceStory} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
+              {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} paused={storyPaused || viewersOpen} onFinish={advanceStory} onProgress={handleStoryVideoProgress} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
               {!!currentStory.caption && (
                 <View pointerEvents="none" style={{ position: "absolute", bottom: 16, left: 16, right: 16, backgroundColor: "rgba(0,0,0,0.65)", padding: 10, borderRadius: 12 }}>
                   <Text style={{ color: "#FFF", textAlign: "center", fontSize: 14 }}>{currentStory.caption}</Text>
