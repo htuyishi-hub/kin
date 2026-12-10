@@ -3,11 +3,13 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { VideoView, useVideoPlayer } from "expo-video";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
+  Easing,
   Image,
   Linking,
   Modal,
@@ -59,12 +61,23 @@ interface HighlightAlbum {
 
 const HIGHLIGHT_CATEGORIES = ["☕ Cafes", "🌊 Trips", "🎓 Campus", "👗 Style"];
 
-function StoryVideo({ uri }: { uri: string }) {
+function StoryVideo({ uri, paused, onFinish }: { uri: string; paused: boolean; onFinish: () => void }) {
   const player = useVideoPlayer(uri, (instance) => {
-    instance.loop = true;
+    instance.loop = false;
     instance.play();
   });
-  return <VideoView player={player} style={{ width: "100%", height: "100%" }} nativeControls contentFit="contain" />;
+
+  useEffect(() => {
+    if (paused) player.pause();
+    else player.play();
+  }, [paused, player]);
+
+  useEffect(() => {
+    const subscription = player.addListener("playToEnd", onFinish);
+    return () => subscription.remove();
+  }, [player, onFinish]);
+
+  return <VideoView player={player} style={{ width: "100%", height: "100%" }} nativeControls={false} contentFit="cover" />;
 }
 
 export function StoriesBar() {
@@ -75,6 +88,7 @@ export function StoriesBar() {
   const [activeGroup, setActiveGroup] = useState<StoryGroup | null>(null);
   const [storyIdx, setStoryIdx] = useState(0);
   const [storyPaused, setStoryPaused] = useState(false);
+  const storyProgress = useRef(new Animated.Value(0)).current;
   const [replyText, setReplyText] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState("");
@@ -115,20 +129,33 @@ export function StoriesBar() {
 
   const currentStory = activeGroup?.stories[storyIdx];
 
-  // Stories advance automatically; opening the viewer list pauses progression.
+  const advanceStory = useCallback(() => {
+    if (!activeGroup) return;
+    if (storyIdx + 1 < activeGroup.stories.length) {
+      setStoryIdx((index) => index + 1);
+    } else {
+      setActiveGroup(null);
+      setStoryIdx(0);
+      setStoryPaused(false);
+    }
+  }, [activeGroup, storyIdx]);
+
+  // Images advance on a five-second timer. Videos advance when playback actually ends.
   useEffect(() => {
-    if (!activeGroup || !currentStory || viewersOpen || storyPaused) return;
-    const duration = currentStory.mediaType === "video" ? 10000 : 5000;
-    const timer = setTimeout(() => {
-      if (storyIdx + 1 < activeGroup.stories.length) {
-        setStoryIdx((index) => index + 1);
-      } else {
-        setActiveGroup(null);
-        setStoryIdx(0);
-      }
-    }, duration);
-    return () => clearTimeout(timer);
-  }, [activeGroup?.userId, activeGroup?.stories.length, currentStory?.id, currentStory?.mediaType, storyIdx, viewersOpen, storyPaused]);
+    storyProgress.setValue(0);
+    if (!activeGroup || !currentStory || currentStory.mediaType === "video" || viewersOpen || storyPaused) return;
+    const duration = 5000;
+    const animation = Animated.timing(storyProgress, {
+      toValue: 1,
+      duration,
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    animation.start(({ finished }) => {
+      if (finished) advanceStory();
+    });
+    return () => animation.stop();
+  }, [activeGroup?.userId, currentStory?.id, currentStory?.mediaType, viewersOpen, storyPaused, advanceStory, storyProgress]);
 
   useEffect(() => {
     if (!token || !currentStory || activeGroup?.isOwn) return;
@@ -419,12 +446,23 @@ export function StoriesBar() {
         </View>
       </Modal>
 
-      <Modal visible={Boolean(activeGroup && currentStory)} animationType="slide" onRequestClose={() => setActiveGroup(null)}>
+      <Modal visible={Boolean(activeGroup && currentStory)} animationType="slide" onRequestClose={() => { setActiveGroup(null); setStoryIdx(0); setStoryPaused(false); }}>
         {activeGroup && currentStory && (
           <View style={{ flex: 1, backgroundColor: "#000", paddingTop: 48, paddingBottom: 24, paddingHorizontal: 16, justifyContent: "space-between" }}>
             <View style={{ flexDirection: "row", gap: 4, marginBottom: 10 }}>
               {activeGroup.stories.map((story, index) => (
-                <View key={story.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: index <= storyIdx ? "#FFFFFF" : "rgba(255,255,255,0.28)" }} />
+                <View key={story.id} style={{ flex: 1, height: 3, borderRadius: 2, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.28)" }}>
+                  {index < storyIdx && <View style={{ flex: 1, backgroundColor: "#FFFFFF" }} />}
+                  {index === storyIdx && (
+                    <Animated.View
+                      style={{
+                        height: "100%",
+                        backgroundColor: "#FFFFFF",
+                        width: currentStory.mediaType === "video" ? "0%" : storyProgress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }),
+                      }}
+                    />
+                  )}
+                </View>
               ))}
             </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -440,7 +478,7 @@ export function StoriesBar() {
             </View>
 
             <View style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}>
-              {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
+              {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} paused={storyPaused || viewersOpen} onFinish={advanceStory} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
               {!!currentStory.caption && (
                 <View pointerEvents="none" style={{ position: "absolute", bottom: 16, left: 16, right: 16, backgroundColor: "rgba(0,0,0,0.65)", padding: 10, borderRadius: 12 }}>
                   <Text style={{ color: "#FFF", textAlign: "center", fontSize: 14 }}>{currentStory.caption}</Text>
@@ -455,7 +493,7 @@ export function StoriesBar() {
                 accessibilityLabel={storyIdx + 1 < activeGroup.stories.length ? "Next story" : "Close stories"}
                 onPress={() => {
                   if (storyIdx + 1 < activeGroup.stories.length) setStoryIdx((index) => index + 1);
-                  else { setActiveGroup(null); setStoryIdx(0); }
+                  else { setActiveGroup(null); setStoryIdx(0); setStoryPaused(false); }
                 }}
                 style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "28%" }}
               />
