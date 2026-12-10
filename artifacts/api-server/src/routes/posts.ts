@@ -372,7 +372,7 @@ router.post("/posts", requireAuth, async (req, res) => {
     return;
   }
 
-  const { text, photoPaths } = req.body as { text?: string; photoPaths?: string[] };
+  const { text, photoPaths, videoPath } = req.body as { text?: string; photoPaths?: string[]; videoPath?: string };
 
   if (!text || typeof text !== "string") {
     res.status(400).json({ error: "bad_request", code: "INVALID_TEXT", message: "Post text is required" });
@@ -384,7 +384,6 @@ router.post("/posts", requireAuth, async (req, res) => {
     res.status(400).json({ error: "bad_request", code: "POST_TOO_LONG", message: "Post must be 200 characters or fewer" });
     return;
   }
-
   if (containsExternalLink(trimmedText)) {
     res.status(400).json({ error: "bad_request", code: "LINKS_NOT_ALLOWED", message: "Links are not allowed in posts" });
     return;
@@ -394,7 +393,6 @@ router.post("/posts", requireAuth, async (req, res) => {
     return;
   }
 
-  // Validate photos: up to 10 photos per post for the swipeable carousel.
   const safePhotoPaths: string[] = [];
   if (Array.isArray(photoPaths)) {
     if (photoPaths.length > 10) {
@@ -402,44 +400,68 @@ router.post("/posts", requireAuth, async (req, res) => {
       return;
     }
     for (const p of photoPaths) {
-      if (typeof p === "string" && p.startsWith(`posts/${userId}/`) && p.endsWith(".jpg")) {
-        safePhotoPaths.push(p);
-      }
+      if (typeof p === "string" && p.startsWith(`posts/${userId}/`) && p.endsWith(".jpg")) safePhotoPaths.push(p);
     }
   }
 
-  if (safePhotoPaths.length === 0) {
-    res.status(400).json({ error: "bad_request", code: "PHOTO_REQUIRED", message: "At least one photo is required" });
+  const safeVideoPath = typeof videoPath === "string" &&
+    videoPath.startsWith(`posts/${userId}/`) &&
+    (videoPath.endsWith(".mp4") || videoPath.endsWith(".mov"))
+      ? videoPath
+      : null;
+
+  if (videoPath && !safeVideoPath) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_POST_VIDEO", message: "Invalid video path" });
     return;
   }
-
-  // Reject malformed or repeated paths rather than silently publishing with fewer photos.
-  if (!Array.isArray(photoPaths) || safePhotoPaths.length !== photoPaths.length ||
+  if (safeVideoPath && safePhotoPaths.length > 0) {
+    res.status(400).json({ error: "bad_request", code: "MIXED_POST_MEDIA_NOT_ALLOWED", message: "Choose either up to 10 photos or one video per post." });
+    return;
+  }
+  if (!safeVideoPath && safePhotoPaths.length === 0) {
+    res.status(400).json({ error: "bad_request", code: "POST_MEDIA_REQUIRED", message: "Add at least one photo or one video." });
+    return;
+  }
+  if (!Array.isArray(photoPaths ?? []) || safePhotoPaths.length !== (photoPaths ?? []).length ||
       new Set(safePhotoPaths).size !== safePhotoPaths.length) {
     res.status(400).json({ error: "bad_request", code: "INVALID_POST_PHOTOS", message: "One or more post photos are invalid" });
     return;
   }
+  if (safeVideoPath && (photoPaths?.length ?? 0) > 0) {
+    res.status(400).json({ error: "bad_request", code: "MIXED_POST_MEDIA_NOT_ALLOWED", message: "Choose either photos or a video." });
+    return;
+  }
 
-  // A client-side confirmation call is not proof that the object still exists.
-  // Verify every uploaded object again before saving a post, so broken or
-  // unconfirmed paths can never be published into the feed.
   const admin = getStorageAdmin();
   if (!admin) {
     res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
     return;
   }
 
-  for (const path of safePhotoPaths) {
-    const { data: blob, error } = await admin.storage.from("post-photos").download(path);
+  if (safeVideoPath) {
+    const { data: blob, error } = await admin.storage.from("post-videos").download(safeVideoPath);
     if (error || !blob) {
-      res.status(400).json({ error: "invalid_media", code: "POST_PHOTO_NOT_FOUND", message: "A post photo is missing. Please upload it again." });
+      res.status(400).json({ error: "invalid_media", code: "POST_VIDEO_NOT_FOUND", message: "The post video is missing. Please upload it again." });
       return;
     }
     const bytes = Buffer.from(await blob.arrayBuffer());
-    if (bytes.length < 3 || bytes.length > 2 * 1024 * 1024 ||
-        bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
-      res.status(400).json({ error: "invalid_media", code: "INVALID_POST_PHOTO", message: "A post photo is invalid. Please choose a JPEG photo under 2 MB." });
+    if (bytes.length < 12 || bytes.length > 6 * 1024 * 1024 || bytes.toString("ascii", 4, 8) !== "ftyp") {
+      res.status(400).json({ error: "invalid_media", code: "INVALID_POST_VIDEO", message: "Choose a valid MP4 or MOV video no larger than 6 MB." });
       return;
+    }
+  } else {
+    for (const path of safePhotoPaths) {
+      const { data: blob, error } = await admin.storage.from("post-photos").download(path);
+      if (error || !blob) {
+        res.status(400).json({ error: "invalid_media", code: "POST_PHOTO_NOT_FOUND", message: "A post photo is missing. Please upload it again." });
+        return;
+      }
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      if (bytes.length < 3 || bytes.length > 2 * 1024 * 1024 ||
+          bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+        res.status(400).json({ error: "invalid_media", code: "INVALID_POST_PHOTO", message: "A post photo is invalid. Please choose a JPEG photo under 2 MB." });
+        return;
+      }
     }
   }
 
@@ -480,6 +502,7 @@ router.post("/posts", requireAuth, async (req, res) => {
       authorId: userId,
       text: trimmedText,
       photoPaths: safePhotoPaths,
+      videoPath: safeVideoPath,
       expiresAt,
       hidden: false,
       moderationStatus: "pending",
@@ -488,13 +511,18 @@ router.post("/posts", requireAuth, async (req, res) => {
     })
     .returning();
 
-  // Generate 5-minute signed URLs for own photos
+  // Generate short-lived signed URLs for the newly published media.
   const photoUrls: string[] = [];
-  if (admin && newPost!.photoPaths && newPost!.photoPaths.length > 0) {
+  if (newPost!.photoPaths?.length) {
     for (const p of newPost!.photoPaths) {
       const { data } = await admin.storage.from("post-photos").createSignedUrl(p, 300);
       if (data?.signedUrl) photoUrls.push(data.signedUrl);
     }
+  }
+  let videoUrl: string | null = null;
+  if (newPost!.videoPath) {
+    const { data } = await admin.storage.from("post-videos").createSignedUrl(newPost!.videoPath, 300);
+    videoUrl = data?.signedUrl ?? null;
   }
 
   const firstName = userProfile.fullName?.trim().split(" ")[0] ?? "Member";
@@ -511,6 +539,8 @@ router.post("/posts", requireAuth, async (req, res) => {
     isVerified,
     text: newPost!.text,
     photoUrls,
+    videoUrl,
+    mediaType: videoUrl ? "video" : "photos",
     createdAt: newPost!.createdAt.toISOString(),
     isLiked: false,
     isOwn: true,
