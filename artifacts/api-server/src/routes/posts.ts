@@ -51,7 +51,88 @@ function calculateAge(dateOfBirth: string | null): number | null {
 // POST MEDIA ENDPOINTS
 // =============================================================================
 
-// POST /posts/media/upload-url
+// POST /posts/media/upload-url — issue a short-lived signed URL for one video.
+router.post("/posts/media/video/upload-url", requireAuth, async (req, res) => {
+  if (!isFeedEnabled()) {
+    res.status(404).json({ error: "not_found", code: "FEATURE_DISABLED", message: "Posts feed is disabled" });
+    return;
+  }
+
+  const userId = (req as AuthedRequest).userId;
+  const [userProfile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!userProfile || !isActiveMember(userProfile)) {
+    res.status(403).json({ error: "forbidden", code: "USER_NOT_ELIGIBLE", message: "Active account required" });
+    return;
+  }
+
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase() : "";
+  const extension = mimeType === "video/mp4" ? "mp4" : mimeType === "video/quicktime" ? "mov" : null;
+  if (!extension) {
+    res.status(400).json({ error: "invalid_format", code: "UNSUPPORTED_VIDEO_TYPE", message: "Choose an MP4 or MOV video." });
+    return;
+  }
+
+  const path = `posts/${userId}/${randomUUID()}.${extension}`;
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+
+  const { data, error } = await admin.storage.from("post-videos").createSignedUploadUrl(path);
+  if (error || !data) {
+    res.status(500).json({ error: "storage_error", message: error?.message });
+    return;
+  }
+
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, expiresIn: 120, maxBytes: 6 * 1024 * 1024 });
+});
+
+// POST /posts/media/video/confirm — verify that the uploaded object is a real MP4/MOV file.
+router.post("/posts/media/video/confirm", requireAuth, async (req, res) => {
+  if (!isFeedEnabled()) {
+    res.status(404).json({ error: "not_found", code: "FEATURE_DISABLED", message: "Posts feed is disabled" });
+    return;
+  }
+
+  const userId = (req as AuthedRequest).userId;
+  const { path, mimeType } = req.body as { path?: string; mimeType?: string };
+  const expectedExtension = mimeType === "video/mp4" ? ".mp4" : mimeType === "video/quicktime" ? ".mov" : null;
+  if (!path || typeof path !== "string" || !path.startsWith(`posts/${userId}/`) ||
+      !expectedExtension || !path.endsWith(expectedExtension)) {
+    res.status(400).json({ error: "invalid_path", code: "INVALID_PATH", message: "Invalid video path or type" });
+    return;
+  }
+
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+
+  const { data: blob, error } = await admin.storage.from("post-videos").download(path);
+  if (error || !blob) {
+    res.status(400).json({ error: "file_not_found", code: "FILE_NOT_FOUND", message: "Uploaded video not found" });
+    return;
+  }
+
+  const bytes = Buffer.from(await blob.arrayBuffer());
+  const isIsoBmff = bytes.length >= 12 &&
+    bytes.toString("ascii", 4, 8) === "ftyp";
+  if (bytes.length < 12 || bytes.length > 6 * 1024 * 1024 || !isIsoBmff) {
+    await admin.storage.from("post-videos").remove([path]);
+    res.status(400).json({
+      error: "invalid_format",
+      code: bytes.length > 6 * 1024 * 1024 ? "FILE_TOO_LARGE" : "INVALID_VIDEO_FORMAT",
+      message: "Choose a valid MP4 or MOV video no larger than 6 MB.",
+    });
+    return;
+  }
+
+  res.json({ path, confirmed: true, mimeType, fileSizeBytes: bytes.length });
+});
+
+// POST /posts/media/upload-url — existing JPEG photo upload.
 router.post("/posts/media/upload-url", requireAuth, async (req, res) => {
   if (!isFeedEnabled()) {
     res.status(404).json({ error: "not_found", code: "FEATURE_DISABLED", message: "Posts feed is disabled" });
@@ -73,24 +154,16 @@ router.post("/posts/media/upload-url", requireAuth, async (req, res) => {
     return;
   }
 
-  const { data, error } = await admin.storage
-    .from("post-photos")
-    .createSignedUploadUrl(path);
-
+  const { data, error } = await admin.storage.from("post-photos").createSignedUploadUrl(path);
   if (error || !data) {
     res.status(500).json({ error: "storage_error", message: error?.message });
     return;
   }
 
-  res.json({
-    uploadUrl: data.signedUrl,
-    token: data.token,
-    path,
-    expiresIn: 120,
-  });
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, expiresIn: 120 });
 });
 
-// POST /posts/media/confirm
+// POST /posts/media/confirm — existing JPEG photo verification.
 router.post("/posts/media/confirm", requireAuth, async (req, res) => {
   if (!isFeedEnabled()) {
     res.status(404).json({ error: "not_found", code: "FEATURE_DISABLED", message: "Posts feed is disabled" });
@@ -99,7 +172,6 @@ router.post("/posts/media/confirm", requireAuth, async (req, res) => {
 
   const userId = (req as AuthedRequest).userId;
   const { path } = req.body as { path?: string };
-
   if (!path || typeof path !== "string" || !path.startsWith(`posts/${userId}/`) || !path.endsWith(".jpg")) {
     res.status(400).json({ error: "invalid_path", code: "INVALID_PATH", message: "Invalid photo path" });
     return;
@@ -111,36 +183,24 @@ router.post("/posts/media/confirm", requireAuth, async (req, res) => {
     return;
   }
 
-  const { data: blob, error: downloadError } = await admin.storage
-    .from("post-photos")
-    .download(path);
-
+  const { data: blob, error: downloadError } = await admin.storage.from("post-photos").download(path);
   if (downloadError || !blob) {
     res.status(400).json({ error: "file_not_found", code: "FILE_NOT_FOUND", message: "Uploaded file not found" });
     return;
   }
 
-  const arrayBuffer = await blob.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  // Check size: cap 2 MB (2,097,152 bytes)
+  const buffer = Buffer.from(await blob.arrayBuffer());
   if (buffer.length > 2 * 1024 * 1024) {
     await admin.storage.from("post-photos").remove([path]);
     res.status(400).json({ error: "file_too_large", code: "FILE_TOO_LARGE", message: "Photo exceeds 2 MB" });
     return;
   }
-
-  // Check JPEG magic bytes: 0xFF, 0xD8, 0xFF
   if (buffer.length < 3 || buffer[0] !== 0xFF || buffer[1] !== 0xD8 || buffer[2] !== 0xFF) {
     await admin.storage.from("post-photos").remove([path]);
     res.status(400).json({ error: "invalid_format", code: "INVALID_IMAGE_FORMAT", message: "Only JPEG images are permitted" });
     return;
   }
-
-  res.json({
-    path,
-    confirmed: true,
-  });
+  res.json({ path, confirmed: true });
 });
 
 // =============================================================================
