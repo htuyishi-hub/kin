@@ -263,6 +263,8 @@ export async function handlePhotoUpload(
   slotIndex: number = 0
 ): Promise<PhotoUploadResult> {
   try {
+    const hasPermission = await requestMediaPermission();
+    if (!hasPermission) return { success: false, error: 'Camera roll access denied.', code: 'permission_denied' };
     const localUri = await pickImage();
     if (!localUri) return { success: false, error: 'No image selected.', code: 'cancelled' };
     return await handlePhotoUploadFromUri(userId, localUri, slotIndex);
