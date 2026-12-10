@@ -212,8 +212,6 @@ function MatchVoicePlayer({
     }
   };
 
-  const seconds = Math.round((durationMs || 5000) / 1000);
-
   return (
     <TouchableOpacity
       style={[styles.voiceHeaderPill, { backgroundColor: colors.secondary, borderColor: colors.border }]}
@@ -227,7 +225,7 @@ function MatchVoicePlayer({
         ))}
       </View>
       <Text style={[styles.voiceHeaderText, { color: colors.foreground }]}>
-        {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime(status.duration * 1000) || formatVoiceTime(seconds * 1000)}
+        {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime((status.duration || (durationMs || 5000) / 1000) * 1000)}
       </Text>
     </TouchableOpacity>
   );
@@ -1497,7 +1495,6 @@ export default function MatchScreen() {
             </TouchableOpacity>
           </View>
         )}
-
         {/* Editing Banner */}
         {editingMessage && (
           <View
