@@ -521,7 +521,7 @@ router.post("/posts", requireAuth, async (req, res) => {
   }
   let videoUrl: string | null = null;
   if (newPost!.videoPath) {
-    const { data } = await admin.storage.from("post-videos").createSignedUrl(newPost!.videoPath, 300);
+    const { data } = await admin.storage.from("post-videos").createSignedUrl(newPost!.videoPath, 3600);
     videoUrl = data?.signedUrl ?? null;
   }
 
@@ -736,7 +736,7 @@ router.get("/posts", requireAuth, async (req, res) => {
       }),
       ...candidatePosts.filter((p) => p.videoPath).map(async (post) => {
         try {
-          const { data } = await admin.storage.from("post-videos").createSignedUrl(post.videoPath!, 300);
+          const { data } = await admin.storage.from("post-videos").createSignedUrl(post.videoPath!, 3600);
           if (data?.signedUrl) signedVideoUrlMap.set(post.id, data.signedUrl);
         } catch {
           // An unavailable video is omitted rather than exposing a storage path.
