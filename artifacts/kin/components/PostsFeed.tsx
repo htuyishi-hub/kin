@@ -14,6 +14,7 @@ import {
   Dimensions,
 } from "react-native";
 import { Image } from "expo-image";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -34,6 +35,8 @@ export type PostItem = {
   isVerified: boolean;
   text: string;
   photoUrls: string[];
+  videoUrl?: string | null;
+  mediaType?: "photos" | "video";
   createdAt: string;
   isLiked: boolean;
   isOwn: boolean;
@@ -41,6 +44,54 @@ export type PostItem = {
 };
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+function PostVideoPlayer({ uri, compact = false }: { uri: string; compact?: boolean }) {
+  const [muted, setMuted] = useState(true);
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    instance.play();
+  });
+
+  useEffect(() => {
+    player.muted = muted;
+  }, [muted, player]);
+
+  return (
+    <View style={{ width: "100%", height: compact ? 220 : "100%", minHeight: compact ? 220 : 280, backgroundColor: "#050505" }}>
+      <VideoView
+        player={player}
+        style={{ width: "100%", height: "100%" }}
+        nativeControls={false}
+        contentFit="cover"
+      />
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={muted ? "Unmute video" : "Mute video"}
+        onPress={() => setMuted((value) => !value)}
+        style={{ position: "absolute", right: 12, bottom: 12, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" }}
+      >
+        <Feather name={muted ? "volume-x" : "volume-2"} size={18} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function SelectedVideoPreview({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    instance.play();
+  });
+  return (
+    <VideoView
+      player={player}
+      style={{ width: 180, height: 180, borderRadius: 10, backgroundColor: "#050505" }}
+      nativeControls
+      contentFit="cover"
+    />
+  );
+}
 
 function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -401,6 +452,7 @@ export function PostsFeed({
   // Render Post Card
   const renderItem = ({ item }: { item: PostItem }) => {
     const hasPhotos = item.photoUrls && item.photoUrls.length > 0;
+    const hasVideo = Boolean(item.videoUrl);
 
     return (
       <View style={[styles.card, styles.immersiveCard, feedViewportHeight > 0 ? { height: feedViewportHeight } : null]}>
@@ -455,10 +507,12 @@ export function PostsFeed({
         )}
 
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
-        {hasPhotos && (
+        {(hasPhotos || hasVideo) && (
           <View style={styles.mediaInteractionLayer}>
             <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
-              <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
+              {hasVideo
+                ? <PostVideoPlayer uri={item.videoUrl!} />
+                : <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />}
             </TouchableOpacity>
             <View style={styles.sideActions}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open comments" style={styles.sideActionButton} onPress={() => openComments(item)}>
@@ -811,18 +865,24 @@ function CreatePostModal({
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [photoUris, setPhotoUris] = useState<string[]>([]);
+  const [videoUri, setVideoUri] = useState<string | null>(null);
+  const [videoMimeType, setVideoMimeType] = useState<"video/mp4" | "video/quicktime" | null>(null);
+  const [videoSizeBytes, setVideoSizeBytes] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const resetForm = () => {
     setText("");
     setPhotoUris([]);
+    setVideoUri(null);
+    setVideoMimeType(null);
+    setVideoSizeBytes(null);
     setErrorMessage(null);
     setIsSubmitting(false);
   };
 
   const handlePickPhoto = async () => {
-    if (photoUris.length >= 10) return;
+    if (videoUri || photoUris.length >= 10) return;
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -844,6 +904,39 @@ function CreatePostModal({
     }
   };
 
+  const handlePickVideo = async () => {
+    if (photoUris.length > 0 || videoUri) return;
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setErrorMessage(t("posts.photoPermissionRequired"));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["videos"],
+        videoMaxDuration: 60,
+        quality: 1,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      const mime = asset.mimeType?.toLowerCase();
+      if (mime !== "video/mp4" && mime !== "video/quicktime") {
+        setErrorMessage("Please choose an MP4 or MOV video.");
+        return;
+      }
+      if (asset.fileSize && asset.fileSize > 6 * 1024 * 1024) {
+        setErrorMessage("Videos must be 6 MB or smaller. Choose a shorter clip.");
+        return;
+      }
+      setVideoUri(asset.uri);
+      setVideoMimeType(mime);
+      setVideoSizeBytes(asset.fileSize ?? null);
+      setErrorMessage(null);
+    } catch {
+      setErrorMessage("We couldn't open your videos. Please try again.");
+    }
+  };
+
   const handleRemovePhoto = (index: number) => {
     setPhotoUris((prev) => prev.filter((_, i) => i !== index));
   };
@@ -852,8 +945,8 @@ function CreatePostModal({
     if (!token || !userId) return;
     const trimmed = text.trim();
     if (trimmed.length === 0 || trimmed.length > 200) return;
-    if (photoUris.length === 0) {
-      setErrorMessage(t("posts.photoRequired"));
+    if (photoUris.length === 0 && !videoUri) {
+      setErrorMessage("Add at least one photo or one video.");
       return;
     }
 
@@ -862,6 +955,53 @@ function CreatePostModal({
 
     try {
       const uploadedPaths: string[] = [];
+      let uploadedVideoPath: string | null = null;
+
+      if (videoUri && videoMimeType) {
+        if (videoSizeBytes && videoSizeBytes > 6 * 1024 * 1024) {
+          throw new Error("Videos must be 6 MB or smaller.");
+        }
+        const urlResponse = await fetch(`${apiBaseUrl}/api/posts/media/video/upload-url`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ mimeType: videoMimeType }),
+        });
+        if (!urlResponse.ok) {
+          const err = await urlResponse.json().catch(() => ({}));
+          throw new Error(err.message || "Failed to prepare video upload.");
+        }
+        const { path, token: uploadToken } = await urlResponse.json();
+        let binary: Uint8Array;
+        if (Platform.OS === "web") {
+          const response = await fetch(videoUri);
+          if (!response.ok) throw new Error("Could not read the selected video.");
+          binary = new Uint8Array(await response.arrayBuffer());
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(videoUri, { encoding: "base64" });
+          binary = new Uint8Array(decodeBase64ToArrayBuffer(base64));
+        }
+        if (!binary.length || binary.length > 6 * 1024 * 1024) {
+          throw new Error("Videos must be 6 MB or smaller. Choose a shorter clip.");
+        }
+        const storageClient = getSupabaseClient();
+        if (!storageClient) throw new Error("Storage is not configured. Please try again later.");
+        const fileBody = binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength) as ArrayBuffer;
+        const { error: uploadError } = await storageClient.storage
+          .from("post-videos")
+          .uploadToSignedUrl(path, uploadToken, fileBody, { contentType: videoMimeType });
+        if (uploadError) throw new Error(uploadError.message || "Failed to upload video.");
+
+        const confirmResponse = await fetch(`${apiBaseUrl}/api/posts/media/video/confirm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ path, mimeType: videoMimeType }),
+        });
+        if (!confirmResponse.ok) {
+          const err = await confirmResponse.json().catch(() => ({}));
+          throw new Error(err.message || err.code || "Failed to confirm video.");
+        }
+        uploadedVideoPath = path;
+      }
 
       // Upload and confirm photos
       for (const uri of photoUris) {
@@ -938,6 +1078,7 @@ function CreatePostModal({
         body: JSON.stringify({
           text: trimmed,
           photoPaths: uploadedPaths,
+          ...(uploadedVideoPath ? { videoPath: uploadedVideoPath } : {}),
         }),
       });
 
@@ -1012,7 +1153,7 @@ function CreatePostModal({
             <Text style={styles.counterText}>{text.length}/200</Text>
           </View>
 
-          {/* Photo slots */}
+          {/* Choose one media type per post: up to ten photos or one video. */}
           <View style={styles.photoPickerRow}>
             {photoUris.map((uri, idx) => (
               <View key={idx} style={styles.pickedPhotoWrapper}>
@@ -1026,7 +1167,7 @@ function CreatePostModal({
               </View>
             ))}
 
-            {photoUris.length < 10 && (
+            {!videoUri && photoUris.length < 10 && (
               <TouchableOpacity
                 style={styles.addPhotoSlot}
                 onPress={handlePickPhoto}
@@ -1034,6 +1175,20 @@ function CreatePostModal({
               >
                 <Feather name="camera" size={20} color={Colors.boneDim} />
                 <Text style={styles.addPhotoSlotText}>{t("posts.addPhoto")}</Text>
+              </TouchableOpacity>
+            )}
+            {videoUri && (
+              <View style={styles.pickedPhotoWrapper}>
+                <SelectedVideoPreview uri={videoUri} />
+                <TouchableOpacity style={styles.removePhotoBtn} onPress={() => { setVideoUri(null); setVideoMimeType(null); setVideoSizeBytes(null); }}>
+                  <Feather name="x" size={14} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            )}
+            {!videoUri && photoUris.length === 0 && (
+              <TouchableOpacity style={styles.addPhotoSlot} onPress={handlePickVideo} activeOpacity={0.7}>
+                <Feather name="video" size={20} color={Colors.boneDim} />
+                <Text style={styles.addPhotoSlotText}>Add video</Text>
               </TouchableOpacity>
             )}
           </View>
