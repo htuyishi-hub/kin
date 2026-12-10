@@ -143,7 +143,8 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   )).limit(1);
   if (active) {
     const allowed = active.freeSecondsGranted + active.paidSecondsGranted;
-    const elapsed = active.connectedAt ? Math.max(0, Math.floor((Date.now() - active.connectedAt.getTime()) / 1000)) : 0;
+    const activeElapsedEnd = active.disconnectedAt?.getTime() ?? Date.now();
+    const elapsed = active.connectedAt ? Math.max(0, Math.floor((activeElapsedEnd - active.connectedAt.getTime()) / 1000)) : 0;
     const remaining = active.status === "ringing" ? allowed : Math.max(0, allowed - elapsed);
     if (active.status === "active" && remaining <= 0) {
       await removeMatchParticipants(active.roomName, match.userA, match.userB);
@@ -369,7 +370,8 @@ router.post("/calls/:callId/extend", requireAuth, async (req, res) => {
     return;
   }
   const connectedAt = session.connectedAt ?? (session.status === "active" ? session.startedAt : null);
-  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
+  const elapsedEnd = session.disconnectedAt?.getTime() ?? Date.now();
+  const elapsed = connectedAt ? Math.max(0, Math.floor((elapsedEnd - connectedAt.getTime()) / 1000)) : 0;
   const currentLimit = session.freeSecondsGranted + session.paidSecondsGranted;
   if (elapsed >= currentLimit) {
     await removeMatchParticipants(session.roomName, match.userA, match.userB);
@@ -425,7 +427,8 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
     return;
   }
   const connectedAt = session.connectedAt ?? (session.status === "active" ? session.startedAt : null);
-  const elapsed = connectedAt ? Math.max(0, Math.floor((Date.now() - connectedAt.getTime()) / 1000)) : 0;
+  const elapsedEnd = session.disconnectedAt?.getTime() ?? Date.now();
+  const elapsed = connectedAt ? Math.max(0, Math.floor((elapsedEnd - connectedAt.getTime()) / 1000)) : 0;
   const allowed = session.freeSecondsGranted + session.paidSecondsGranted;
   const used = session.status === "ringing" ? 0 : Math.min(elapsed, allowed);
   const paidUsed = Math.max(0, used - session.freeSecondsGranted);
