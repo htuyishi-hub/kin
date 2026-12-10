@@ -77,7 +77,7 @@ function formatRelativeTime(isoDateStr: string): string {
   return `${diffDays}d`;
 }
 
-function PostPhotoCarousel({ urls }: { urls: string[] }) {
+function PostPhotoCarousel({ urls, height }: { urls: string[]; height?: number }) {
   const [activeIndex, setActiveIndex] = useState(0);
   if (!urls.length) return null;
   return (
@@ -96,7 +96,7 @@ function PostPhotoCarousel({ urls }: { urls: string[] }) {
           <Image
             key={`${url}-${index}`}
             source={{ uri: url }}
-            style={styles.carouselPhoto}
+            style={[styles.carouselPhoto, height ? { height } : null]}
             contentFit="cover"
             cachePolicy="memory-disk"
           />
@@ -131,6 +131,7 @@ export function PostsFeed({
 
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [feedViewportHeight, setFeedViewportHeight] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -392,7 +393,7 @@ export function PostsFeed({
     const hasPhotos = item.photoUrls && item.photoUrls.length > 0;
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, styles.immersiveCard, feedViewportHeight > 0 ? { height: feedViewportHeight } : null]}>
         {/* Header */}
         <View style={styles.cardHeader}>
           <View style={styles.authorRow}>
@@ -446,7 +447,7 @@ export function PostsFeed({
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
         {hasPhotos && (
           <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
-            <PostPhotoCarousel urls={item.photoUrls} />
+            <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
           </TouchableOpacity>
         )}
 
@@ -519,6 +520,11 @@ export function PostsFeed({
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
+          pagingEnabled={feedViewportHeight > 0}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          onLayout={(event) => setFeedViewportHeight(event.nativeEvent.layout.height)}
+          getItemLayout={(_, index) => ({ length: feedViewportHeight, offset: feedViewportHeight * index, index })}
           refreshing={isRefreshing}
           onRefresh={() => fetchFeed(null, true)}
           onEndReached={() => {
@@ -1085,9 +1091,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 14,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    gap: 0,
   },
   center: {
     flex: 1,
@@ -1114,6 +1120,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.divider,
     padding: 14,
     gap: 10,
+  },
+  immersiveCard: {
+    borderRadius: 0,
+    borderWidth: 0,
+    padding: 0,
+    gap: 8,
+    justifyContent: "space-between",
+    overflow: "hidden",
   },
   cardHeader: {
     flexDirection: "row",
