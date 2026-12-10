@@ -12,6 +12,7 @@ export const callSessionsTable = pgTable("call_sessions", {
   status: text("status").notNull().default("ringing"),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   connectedAt: timestamp("connected_at", { withTimezone: true }),
+  disconnectedAt: timestamp("disconnected_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
   durationSeconds: integer("duration_seconds").notNull().default(0),
   freeSecondsGranted: integer("free_seconds_granted").notNull().default(0),
