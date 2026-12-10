@@ -633,13 +633,77 @@ export default function MatchScreen() {
     isMeteringEnabled: true,
   });
   const chatRecorderState = useAudioRecorderState(chatRecorder, 100);
-  const liveMeter = typeof chatRecorderState.metering === "number"
-    ? Math.max(0.08, Math.min(1, (chatRecorderState.metering + 60) / 60))
-    : 0.12;
+  const [webLiveMeter, setWebLiveMeter] = useState(0.08);
+  const nativeLiveMeter = typeof chatRecorderState.metering === "number"
+    ? Math.max(0.06, Math.min(1, (chatRecorderState.metering + 60) / 60))
+    : 0.08;
+  const liveMeter = Platform.OS === "web" ? webLiveMeter : nativeLiveMeter;
   const recordingWaveform = useMemo(
     () => makeVoiceWaveform("kinn-live-recording", 32),
     [],
   );
+
+  // expo-audio does not consistently expose recorder metering on web.
+  // Read actual microphone input with Web Audio while a browser recording is active.
+  useEffect(() => {
+    if (Platform.OS !== "web" || !chatRecorderState.isRecording) {
+      setWebLiveMeter(0.08);
+      return;
+    }
+
+    let stopped = false;
+    let animationFrame = 0;
+    let stream: MediaStream | null = null;
+    let audioContext: AudioContext | null = null;
+
+    const startMetering = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (stopped) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const AudioContextConstructor = window.AudioContext;
+        if (!AudioContextConstructor) return;
+        audioContext = new AudioContextConstructor();
+        const source = audioContext.createMediaStreamSource(stream);
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+
+        const sample = () => {
+          if (stopped) return;
+          analyser.getByteTimeDomainData(samples);
+          let sumSquares = 0;
+          for (let i = 0; i < samples.length; i++) {
+            const centered = (samples[i] - 128) / 128;
+            sumSquares += centered * centered;
+          }
+          const rms = Math.sqrt(sumSquares / samples.length);
+          const normalized = Math.max(0.06, Math.min(1, rms * 11));
+          setWebLiveMeter((previous) => previous * 0.28 + normalized * 0.72);
+          animationFrame = requestAnimationFrame(sample);
+        };
+        if (audioContext.state === "suspended") await audioContext.resume();
+        sample();
+      } catch {
+        // Keep the recording usable if browser metering permission/API is unavailable.
+      }
+    };
+
+    startMetering();
+    return () => {
+      stopped = true;
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      stream?.getTracks().forEach((track) => track.stop());
+      if (audioContext && audioContext.state !== "closed") {
+        void audioContext.close();
+      }
+    };
+  }, [chatRecorderState.isRecording]);
   const pendingVoicePlayer = useAudioPlayer(pendingVoiceUri ? { uri: pendingVoiceUri } : null);
   const pendingVoicePlayerStatus = useAudioPlayerStatus(pendingVoicePlayer);
 
@@ -1686,9 +1750,11 @@ export default function MatchScreen() {
                     <Text style={{ color: colors.foreground, fontVariant: ["tabular-nums"], fontSize: 11 }}>{formatVoiceTime(chatRecorderState.durationMillis || 0)}</Text>
                   </View>
                   <View style={{ height: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-                    {recordingWaveform.map((height, index) => (
-                      <View key={index} style={{ flex: 1, height: Math.max(3, height * liveMeter), borderRadius: 3, backgroundColor: "#EAB308", opacity: 0.45 + liveMeter * 0.55 }} />
-                    ))}
+                    {recordingWaveform.map((height, index) => {
+                      const variation = 0.45 + 0.55 * Math.abs(Math.sin(index * 1.37 + liveMeter * 8));
+                      const barHeight = Math.max(3, height * liveMeter * variation);
+                      return <View key={index} style={{ flex: 1, height: barHeight, borderRadius: 3, backgroundColor: "#EAB308", opacity: 0.45 + liveMeter * 0.55 }} />;
+                    })}
                   </View>
                 </View>
               ) : (
@@ -1997,7 +2063,6 @@ export default function MatchScreen() {
               <Feather name="corner-up-left" size={18} color={colors.primary} />
               <Text style={[styles.actionSheetText, { color: colors.foreground }]}>{t("chat.reply")}</Text>
             </TouchableOpacity>
-
             {/* Edit (if own, not deleted, within 15 min) */}
             {actionTargetMessage &&
               (actionTargetMessage.senderId === userId || actionTargetMessage.senderId === "me") &&
