@@ -370,7 +370,7 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden" });
     return;
   }
-  if (session.status !== "active") {
+  if (session.status === "ended") {
     res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
     return;
   }
@@ -382,7 +382,7 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
   const refund = Math.max(0, session.paidSecondsGranted - paidUsed);
   await db.transaction(async (tx) => {
     await tx.update(callSessionsTable).set({ status: "ended", endedAt: new Date(), durationSeconds: used })
-      .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "active")));
+      .where(and(eq(callSessionsTable.id, callId), or(eq(callSessionsTable.status, "active"), eq(callSessionsTable.status, "ringing"))));
     if (refund > 0) {
       await tx.insert(callEntitlementsTable).values({ matchId: session.matchId, userId: session.paidSecondsOwnerId ?? session.initiatedBy, secondsRemaining: refund, updatedAt: new Date() })
         .onConflictDoUpdate({
