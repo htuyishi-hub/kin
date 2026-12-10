@@ -12,6 +12,7 @@ import {
   Alert,
   Platform,
   Dimensions,
+  ViewToken,
 } from "react-native";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
@@ -45,20 +46,24 @@ export type PostItem = {
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-function PostVideoPlayer({ uri, onPress }: { uri: string; onPress: () => void }) {
+function PostVideoPlayer({ uri, onPress, isActive, height }: { uri: string; onPress: () => void; isActive: boolean; height?: number }) {
   const [muted, setMuted] = useState(true);
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = true;
     instance.muted = true;
-    instance.play();
   });
 
   useEffect(() => {
     player.muted = muted;
   }, [muted, player]);
 
+  useEffect(() => {
+    if (isActive) player.play();
+    else player.pause();
+  }, [isActive, player]);
+
   return (
-    <View style={{ width: "100%", height: "100%", minHeight: 280, backgroundColor: "#050505" }}>
+    <View style={{ width: "100%", height: height ?? Math.min(SCREEN_WIDTH * 1.18, 620), minHeight: 280, backgroundColor: "#050505" }}>
       <TouchableOpacity activeOpacity={1} onPress={onPress} style={{ width: "100%", height: "100%" }}>
         <VideoView
           player={player}
@@ -185,6 +190,13 @@ export function PostsFeed({
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [feedViewportHeight, setFeedViewportHeight] = useState(0);
+  const [activeVideoPostId, setActiveVideoPostId] = useState<string | null>(null);
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const visibleVideo = viewableItems.find((entry) => entry.isViewable && (entry.item as PostItem)?.videoUrl);
+    const nextId = visibleVideo ? (visibleVideo.item as PostItem).id : null;
+    setActiveVideoPostId((current) => current === nextId ? current : nextId);
+  }).current;
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 70 }).current;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -512,7 +524,7 @@ export function PostsFeed({
         {(hasPhotos || hasVideo) && (
           <View style={styles.mediaInteractionLayer}>
             {hasVideo
-              ? <PostVideoPlayer uri={item.videoUrl!} onPress={() => handlePostPhotoTap(item)} />
+              ? <PostVideoPlayer uri={item.videoUrl!} onPress={() => handlePostPhotoTap(item)} isActive={activeVideoPostId === item.id} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
               : (
                 <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
                   <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
@@ -608,6 +620,8 @@ export function PostsFeed({
           data={posts}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={viewabilityConfig}
           contentContainerStyle={styles.listContent}
           pagingEnabled={feedViewportHeight > 0}
           snapToAlignment="start"
