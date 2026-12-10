@@ -45,7 +45,7 @@ export type PostItem = {
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-function PostVideoPlayer({ uri, compact = false }: { uri: string; compact?: boolean }) {
+function PostVideoPlayer({ uri, onPress }: { uri: string; onPress: () => void }) {
   const [muted, setMuted] = useState(true);
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = true;
@@ -58,13 +58,15 @@ function PostVideoPlayer({ uri, compact = false }: { uri: string; compact?: bool
   }, [muted, player]);
 
   return (
-    <View style={{ width: "100%", height: compact ? 220 : "100%", minHeight: compact ? 220 : 280, backgroundColor: "#050505" }}>
-      <VideoView
-        player={player}
-        style={{ width: "100%", height: "100%" }}
-        nativeControls={false}
-        contentFit="cover"
-      />
+    <View style={{ width: "100%", height: "100%", minHeight: 280, backgroundColor: "#050505" }}>
+      <TouchableOpacity activeOpacity={1} onPress={onPress} style={{ width: "100%", height: "100%" }}>
+        <VideoView
+          player={player}
+          style={{ width: "100%", height: "100%" }}
+          nativeControls={false}
+          contentFit="cover"
+        />
+      </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={muted ? "Unmute video" : "Mute video"}
@@ -509,11 +511,13 @@ export function PostsFeed({
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
         {(hasPhotos || hasVideo) && (
           <View style={styles.mediaInteractionLayer}>
-            <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
-              {hasVideo
-                ? <PostVideoPlayer uri={item.videoUrl!} />
-                : <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />}
-            </TouchableOpacity>
+            {hasVideo
+              ? <PostVideoPlayer uri={item.videoUrl!} onPress={() => handlePostPhotoTap(item)} />
+              : (
+                <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
+                  <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
+                </TouchableOpacity>
+              )}
             <View style={styles.sideActions}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open comments" style={styles.sideActionButton} onPress={() => openComments(item)}>
                 <Feather name="message-circle" size={23} color="#FFFFFF" />
@@ -919,7 +923,7 @@ function CreatePostModal({
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      const mime = asset.mimeType?.toLowerCase();
+      const mime = asset.mimeType?.toLowerCase() || (/\\.mov(?:$|\\?)/i.test(asset.uri) ? "video/quicktime" : /\\.mp4(?:$|\\?)/i.test(asset.uri) ? "video/mp4" : "");
       if (mime !== "video/mp4" && mime !== "video/quicktime") {
         setErrorMessage("Please choose an MP4 or MOV video.");
         return;
