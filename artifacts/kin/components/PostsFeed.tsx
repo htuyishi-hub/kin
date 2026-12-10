@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -140,6 +140,10 @@ export function PostsFeed({
   const [commentDraft, setCommentDraft] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
   const [expandedCaptionId, setExpandedCaptionId] = useState<string | null>(null);
+  const [proposalPost, setProposalPost] = useState<PostItem | null>(null);
+  const [proposalDraft, setProposalDraft] = useState("");
+  const [sendingProposal, setSendingProposal] = useState(false);
+  const pendingPhotoTap = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Context Menu State
   const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
@@ -266,6 +270,62 @@ export function PostsFeed({
     }
   };
 
+  // A single tap likes after a short gesture window; a double tap opens the proposal action.
+  const handlePostPhotoTap = (post: PostItem) => {
+    if (pendingPhotoTap.current) {
+      clearTimeout(pendingPhotoTap.current);
+      pendingPhotoTap.current = null;
+      if (!post.isOwn) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setProposalPost(post);
+        setProposalDraft("");
+      }
+      return;
+    }
+    pendingPhotoTap.current = setTimeout(() => {
+      pendingPhotoTap.current = null;
+      void handleToggleLike(post.id);
+    }, 260);
+  };
+
+  const handleSendProposal = async () => {
+    if (!token || !proposalPost || !proposalDraft.trim() || sendingProposal) return;
+    setSendingProposal(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/interests`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          toUserId: proposalPost.authorId,
+          reactionType: "serious",
+          introduction: proposalDraft.trim(),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = result.message || (result.code === "SWIPE_DAILY_LIMIT"
+          ? "You've reached today's introduction limit."
+          : "We couldn't send your proposal. Please try again.");
+        throw new Error(message);
+      }
+      setProposalPost(null);
+      setProposalDraft("");
+      Alert.alert(
+        result.matchCreated ? "It's a match!" : "Proposal sent",
+        result.matchCreated
+          ? "You both expressed interest. Your match is ready."
+          : "Your introduction has been sent. If they respond with interest, you'll match."
+      );
+    } catch (error) {
+      Alert.alert("Proposal", error instanceof Error ? error.message : "We couldn't send your proposal.");
+    } finally {
+      setSendingProposal(false);
+    }
+  };
+
   // Hide Author
   const handleHideAuthor = async (post: PostItem) => {
     if (!token) return;
@@ -384,7 +444,11 @@ export function PostsFeed({
         )}
 
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
-        {hasPhotos && <PostPhotoCarousel urls={item.photoUrls} />}
+        {hasPhotos && (
+          <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
+            <PostPhotoCarousel urls={item.photoUrls} />
+          </TouchableOpacity>
+        )}
 
         {/* Footer Actions: Private Likes */}
         <View style={styles.cardFooter}>
@@ -463,6 +527,45 @@ export function PostsFeed({
           onEndReachedThreshold={0.4}
         />
       )}
+
+      {/* Romantic introduction composer — a double-tap only opens this flow; it never sends automatically. */}
+      <Modal
+        visible={proposalPost !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setProposalPost(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.commentsSheet}>
+            <View style={styles.commentsHeader}>
+              <Text style={styles.commentsTitle}>Propose a Match</Text>
+              <TouchableOpacity onPress={() => setProposalPost(null)} disabled={sendingProposal}>
+                <Feather name="x" size={20} color={Colors.boneDim} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.emptyComments}>
+              Write a thoughtful introduction to {proposalPost?.firstName ?? "this person"}. Sending it expresses romantic interest; a match is created only when interest is mutual.
+            </Text>
+            <TextInput
+              value={proposalDraft}
+              onChangeText={setProposalDraft}
+              placeholder="Hi! I enjoyed your post and would love to get to know you..."
+              placeholderTextColor={Colors.boneGhost}
+              maxLength={300}
+              multiline
+              style={[styles.commentInput, { minHeight: 110, textAlignVertical: "top" }]}
+              editable={!sendingProposal}
+            />
+            <TouchableOpacity
+              onPress={handleSendProposal}
+              disabled={sendingProposal || !proposalDraft.trim()}
+              style={[styles.createBtn, { alignSelf: "stretch", justifyContent: "center", opacity: sendingProposal || !proposalDraft.trim() ? 0.55 : 1 }]}
+            >
+              {sendingProposal ? <ActivityIndicator color={Colors.night} /> : <Text style={styles.createBtnText}>Send proposal</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Action / Context Menu Modal */}
       <Modal
