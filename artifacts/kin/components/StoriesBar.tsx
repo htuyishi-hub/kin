@@ -89,6 +89,7 @@ export function StoriesBar() {
   const [storyIdx, setStoryIdx] = useState(0);
   const [storyPaused, setStoryPaused] = useState(false);
   const storyProgress = useRef(new Animated.Value(0)).current;
+  const storyProgressValue = useRef(0);
   const [replyText, setReplyText] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState("");
@@ -140,11 +141,21 @@ export function StoriesBar() {
     }
   }, [activeGroup, storyIdx]);
 
+  // Reset the progress only when the story changes, not when it pauses/resumes.
+  useEffect(() => {
+    storyProgressValue.current = 0;
+    storyProgress.setValue(0);
+  }, [currentStory?.id, storyProgress]);
+
+  useEffect(() => {
+    const listenerId = storyProgress.addListener(({ value }) => { storyProgressValue.current = value; });
+    return () => storyProgress.removeListener(listenerId);
+  }, [storyProgress]);
+
   // Images advance on a five-second timer. Videos advance when playback actually ends.
   useEffect(() => {
-    storyProgress.setValue(0);
     if (!activeGroup || !currentStory || currentStory.mediaType === "video" || viewersOpen || storyPaused) return;
-    const duration = 5000;
+    const duration = Math.max(50, 5000 * (1 - storyProgressValue.current));
     const animation = Animated.timing(storyProgress, {
       toValue: 1,
       duration,
