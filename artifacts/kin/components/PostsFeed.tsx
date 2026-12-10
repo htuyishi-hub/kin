@@ -923,7 +923,8 @@ function CreatePostModal({
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      const mime = asset.mimeType?.toLowerCase() || (/\\.mov(?:$|\\?)/i.test(asset.uri) ? "video/quicktime" : /\\.mp4(?:$|\\?)/i.test(asset.uri) ? "video/mp4" : "");
+      const videoUriLower = asset.uri.toLowerCase();
+      const mime = asset.mimeType?.toLowerCase() || (videoUriLower.includes(".mov") ? "video/quicktime" : videoUriLower.includes(".mp4") ? "video/mp4" : "");
       if (mime !== "video/mp4" && mime !== "video/quicktime") {
         setErrorMessage("Please choose an MP4 or MOV video.");
         return;
