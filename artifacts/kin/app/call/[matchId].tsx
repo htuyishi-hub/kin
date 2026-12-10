@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { useAudioPlayer } from "expo-audio";
+import { ActivityIndicator, AppState, Linking, Platform, Text, TouchableOpacity, View, Vibration } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +15,7 @@ type CallInfo = {
   durationLimitSeconds: number;
   remainingSeconds?: number;
   paidSecondsGranted?: number;
+  status?: "ringing" | "active" | "ended" | "missed" | "failed";
 };
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
@@ -36,6 +38,10 @@ export default function MatchCallScreen() {
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
+  const [callStatus, setCallStatus] = useState<"ringing" | "active" | "ended" | "missed" | "failed">("ringing");
+  const [callOutcome, setCallOutcome] = useState("");
+  const ringbackPlayer = useAudioPlayer(require("@/assets/sounds/call-ringback.wav"));
+  const endedPlayer = useAudioPlayer(require("@/assets/sounds/call-ended.wav"));
 
   const startCall = useCallback(async () => {
     if (!token || !matchId) return;
@@ -58,8 +64,10 @@ export default function MatchCallScreen() {
         return;
       }
       setCall(data);
+      setCallStatus(data.status === "active" ? "active" : "ringing");
       setRemainingSeconds(Number(data.remainingSeconds ?? data.durationLimitSeconds) || 0);
       setEnded(false);
+      setCallOutcome("");
       setPaymentPending(false);
     } catch {
       setError("Could not connect to KINN calls. Check your internet connection.");
@@ -77,7 +85,10 @@ export default function MatchCallScreen() {
       if (!response.ok) return;
       const data = await response.json();
       setRemainingSeconds(Number(data.remainingSeconds) || 0);
-      if (data.status === "ended" || Number(data.remainingSeconds) <= 0) {
+      if (data.status === "active") setCallStatus("active");
+      if (data.status === "ended" || data.status === "missed" || data.status === "failed" || Number(data.remainingSeconds) <= 0) {
+        setCallStatus(data.status === "missed" ? "missed" : data.status === "failed" ? "failed" : "ended");
+        setCallOutcome(data.status === "missed" ? "No answer" : data.status === "failed" ? "Call could not connect" : "Call ended");
         setCall(null);
         setEnded(true);
       }
@@ -86,20 +97,103 @@ export default function MatchCallScreen() {
 
   useEffect(() => {
     if (!call) return;
-    const poll = setInterval(() => void refreshCallStatus(), 5000);
+    const poll = setInterval(() => void refreshCallStatus(), 1800);
     return () => clearInterval(poll);
   }, [call, refreshCallStatus]);
 
   useEffect(() => {
-    if (!call) return;
+    if (!call || callStatus !== "active") return;
     const countdown = setInterval(() => setRemainingSeconds((value) => Math.max(0, value - 1)), 1000);
     return () => clearInterval(countdown);
-  }, [call]);
+  }, [call, callStatus]);
+
+  // Ringback tone on web; Android uses a repeating vibration cue while the
+  // incoming push notification itself uses the system notification sound.
+  useEffect(() => {
+    if (!call || callStatus !== "ringing") {
+      if (Platform.OS !== "web") ringbackPlayer.pause();
+      return;
+    }
+    if (Platform.OS !== "web") {
+      ringbackPlayer.loop = true;
+      ringbackPlayer.play();
+      Vibration.vibrate([0, 450, 550, 450], true);
+      return () => { ringbackPlayer.pause(); Vibration.cancel(); };
+    }
+    let context: AudioContext | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let oscillators: OscillatorNode[] = [];
+    const ring = () => {
+      if (!context || context.state === "closed") return;
+      const now = context.currentTime;
+      oscillators = [440, 480].map((frequency) => {
+        const oscillator = context!.createOscillator();
+        const gain = context!.createGain();
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.045, now + 0.04);
+        gain.gain.setValueAtTime(0.045, now + 0.65);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+        oscillator.connect(gain);
+        gain.connect(context!.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.8);
+        return oscillator;
+      });
+    };
+    try {
+      const AudioContextCtor = window.AudioContext;
+      if (AudioContextCtor) {
+        context = new AudioContextCtor();
+        void context.resume().then(() => ring()).catch(() => {});
+        interval = setInterval(ring, 1800);
+      }
+    } catch {}
+    return () => {
+      if (interval) clearInterval(interval);
+      oscillators.forEach((oscillator) => { try { oscillator.stop(); } catch {} });
+      if (context && context.state !== "closed") void context.close();
+    };
+  }, [call, callStatus, ringbackPlayer]);
 
   useEffect(() => {
     if (remainingSeconds > 0 || !call) return;
     void refreshCallStatus();
   }, [remainingSeconds, call, refreshCallStatus]);
+
+  useEffect(() => {
+    if (!callOutcome) return;
+    if (Platform.OS !== "web") {
+      void endedPlayer.seekTo(0);
+      endedPlayer.play();
+      Vibration.vibrate([0, 180, 120, 180]);
+      return;
+    }
+    let context: AudioContext | null = null;
+    try {
+      const AudioContextCtor = window.AudioContext;
+      if (!AudioContextCtor) return;
+      context = new AudioContextCtor();
+      const now = context.currentTime;
+      [520, 360].forEach((frequency, index) => {
+        const oscillator = context!.createOscillator();
+        const gain = context!.createGain();
+        const start = now + index * 0.18;
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.035, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+        oscillator.connect(gain);
+        gain.connect(context!.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.14);
+      });
+      const cleanup = setTimeout(() => { if (context && context.state !== "closed") void context.close(); }, 600);
+      return () => { clearTimeout(cleanup); if (context && context.state !== "closed") void context.close(); };
+    } catch {
+      if (context && context.state !== "closed") void context.close();
+    }
+  }, [callOutcome, endedPlayer]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -115,6 +209,8 @@ export default function MatchCallScreen() {
       await fetch(`${apiBaseUrl}/api/calls/${call.callId}/end`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
     } finally {
       setCall(null);
+      setCallStatus("ended");
+      setCallOutcome("Call ended");
       setEnded(true);
       setBusy(false);
     }
@@ -179,7 +275,7 @@ export default function MatchCallScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#080D12", paddingTop: Platform.OS === "web" ? 12 : 44, paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}><Feather name="arrow-left" size={22} color={Colors.bone} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => { if (call) void endCall().finally(() => router.back()); else router.back(); }} style={{ padding: 8 }}><Feather name="arrow-left" size={22} color={Colors.bone} /></TouchableOpacity>
         <View style={{ alignItems: "center", gap: 3 }}>
           <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 20 }}>{callType === "video" ? "Video date" : "Voice date"}</Text>
           <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>Private call with your KINN match</Text>
@@ -193,14 +289,14 @@ export default function MatchCallScreen() {
             <LiveKitCallRoom serverUrl={call.serverUrl} token={call.token} callType={call.callType} />
           </View>
           <View style={{ alignItems: "center", gap: 5 }}>
-            <Text style={{ color: Colors.boneDim, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>{Number(call.paidSecondsGranted ?? 0) > 0 ? "PAID CALL TIME" : "FREE VIDEO TIME"}</Text>
-            <Text style={{ color: remainingSeconds <= 15 ? Colors.danger : Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 36, fontVariant: ["tabular-nums"] }}>{clock(remainingSeconds)}</Text>
-            <Text style={{ color: Colors.boneDim, fontSize: 11, textAlign: "center" }}>Your free video allowance is two minutes per match. You can purchase more time to continue.</Text>
+            <Text style={{ color: callStatus === "ringing" ? Colors.gold : Colors.boneDim, fontSize: 12, fontFamily: "Inter_700Bold" }}>{callStatus === "ringing" ? "RINGING · WAITING FOR ANSWER" : Number(call.paidSecondsGranted ?? 0) > 0 ? "PAID CALL TIME" : "FREE VIDEO TIME"}</Text>
+            <Text style={{ color: callStatus === "ringing" ? Colors.gold : remainingSeconds <= 15 ? Colors.danger : Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 36, fontVariant: ["tabular-nums"] }}>{callStatus === "ringing" ? "00:00" : clock(remainingSeconds)}</Text>
+            <Text style={{ color: Colors.boneDim, fontSize: 11, textAlign: "center" }}>{callStatus === "ringing" ? "Your call time starts when both people are connected." : "Connected call time remaining."}</Text>
           </View>
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 14 }}>
-            <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 13 }}>
+            {callStatus === "active" && <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 13 }}>
               <Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 12 }}>Add call time</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
             {paymentPending && <TouchableOpacity onPress={checkPaymentAndContinue} disabled={busy} style={{ justifyContent: "center", paddingHorizontal: 8 }}><Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 10 }}>I've paid — check</Text></TouchableOpacity>}
             <TouchableOpacity onPress={endCall} disabled={busy} style={{ backgroundColor: Colors.danger, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 13, flexDirection: "row", alignItems: "center", gap: 7 }}>
               <Feather name="phone-off" size={15} color="#FFFFFF" />
@@ -215,10 +311,10 @@ export default function MatchCallScreen() {
           </View>
           {loading ? <ActivityIndicator color={Colors.trust} size="large" /> : (
             <>
-              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22, textAlign: "center" }}>{ended ? "Your free call time has ended" : "Ready to connect?"}</Text>
-              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 13, textAlign: "center", lineHeight: 20 }}>Start with two free minutes of video. If you both want to keep talking, add paid call time securely through KINN.</Text>
+              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22, textAlign: "center" }}>{callOutcome || (ended ? "Your free call time has ended" : "Ready to connect?")}</Text>
+              <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 13, textAlign: "center", lineHeight: 20 }}>Start a private call with your match. The call timer begins only after both people connect.</Text>
               <TouchableOpacity onPress={startCall} disabled={busy} style={{ backgroundColor: Colors.trust, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 14 }}>
-                <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 13 }}>Start call</Text>
+                <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 13 }}>Call again</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 }}>
                 <Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 12 }}>Buy more call time</Text>

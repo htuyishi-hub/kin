@@ -19,12 +19,13 @@ function NativeCallTiles({ callType }: { callType: "audio" | "video" }) {
   const [micEnabled, setMicEnabled] = useState(true);
   const [cameraEnabled, setCameraEnabled] = useState(callType === "video");
   const localParticipant = tracks.find((track) => isTrackReference(track) && track.participant.isLocal)?.participant as any;
+  const hasRemoteParticipant = tracks.some((track) => isTrackReference(track) && !track.participant.isLocal);
   if (callType === "audio") {
     return (
       <View style={styles.audioStage}>
         <View style={styles.avatar}><Text style={styles.avatarText}>KINN</Text></View>
         <Text style={styles.stageTitle}>Voice call</Text>
-        <Text style={styles.stageSubtitle}>Your private conversation is live</Text>
+        <Text style={styles.stageSubtitle}>{hasRemoteParticipant ? "Your private conversation is live" : "Ringing · waiting for your match…"}</Text>
         <TouchableOpacity style={styles.mediaButton} onPress={async () => { const next = !micEnabled; await localParticipant?.setMicrophoneEnabled(next); setMicEnabled(next); }}>
           <Feather name={micEnabled ? "mic" : "mic-off"} size={16} color="#FFFFFF" />
         </TouchableOpacity>
