@@ -660,6 +660,7 @@ router.get("/posts", requireAuth, async (req, res) => {
       authorId: postsTable.authorId,
       text: postsTable.text,
       photoPaths: postsTable.photoPaths,
+      videoPath: postsTable.videoPath,
       createdAt: postsTable.createdAt,
       likeCount: postsTable.likeCount,
       impressions: postsTable.impressions,
@@ -718,21 +719,30 @@ router.get("/posts", requireAuth, async (req, res) => {
     }
   }
 
-  // Generate signed view URLs (5 minutes) for post photos
+  // Generate short-lived signed URLs for private post photos and videos.
   const admin = getStorageAdmin();
-  const signedUrlMap = new Map<string, string>();
-  const allPathsToSign = candidatePosts.flatMap((p) => (p.photoPaths as string[]) ?? []);
-  if (admin && allPathsToSign.length > 0) {
-    await Promise.all(
-      allPathsToSign.map(async (path) => {
+  const signedPhotoUrlMap = new Map<string, string>();
+  const signedVideoUrlMap = new Map<string, string>();
+  const allPhotoPaths = candidatePosts.flatMap((p) => (p.photoPaths as string[]) ?? []);
+  if (admin) {
+    await Promise.all([
+      ...allPhotoPaths.map(async (path) => {
         try {
           const { data } = await admin.storage.from("post-photos").createSignedUrl(path, 300);
-          if (data?.signedUrl) signedUrlMap.set(path, data.signedUrl);
+          if (data?.signedUrl) signedPhotoUrlMap.set(path, data.signedUrl);
         } catch {
-          // ignore individual signed url failure
+          // An unavailable photo is omitted rather than exposing a storage path.
         }
-      })
-    );
+      }),
+      ...candidatePosts.filter((p) => p.videoPath).map(async (post) => {
+        try {
+          const { data } = await admin.storage.from("post-videos").createSignedUrl(post.videoPath!, 300);
+          if (data?.signedUrl) signedVideoUrlMap.set(post.id, data.signedUrl);
+        } catch {
+          // An unavailable video is omitted rather than exposing a storage path.
+        }
+      }),
+    ]);
   }
 
   const formattedPosts = candidatePosts.map((p) => {
@@ -742,7 +752,7 @@ router.get("/posts", requireAuth, async (req, res) => {
     const location = p.authorCampusName || p.authorCity || null;
     const isVerified = p.authorSelfieStatus === "verified";
     const photoUrls = ((p.photoPaths as string[]) ?? [])
-      .map((path) => signedUrlMap.get(path))
+      .map((path) => signedPhotoUrlMap.get(path))
       .filter((u): u is string => Boolean(u));
 
     return {
@@ -754,6 +764,8 @@ router.get("/posts", requireAuth, async (req, res) => {
       isVerified,
       text: p.text,
       photoUrls,
+      videoUrl: signedVideoUrlMap.get(p.id) ?? null,
+      mediaType: signedVideoUrlMap.has(p.id) ? "video" : "photos",
       createdAt: p.createdAt.toISOString(),
       isLiked: likedPostIds.has(p.id),
       isOwn,
@@ -795,13 +807,14 @@ router.delete("/posts/:postId", requireAuth, async (req, res) => {
     return;
   }
 
-  // Remove photos from storage bucket
+  // Remove all media objects from their private storage buckets.
   const admin = getStorageAdmin();
-  if (admin && post.photoPaths && post.photoPaths.length > 0) {
+  if (admin) {
     try {
-      await admin.storage.from("post-photos").remove(post.photoPaths as string[]);
+      if (post.photoPaths?.length) await admin.storage.from("post-photos").remove(post.photoPaths as string[]);
+      if (post.videoPath) await admin.storage.from("post-videos").remove([post.videoPath]);
     } catch (err: any) {
-      logger.warn({ err: err?.message, postId }, "Failed to delete post photos from storage");
+      logger.warn({ err: err?.message, postId }, "Failed to delete post media from storage");
     }
   }
 
