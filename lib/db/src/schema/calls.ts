@@ -9,7 +9,7 @@ export const callSessionsTable = pgTable("call_sessions", {
   initiatedBy: uuid("initiated_by").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
   roomName: text("room_name").notNull(),
   callType: text("call_type").notNull().default("video"),
-  status: text("status").notNull().default("active"),
+  status: text("status").notNull().default("ringing"),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   connectedAt: timestamp("connected_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
@@ -20,7 +20,7 @@ export const callSessionsTable = pgTable("call_sessions", {
 }, (table) => [
   index("idx_call_sessions_match").on(table.matchId, table.startedAt),
   index("idx_call_sessions_active").on(table.matchId, table.status),
-  uniqueIndex("idx_call_sessions_one_active_match").on(table.matchId).where(sql`${table.status} = 'active'`),
+  uniqueIndex("idx_call_sessions_one_active_match").on(table.matchId).where(sql`${table.status} IN ('active', 'ringing')`),
 ]);
 
 export const callEntitlementsTable = pgTable("call_entitlements", {
