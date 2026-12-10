@@ -139,6 +139,7 @@ export function PostsFeed({
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
+  const [expandedCaptionId, setExpandedCaptionId] = useState<string | null>(null);
 
   // Context Menu State
   const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
@@ -363,9 +364,23 @@ export function PostsFeed({
           </View>
         </View>
 
-        {/* Short caption preview; the full caption remains available in the expanded text treatment. */}
+        {/* Captions stay compact until the reader asks to expand them. */}
         {!!item.text && (
-          <Text style={styles.postText} numberOfLines={2}>{item.text}</Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={expandedCaptionId === item.id ? "Collapse caption" : "Read full caption"}
+            onPress={() => setExpandedCaptionId((current) => current === item.id ? null : item.id)}
+          >
+            <Text style={styles.postText} numberOfLines={expandedCaptionId === item.id ? undefined : 2}>
+              {item.text}
+            </Text>
+            {item.text.length > 100 && (
+              <Text style={styles.captionMore}>
+                {expandedCaptionId === item.id ? "Show less" : "Read more"}
+              </Text>
+            )}
+          </TouchableOpacity>
         )}
 
         {/* Swipeable full-width media carousel with discreet pagination dots. */}
@@ -902,6 +917,12 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH,
     height: Math.min(SCREEN_WIDTH * 1.18, 620),
     backgroundColor: "#050505",
+  },
+  captionMore: {
+    color: Colors.trust,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 3,
   },
   photoDots: {
     position: "absolute",
