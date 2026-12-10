@@ -100,6 +100,21 @@ function formatDateDivider(isoDateStr: string, t: (key: string) => string): stri
   });
 }
 
+function makeVoiceWaveform(seed: string, count = 28): number[] {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  return Array.from({ length: count }, (_, i) => {
+    hash = (hash * 1664525 + 1013904223) | 0;
+    const envelope = 0.35 + 0.65 * Math.abs(Math.sin((i + 2) * 0.57));
+    return 3 + Math.round((0.15 + ((hash >>> 0) / 4294967295) * 0.85) * envelope * 17);
+  });
+}
+
+function formatVoiceTime(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 function formatMessageTime(isoDateStr: string): string {
   const d = new Date(isoDateStr);
   if (isNaN(d.getTime())) return "";
@@ -177,6 +192,8 @@ function MatchVoicePlayer({
   const player = useAudioPlayer(audioUri ? { uri: audioUri } : null);
   const status = useAudioPlayerStatus(player);
   const isPlaying = status.playing;
+  const waveform = useMemo(() => makeVoiceWaveform(path), [path]);
+  const playbackProgress = status.duration > 0 ? Math.min(1, status.currentTime / status.duration) : 0;
 
   const togglePlay = async () => {
     if (!audioUri) {
@@ -204,9 +221,13 @@ function MatchVoicePlayer({
       activeOpacity={0.8}
     >
       <Feather name={isPlaying ? "pause" : "play"} size={13} color={colors.primary} />
-      <Feather name="volume-2" size={13} color={colors.mutedForeground} />
+      <View style={{ flexDirection: "row", alignItems: "center", height: 24, gap: 2, flex: 1 }}>
+        {waveform.map((height, index) => (
+          <View key={index} style={{ width: 2, height, borderRadius: 2, backgroundColor: index / waveform.length <= playbackProgress ? colors.primary : colors.mutedForeground, opacity: index / waveform.length <= playbackProgress ? 1 : 0.65 }} />
+        ))}
+      </View>
       <Text style={[styles.voiceHeaderText, { color: colors.foreground }]}>
-        {t("profile.voiceDuration", { seconds: Math.max(1, seconds) })}
+        {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime(status.duration * 1000) || formatVoiceTime(seconds * 1000)}
       </Text>
     </TouchableOpacity>
   );
@@ -609,8 +630,18 @@ export default function MatchScreen() {
     } catch {}
   }
 
-  const chatRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const chatRecorderState = useAudioRecorderState(chatRecorder, 200);
+  const chatRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    isMeteringEnabled: true,
+  });
+  const chatRecorderState = useAudioRecorderState(chatRecorder, 100);
+  const liveMeter = typeof chatRecorderState.metering === "number"
+    ? Math.max(0.08, Math.min(1, (chatRecorderState.metering + 60) / 60))
+    : 0.12;
+  const recordingWaveform = useMemo(
+    () => makeVoiceWaveform("kinn-live-recording", 32),
+    [],
+  );
   const pendingVoicePlayer = useAudioPlayer(pendingVoiceUri ? { uri: pendingVoiceUri } : null);
   const pendingVoicePlayerStatus = useAudioPlayerStatus(pendingVoicePlayer);
 
@@ -1547,8 +1578,13 @@ export default function MatchScreen() {
             >
               <Feather name={pendingVoicePlayerStatus.playing ? "pause" : "play"} size={17} color={colors.primary} />
             </TouchableOpacity>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Voice message ready</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", height: 22, gap: 2 }}>
+                {makeVoiceWaveform(pendingVoiceUri, 28).map((height, index) => (
+                  <View key={index} style={{ width: 2, height, borderRadius: 2, backgroundColor: pendingVoicePlayerStatus.playing && index / 28 <= (pendingVoicePlayerStatus.duration ? pendingVoicePlayerStatus.currentTime / pendingVoicePlayerStatus.duration : 0) ? colors.primary : colors.mutedForeground, opacity: 0.8 }} />
+                ))}
+              </View>
               <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Play to review before sending</Text>
             </View>
             <TouchableOpacity onPress={handleSendPendingVoice} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Send voice message" style={{ padding: 9, borderRadius: 18, backgroundColor: colors.primary, opacity: isSendingVoice ? 0.5 : 1 }}>
@@ -1645,6 +1681,20 @@ export default function MatchScreen() {
                   <Text style={{ fontSize: 15 }}>🪄</Text>
                 )}
               </TouchableOpacity>
+              {chatRecorderState.isRecording ? (
+                <View style={{ flex: 1, minHeight: 52, borderRadius: 20, borderWidth: 1, borderColor: "#EF4444", backgroundColor: colors.background, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", gap: 5 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "#EF4444" }} />
+                    <Text style={{ color: "#EF4444", fontFamily: "Inter_700Bold", fontSize: 12 }}>Recording voice message</Text>
+                    <Text style={{ color: colors.foreground, fontVariant: ["tabular-nums"], fontSize: 11 }}>{formatVoiceTime(chatRecorderState.durationMillis || 0)}</Text>
+                  </View>
+                  <View style={{ height: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
+                    {recordingWaveform.map((height, index) => (
+                      <View key={index} style={{ flex: 1, height: Math.max(3, height * liveMeter), borderRadius: 3, backgroundColor: "#EAB308", opacity: 0.45 + liveMeter * 0.55 }} />
+                    ))}
+                  </View>
+                </View>
+              ) : (
               <TextInput
                 ref={inputRef}
                 style={[
@@ -1671,6 +1721,7 @@ export default function MatchScreen() {
                 blurOnSubmit={false}
                 returnKeyType="default"
               />
+              )}
               <TouchableOpacity
                 onPress={handleToggleChatVoiceRecord}
                 accessibilityRole="button"
