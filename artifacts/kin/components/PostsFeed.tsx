@@ -812,7 +812,7 @@ function CreatePostModal({
   };
 
   const handlePickPhoto = async () => {
-    if (photoUris.length >= 2) return;
+    if (photoUris.length >= 10) return;
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -821,12 +821,13 @@ function CreatePostModal({
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
+        allowsMultipleSelection: true,
+        selectionLimit: Math.max(1, 10 - photoUris.length),
         quality: 0.8,
-        aspect: [4, 3],
+        orderedSelection: true,
       });
-      if (!res.canceled && res.assets?.[0]?.uri) {
-        setPhotoUris((prev) => [...prev, res.assets[0].uri].slice(0, 2));
+      if (!res.canceled && res.assets?.length) {
+        setPhotoUris((prev) => [...prev, ...res.assets.map((asset) => asset.uri)].slice(0, 10));
       }
     } catch {
       // non-fatal
