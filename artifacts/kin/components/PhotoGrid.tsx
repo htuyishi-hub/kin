@@ -83,7 +83,10 @@ export function PhotoGrid({ slots, onChange }: Props) {
       }
     });
     setLoadingSlots([]);
-    if (successCount) onChange(next);
+    if (successCount) {
+      onChange(next);
+      Alert.alert('Photos uploaded', successCount === 1 ? 'Your profile photo was uploaded successfully.' : `${successCount} profile photos were uploaded successfully.`);
+    }
     const failedCount = results.length - successCount;
     if (failedCount) Alert.alert(t('profile.photoUpdateFailed'), `${successCount} uploaded; ${failedCount} failed. Please retry the failed photo slots.`);
   };
