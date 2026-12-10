@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useAudioPlayer } from "expo-audio";
 import { ActivityIndicator, AppState, Linking, Platform, Text, TouchableOpacity, View, Vibration } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -39,6 +40,8 @@ export default function MatchCallScreen() {
   const [ended, setEnded] = useState(false);
   const [callStatus, setCallStatus] = useState<"ringing" | "active" | "ended" | "missed">("ringing");
   const [callOutcome, setCallOutcome] = useState("");
+  const ringbackPlayer = useAudioPlayer(require("@/assets/sounds/call-ringback.wav"));
+  const endedPlayer = useAudioPlayer(require("@/assets/sounds/call-ended.wav"));
 
   const startCall = useCallback(async () => {
     if (!token || !matchId) return;
@@ -107,10 +110,15 @@ export default function MatchCallScreen() {
   // Ringback tone on web; Android uses a repeating vibration cue while the
   // incoming push notification itself uses the system notification sound.
   useEffect(() => {
-    if (!call || callStatus !== "ringing") return;
+    if (!call || callStatus !== "ringing") {
+      if (Platform.OS !== "web") ringbackPlayer.pause();
+      return;
+    }
     if (Platform.OS !== "web") {
+      ringbackPlayer.loop = true;
+      ringbackPlayer.play();
       Vibration.vibrate([0, 450, 550, 450], true);
-      return () => Vibration.cancel();
+      return () => { ringbackPlayer.pause(); Vibration.cancel(); };
     }
     let context: AudioContext | null = null;
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -146,7 +154,7 @@ export default function MatchCallScreen() {
       oscillators.forEach((oscillator) => { try { oscillator.stop(); } catch {} });
       if (context && context.state !== "closed") void context.close();
     };
-  }, [call, callStatus]);
+  }, [call, callStatus, ringbackPlayer]);
 
   useEffect(() => {
     if (remainingSeconds > 0 || !call) return;
@@ -156,6 +164,8 @@ export default function MatchCallScreen() {
   useEffect(() => {
     if (!callOutcome) return;
     if (Platform.OS !== "web") {
+      void endedPlayer.seekTo(0);
+      endedPlayer.play();
       Vibration.vibrate([0, 180, 120, 180]);
       return;
     }
@@ -183,7 +193,7 @@ export default function MatchCallScreen() {
     } catch {
       if (context && context.state !== "closed") void context.close();
     }
-  }, [callOutcome]);
+  }, [callOutcome, endedPlayer]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
