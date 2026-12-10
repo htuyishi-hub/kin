@@ -271,7 +271,7 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
       }
     } else if (ageSeconds >= 45) {
       const [missed] = await db.update(callSessionsTable)
-        .set({ status: "ended", endedAt: new Date(), durationSeconds: 0 })
+        .set({ status: "missed", endedAt: new Date(), durationSeconds: 0 })
         .where(and(eq(callSessionsTable.id, callId), eq(callSessionsTable.status, "ringing")))
         .returning();
       if (missed) {
@@ -373,7 +373,7 @@ router.post("/calls/:callId/end", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden" });
     return;
   }
-  if (session.status === "ended") {
+  if (session.status === "ended" || session.status === "missed") {
     res.json({ success: true, durationSeconds: session.durationSeconds, alreadyEnded: true });
     return;
   }
