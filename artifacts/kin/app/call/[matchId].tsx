@@ -15,7 +15,7 @@ type CallInfo = {
   durationLimitSeconds: number;
   remainingSeconds?: number;
   paidSecondsGranted?: number;
-  status?: "ringing" | "active" | "ended" | "missed";
+  status?: "ringing" | "active" | "ended" | "missed" | "failed";
 };
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
@@ -38,7 +38,7 @@ export default function MatchCallScreen() {
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
-  const [callStatus, setCallStatus] = useState<"ringing" | "active" | "ended" | "missed">("ringing");
+  const [callStatus, setCallStatus] = useState<"ringing" | "active" | "ended" | "missed" | "failed">("ringing");
   const [callOutcome, setCallOutcome] = useState("");
   const ringbackPlayer = useAudioPlayer(require("@/assets/sounds/call-ringback.wav"));
   const endedPlayer = useAudioPlayer(require("@/assets/sounds/call-ended.wav"));
@@ -86,9 +86,9 @@ export default function MatchCallScreen() {
       const data = await response.json();
       setRemainingSeconds(Number(data.remainingSeconds) || 0);
       if (data.status === "active") setCallStatus("active");
-      if (data.status === "ended" || data.status === "missed" || Number(data.remainingSeconds) <= 0) {
-        setCallStatus(data.status === "missed" ? "missed" : "ended");
-        setCallOutcome(data.status === "missed" ? "No answer" : "Call ended");
+      if (data.status === "ended" || data.status === "missed" || data.status === "failed" || Number(data.remainingSeconds) <= 0) {
+        setCallStatus(data.status === "missed" ? "missed" : data.status === "failed" ? "failed" : "ended");
+        setCallOutcome(data.status === "missed" ? "No answer" : data.status === "failed" ? "Call could not connect" : "Call ended");
         setCall(null);
         setEnded(true);
       }
