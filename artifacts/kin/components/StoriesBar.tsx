@@ -74,6 +74,7 @@ export function StoriesBar() {
   const [highlights, setHighlights] = useState<HighlightAlbum[]>([]);
   const [activeGroup, setActiveGroup] = useState<StoryGroup | null>(null);
   const [storyIdx, setStoryIdx] = useState(0);
+  const [storyPaused, setStoryPaused] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [caption, setCaption] = useState("");
@@ -116,7 +117,7 @@ export function StoriesBar() {
 
   // Stories advance automatically; opening the viewer list pauses progression.
   useEffect(() => {
-    if (!activeGroup || !currentStory || viewersOpen) return;
+    if (!activeGroup || !currentStory || viewersOpen || storyPaused) return;
     const duration = currentStory.mediaType === "video" ? 10000 : 5000;
     const timer = setTimeout(() => {
       if (storyIdx + 1 < activeGroup.stories.length) {
@@ -127,7 +128,7 @@ export function StoriesBar() {
       }
     }, duration);
     return () => clearTimeout(timer);
-  }, [activeGroup?.userId, activeGroup?.stories.length, currentStory?.id, currentStory?.mediaType, storyIdx, viewersOpen]);
+  }, [activeGroup?.userId, activeGroup?.stories.length, currentStory?.id, currentStory?.mediaType, storyIdx, viewersOpen, storyPaused]);
 
   useEffect(() => {
     if (!token || !currentStory || activeGroup?.isOwn) return;
@@ -438,22 +439,34 @@ export function StoriesBar() {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity
-              activeOpacity={0.95}
-              disabled={currentStory.mediaType === "video"}
-              style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}
-              onPress={() => {
-                if (storyIdx + 1 < activeGroup.stories.length) setStoryIdx(storyIdx + 1);
-                else setActiveGroup(null);
-              }}
-            >
+            <View style={{ flex: 1, marginVertical: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" }}>
               {currentStory.mediaType === "video" ? <StoryVideo uri={currentStory.mediaUrl} /> : <Image source={{ uri: currentStory.mediaUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
               {!!currentStory.caption && (
-                <View style={{ position: "absolute", bottom: 16, left: 16, right: 16, backgroundColor: "rgba(0,0,0,0.65)", padding: 10, borderRadius: 12 }}>
+                <View pointerEvents="none" style={{ position: "absolute", bottom: 16, left: 16, right: 16, backgroundColor: "rgba(0,0,0,0.65)", padding: 10, borderRadius: 12 }}>
                   <Text style={{ color: "#FFF", textAlign: "center", fontSize: 14 }}>{currentStory.caption}</Text>
                 </View>
               )}
-            </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityLabel="Previous story"
+                onPress={() => setStoryIdx((index) => Math.max(0, index - 1))}
+                style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "28%" }}
+              />
+              <TouchableOpacity
+                accessibilityLabel={storyIdx + 1 < activeGroup.stories.length ? "Next story" : "Close stories"}
+                onPress={() => {
+                  if (storyIdx + 1 < activeGroup.stories.length) setStoryIdx((index) => index + 1);
+                  else { setActiveGroup(null); setStoryIdx(0); }
+                }}
+                style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "28%" }}
+              />
+              <TouchableOpacity
+                accessibilityLabel={storyPaused ? "Resume story" : "Pause story"}
+                onLongPress={() => setStoryPaused(true)}
+                onPressOut={() => setStoryPaused(false)}
+                delayLongPress={250}
+                style={{ position: "absolute", alignSelf: "center", top: "46%", width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.18)" }}
+              />
+            </View>
 
             {activeGroup.isOwn ? (
               <View style={{ gap: 10 }}>
