@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef } from "react";
+import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -145,7 +145,7 @@ export function PostsFeed({
   const [proposalActionPostId, setProposalActionPostId] = useState<string | null>(null);
   const [proposalDraft, setProposalDraft] = useState("");
   const [sendingProposal, setSendingProposal] = useState(false);
-  const pendingPhotoTap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPhotoTap = useRef<{ timer: ReturnType<typeof setTimeout> | null; postId: string | null }>({ timer: null, postId: null });
 
   // Context Menu State
   const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
@@ -272,22 +272,32 @@ export function PostsFeed({
     }
   };
 
-  // A single tap likes after a short gesture window; a double tap opens the proposal action.
+  // A single tap likes after a short gesture window; a double tap on the same post reveals the proposal action.
   const handlePostPhotoTap = (post: PostItem) => {
-    if (pendingPhotoTap.current) {
-      clearTimeout(pendingPhotoTap.current);
-      pendingPhotoTap.current = null;
+    const pending = pendingPhotoTap.current;
+    if (pending.timer && pending.postId === post.id) {
+      clearTimeout(pending.timer);
+      pendingPhotoTap.current = { timer: null, postId: null };
       if (!post.isOwn) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setProposalActionPostId(post.id);
       }
       return;
     }
-    pendingPhotoTap.current = setTimeout(() => {
-      pendingPhotoTap.current = null;
+    if (pending.timer) {
+      clearTimeout(pending.timer);
+      if (pending.postId) void handleToggleLike(pending.postId);
+    }
+    const timer = setTimeout(() => {
+      pendingPhotoTap.current = { timer: null, postId: null };
       void handleToggleLike(post.id);
     }, 260);
+    pendingPhotoTap.current = { timer, postId: post.id };
   };
+
+  useEffect(() => () => {
+    if (pendingPhotoTap.current.timer) clearTimeout(pendingPhotoTap.current.timer);
+  }, []);
 
   const handleSendProposal = async () => {
     if (!token || !proposalPost || !proposalDraft.trim() || sendingProposal) return;
