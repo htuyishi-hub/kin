@@ -50,9 +50,9 @@ async function removeMatchParticipants(room: string, userA: string, userB: strin
   }
 }
 
-async function getRoomParticipantCount(room: string): Promise<number> {
+async function getRoomParticipantIdentities(room: string): Promise<string[]> {
   const config = liveKitConfig();
-  if (!config) return 0;
+  if (!config) return [];
   const now = Math.floor(Date.now() / 1000);
   const adminToken = sign({
     iss: config.apiKey,
@@ -67,11 +67,13 @@ async function getRoomParticipantCount(room: string): Promise<number> {
       body: JSON.stringify({ room }),
     });
     if (!response.ok) return 0;
-    const data = await response.json() as { participants?: unknown[] };
-    return Array.isArray(data.participants) ? data.participants.length : 0;
+    const data = await response.json() as { participants?: Array<{ identity?: unknown }> };
+    return Array.isArray(data.participants)
+      ? data.participants.map((participant) => participant.identity).filter((identity): identity is string => typeof identity === "string")
+      : [];
   } catch (error) {
     console.warn("[calls] Could not inspect LiveKit participants", error);
-    return 0;
+    return [];
   }
 }
 
@@ -254,8 +256,9 @@ router.get("/calls/:callId/status", requireAuth, async (req, res) => {
 
   if (current.status === "ringing") {
     const ageSeconds = Math.max(0, Math.floor((Date.now() - current.startedAt.getTime()) / 1000));
-    const participantCount = await getRoomParticipantCount(current.roomName);
-    if (participantCount >= 2) {
+    const participantIdentities = await getRoomParticipantIdentities(current.roomName);
+    const bothParticipantsConnected = participantIdentities.includes(match.userA) && participantIdentities.includes(match.userB);
+    if (bothParticipantsConnected) {
       const connectedAt = new Date();
       const [connected] = await db.update(callSessionsTable)
         .set({ status: "active", connectedAt })
