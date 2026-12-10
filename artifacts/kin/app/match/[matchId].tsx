@@ -42,6 +42,10 @@ import { getVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 
+// Keep voice-note playback exclusive across every message bubble and the recording preview.
+let activeMatchVoicePlayer: any = null;
+
+
 type MessageItem = {
   id: string;
   matchId: string;
@@ -181,7 +185,12 @@ function MatchVoicePlayer({
     if (!player) return;
     if (isPlaying) {
       player.pause();
+      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
     } else {
+      if (activeMatchVoicePlayer && activeMatchVoicePlayer !== player) {
+        activeMatchVoicePlayer.pause();
+      }
+      activeMatchVoicePlayer = player;
       player.play();
     }
   };
@@ -373,6 +382,8 @@ export default function MatchScreen() {
   };
 
   const [content, setContent] = useState("");
+  const [pendingVoiceUri, setPendingVoiceUri] = useState<string | null>(null);
+  const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
   const [optimisticMessages, setOptimisticMessages] = useState<OptimisticMessage[]>([]);
   const [isNearBottom, setIsNearBottom] = useState(true);
@@ -600,6 +611,47 @@ export default function MatchScreen() {
 
   const chatRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const chatRecorderState = useAudioRecorderState(chatRecorder, 200);
+  const pendingVoicePlayer = useAudioPlayer(pendingVoiceUri ? { uri: pendingVoiceUri } : null);
+  const pendingVoicePlayerStatus = useAudioPlayerStatus(pendingVoicePlayer);
+
+  async function handleSendPendingVoice() {
+    if (!token || !pendingVoiceUri || isSendingVoice) return;
+    setIsSendingVoice(true);
+    try {
+      const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
+      });
+      if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
+      const { uploadUrl, path } = await uploadRes.json();
+      if (typeof uploadUrl !== "string" || typeof path !== "string") throw new Error("VOICE_UPLOAD_URL_INVALID");
+
+      const fileResponse = await fetch(pendingVoiceUri);
+      if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
+      const fileBlob = await fileResponse.blob();
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "audio/mp4" },
+        body: fileBlob,
+      });
+      if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
+
+      const messageRes = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ content: t("playground.recordVoice"), mediaType: "voice", mediaUrl: path }),
+      });
+      if (!messageRes.ok) throw new Error("VOICE_MESSAGE_SEND_FAILED");
+      pendingVoicePlayer.pause();
+      setPendingVoiceUri(null);
+      refetchMessages();
+    } catch (error) {
+      Alert.alert(t("errors.generic"), error instanceof Error ? error.message : undefined);
+    } finally {
+      setIsSendingVoice(false);
+    }
+  }
 
   async function handleToggleChatVoiceRecord() {
     if (!token) return;
@@ -607,39 +659,9 @@ export default function MatchScreen() {
       try {
         await chatRecorder.stop();
         const uri = chatRecorder.uri;
-        if (!uri) return;
-        const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
-        });
-        if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
-        const { uploadUrl, path } = await uploadRes.json();
-        if (typeof uploadUrl !== "string" || typeof path !== "string") {
-          throw new Error("VOICE_UPLOAD_URL_INVALID");
-        }
-
-        const fileResponse = await fetch(uri);
-        if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
-        const fileBlob = await fileResponse.blob();
-        const putRes = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "audio/mp4" },
-          body: fileBlob,
-        });
-        if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
-
-        const messageRes = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            content: t("playground.recordVoice"),
-            mediaType: "voice",
-            mediaUrl: path,
-          }),
-        });
-        if (!messageRes.ok) throw new Error("VOICE_MESSAGE_SEND_FAILED");
-        refetchMessages();
+        if (!uri) throw new Error("VOICE_RECORDING_FILE_MISSING");
+        await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        setPendingVoiceUri(uri);
       } catch {
         Alert.alert(t("errors.generic"));
       }
@@ -647,8 +669,13 @@ export default function MatchScreen() {
     }
 
     try {
+      if (pendingVoiceUri) {
+        pendingVoicePlayer.pause();
+        setPendingVoiceUri(null);
+      }
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) return;
+      await AudioModule.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await chatRecorder.prepareToRecordAsync();
       chatRecorder.record();
     } catch {}
@@ -1493,6 +1520,46 @@ export default function MatchScreen() {
           </View>
         )}
 
+        {pendingVoiceUri && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (pendingVoicePlayerStatus.playing) {
+                  pendingVoicePlayer.pause();
+                  if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null;
+                } else {
+                  if (activeMatchVoicePlayer && activeMatchVoicePlayer !== pendingVoicePlayer) {
+                    activeMatchVoicePlayer.pause();
+                  }
+                  activeMatchVoicePlayer = pendingVoicePlayer;
+                  AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).then(() => {
+                    pendingVoicePlayer.seekTo(0);
+                    pendingVoicePlayer.play();
+                  }).catch(() => {
+                    if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null;
+                    Alert.alert(t("errors.generic"));
+                  });
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={pendingVoicePlayerStatus.playing ? "Pause voice recording" : "Play voice recording"}
+              style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.secondary }}
+            >
+              <Feather name={pendingVoicePlayerStatus.playing ? "pause" : "play"} size={17} color={colors.primary} />
+            </TouchableOpacity>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Voice message ready</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Play to review before sending</Text>
+            </View>
+            <TouchableOpacity onPress={handleSendPendingVoice} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Send voice message" style={{ padding: 9, borderRadius: 18, backgroundColor: colors.primary, opacity: isSendingVoice ? 0.5 : 1 }}>
+              {isSendingVoice ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={16} color={colors.primaryForeground} />}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { pendingVoicePlayer.pause(); if (activeMatchVoicePlayer === pendingVoicePlayer) activeMatchVoicePlayer = null; setPendingVoiceUri(null); }} disabled={isSendingVoice} accessibilityRole="button" accessibilityLabel="Discard voice recording" style={{ padding: 7 }}>
+              <Feather name="x" size={17} color={colors.mutedForeground} />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View
           style={[
             styles.inputBar,
@@ -1526,25 +1593,6 @@ export default function MatchScreen() {
             </View>
           ) : (
             <>
-              <TouchableOpacity
-                onPress={handleToggleChatVoiceRecord}
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: chatRecorderState.isRecording ? "rgba(239,68,68,0.2)" : colors.background,
-                  borderWidth: 1,
-                  borderColor: chatRecorderState.isRecording ? "#EF4444" : colors.border,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Feather
-                  name={chatRecorderState.isRecording ? "square" : "mic"}
-                  size={16}
-                  color={chatRecorderState.isRecording ? "#EF4444" : "#38BDF8"}
-                />
-              </TouchableOpacity>
               <TouchableOpacity
                 disabled={wingmanLoading}
                 onPress={async () => {
@@ -1623,6 +1671,23 @@ export default function MatchScreen() {
                 blurOnSubmit={false}
                 returnKeyType="default"
               />
+              <TouchableOpacity
+                onPress={handleToggleChatVoiceRecord}
+                accessibilityRole="button"
+                accessibilityLabel={chatRecorderState.isRecording ? "Stop voice recording" : "Record voice message"}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: chatRecorderState.isRecording ? "rgba(239,68,68,0.2)" : colors.background,
+                  borderWidth: 1,
+                  borderColor: chatRecorderState.isRecording ? "#EF4444" : colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name={chatRecorderState.isRecording ? "square" : "mic"} size={16} color={chatRecorderState.isRecording ? "#EF4444" : "#38BDF8"} />
+              </TouchableOpacity>
               <TouchableOpacity
                 style={[
                   styles.sendBtn,
