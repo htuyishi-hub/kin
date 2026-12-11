@@ -455,7 +455,7 @@ function App() {
 
           <section className="admin-stat-grid" aria-label="Platform overview">
             <article className="admin-stat-card"><div className="admin-stat-top"><span>Total members</span><UsersRound /></div><strong>{userAnalytics ? userAnalytics.totalUsers.toLocaleString() : "—"}</strong><small>Registered KINN accounts</small></article>
-            <article className="admin-stat-card"><div className="admin-stat-top"><span>Selected queue</span><CircleDollarSign /></div><strong>{items.length}</strong><small>{tabs.find((tab) => tab.key === queue)?.label} awaiting review</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Selected queue</span><CircleDollarSign /></div><strong>{items.length}</strong><small>{queue === "members" ? "Member records found" : `${tabs.find((tab) => tab.key === queue)?.label} awaiting review`}</small></article>
             <article className="admin-stat-card"><div className="admin-stat-top"><span>Admin access</span><Fingerprint /></div><strong className="!text-2xl">Protected</strong><small>Server-verified administrator session</small></article>
             <article className="admin-stat-card"><div className="admin-stat-top"><span>Languages</span><ShieldAlert /></div><strong className="!text-2xl">EN / RW</strong><small>English and Kinyarwanda interface</small></article>
           </section>
@@ -717,7 +717,7 @@ function ReviewCard({
         </>
       )}
       {queue === "members" && (
-        <MemberWorkspace item={item} accessToken={accessToken} />
+        <MemberWorkspace item={item} accessToken={accessToken} busy={busy} onReview={onReview} />
       )}
       {queue === "appeals" && (
         <>
@@ -733,11 +733,23 @@ function ReviewCard({
   );
 }
 
-function MemberWorkspace({ item, accessToken }: { item: QueueItem; accessToken: string }) {
+function MemberWorkspace({
+  item,
+  accessToken,
+  busy,
+  onReview,
+}: {
+  item: QueueItem;
+  accessToken: string;
+  busy: boolean;
+  onReview: (endpoint: string, body: Record<string, unknown>) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [details, setDetails] = useState<MemberDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [decision, setDecision] = useState<"suspend" | "restore" | null>(null);
+  const [reason, setReason] = useState("");
 
   async function toggleDetails() {
     if (expanded) {
@@ -762,6 +774,14 @@ function MemberWorkspace({ item, accessToken }: { item: QueueItem; accessToken: 
   }
 
   const member = details?.member ?? item;
+  function submitStatusChange() {
+    if (!decision || reason.trim().length < 3 || busy) return;
+    onReview(`/api/admin/members/${item.id}/status`, { decision, reason: reason.trim() });
+    setDecision(null);
+    setReason("");
+    setDetails(null);
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -786,6 +806,26 @@ function MemberWorkspace({ item, accessToken }: { item: QueueItem; accessToken: 
         {expanded ? "Hide account history" : "Open member record"}
         <ChevronRight className={`h-4 w-4 transition ${expanded ? "rotate-90" : ""}`} />
       </button>
+      {member.accountStatus === "active" && (
+        <button type="button" disabled={busy} onClick={() => setDecision("suspend")} className="ml-2 rounded-xl border border-amber-300/20 px-3.5 py-2.5 text-xs font-semibold text-amber-200 disabled:opacity-40">Suspend member</button>
+      )}
+      {member.accountStatus === "suspended" && (
+        <button type="button" disabled={busy} onClick={() => setDecision("restore")} className="ml-2 rounded-xl border border-emerald-300/20 px-3.5 py-2.5 text-xs font-semibold text-emerald-200 disabled:opacity-40">Restore member</button>
+      )}
+      {decision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDecision(null); }}>
+          <section className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#151a20] p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="member-status-title">
+            <h4 id="member-status-title" className="text-lg font-bold">{decision === "suspend" ? "Suspend this member?" : "Restore this member?"}</h4>
+            <p className="mt-2 text-sm text-white/55">{decision === "suspend" ? "The member’s profile will be deactivated. This does not permanently ban the account." : "The member’s account will return to active status and the profile will be reactivated."}</p>
+            <label className="mt-4 block text-xs font-semibold text-white/70" htmlFor={`member-action-reason-${item.id}`}>Reason required</label>
+            <textarea id={`member-action-reason-${item.id}`} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={4} placeholder="Record the reason for this account action…" className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1117] p-3 text-sm text-white outline-none focus:border-[#C9A84C]/70" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setDecision(null)} disabled={busy} className="rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-white/70">Cancel</button>
+              <button type="button" onClick={submitStatusChange} disabled={busy || reason.trim().length < 3} className="rounded-xl bg-[#C9A84C] px-4 py-2.5 text-xs font-bold text-[#141414] disabled:opacity-40">{busy ? "Saving…" : "Confirm action"}</button>
+            </div>
+          </section>
+        </div>
+      )}
       {expanded && (
         <div className="grid gap-4 border-t border-white/[0.07] pt-4 lg:grid-cols-2">
           {loading ? <p className="text-sm text-white/45">Loading member history…</p> : error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : details && (
