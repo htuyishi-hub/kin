@@ -31,6 +31,7 @@ export type PendingRequestItem = {
   photoUrl?: string | null;
   isVerified: boolean;
   createdAt: string;
+  message?: string | null;
 };
 
 interface PendingRequestCardProps {
@@ -105,6 +106,7 @@ export function PendingRequestCard({
 
           {Boolean(locationStr) && <Text style={styles.locationText}>{locationStr}</Text>}
 
+          {Boolean(request.message) && <Text style={styles.bioText}>“{request.message}”</Text>}
           {Boolean(request.bio) && <Text style={styles.bioText}>{request.bio}</Text>}
 
           {Array.isArray(request.tags) && request.tags.length > 0 && (
