@@ -1621,10 +1621,10 @@ export default function MatchScreen() {
         {isOpeningStage && !myOpeningMessageSent && (
           <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
             <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12, marginBottom: 3 }}>
-              {openingMessages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
+              {messages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
             </Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>
-              {openingMessages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
+              {messages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
             </Text>
           </View>
         )}
