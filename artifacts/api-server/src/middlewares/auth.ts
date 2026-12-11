@@ -71,10 +71,24 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // ignore logging failures
   }
 
+  // Allow only explicitly allowlisted administrators to reach admin endpoints
+  // without completing member photo onboarding. This does not bypass the
+  // two-photo requirement for ordinary member endpoints.
+  const path = req.originalUrl.split("?")[0].replace(/^\\/api(?=\\/)/, "");
+  const adminIds = new Set(
+    (process.env.ADMIN_USER_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  const isAllowlistedAdminRoute =
+    (path === "/admin" || path.startsWith("/admin/")) &&
+    adminIds.has(verified.userId);
+
   // Members must save two profile photos before using KINN's protected features.
   // Keep the profile and photo setup endpoints available so an incomplete member
   // can finish onboarding and repair their photos without being locked out.
-  if (!isPhotoSetupRequest(req)) {
+  if (!isPhotoSetupRequest(req) && !isAllowlistedAdminRoute) {
     try {
       const photos = await db.select({ id: profilePhotosTable.id })
         .from(profilePhotosTable)
