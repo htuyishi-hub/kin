@@ -1,8 +1,8 @@
 import type { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { verifyTokenAsync } from "./jwt.js";
-import { db, messagesTable, profilesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
-import { eq, and, ne, isNull } from "drizzle-orm";
+import { db, messagesTable, profilesTable, matchesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
+import { eq, and, or, ne, isNull } from "drizzle-orm";
 
 const rooms = new Map<string, Set<WebSocket>>();
 const groupRooms = new Map<string, Set<WebSocket>>();
@@ -67,10 +67,22 @@ export function createWsServer(httpServer: Server) {
             ws.send(JSON.stringify({ type: "error", message: "Not authenticated" }));
             return;
           }
+          const matchId = msg["matchId"];
+          const [membership] = await db.select({ id: matchesTable.id })
+            .from(matchesTable)
+            .where(and(
+              eq(matchesTable.id, matchId),
+              or(eq(matchesTable.userA, authedUserId), eq(matchesTable.userB, authedUserId))
+            )).limit(1);
+          if (!membership) {
+            ws.send(JSON.stringify({ type: "error", code: "MATCH_MEMBERSHIP_REQUIRED" }));
+            return;
+          }
           if (subscribedMatchId) {
             rooms.get(subscribedMatchId)?.delete(ws);
+            if (rooms.get(subscribedMatchId)?.size === 0) rooms.delete(subscribedMatchId);
           }
-          subscribedMatchId = msg["matchId"];
+          subscribedMatchId = matchId;
           if (!rooms.has(subscribedMatchId)) rooms.set(subscribedMatchId, new Set());
           rooms.get(subscribedMatchId)!.add(ws);
           ws.send(JSON.stringify({ type: "subscribed", matchId: subscribedMatchId }));
@@ -112,11 +124,18 @@ export function createWsServer(httpServer: Server) {
           return;
         }
 
-        if (msg["type"] === "typing" && typeof msg["matchId"] === "string") {
-          if (!authedUserId) return;
+        if ((msg["type"] === "typing" || msg["type"] === "typing_stop") && typeof msg["matchId"] === "string") {
+          if (!authedUserId || subscribedMatchId !== msg["matchId"]) return;
+          const [membership] = await db.select({ id: matchesTable.id })
+            .from(matchesTable)
+            .where(and(
+              eq(matchesTable.id, msg["matchId"] as string),
+              or(eq(matchesTable.userA, authedUserId), eq(matchesTable.userB, authedUserId))
+            )).limit(1);
+          if (!membership) return;
           broadcastToMatch(
-            msg["matchId"],
-            { type: "typing", matchId: msg["matchId"], userId: authedUserId },
+            msg["matchId"] as string,
+            { type: msg["type"], matchId: msg["matchId"], userId: authedUserId },
             ws
           );
           return;
