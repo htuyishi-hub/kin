@@ -700,14 +700,16 @@ function SelfieReviewWorkspace({
   const { t } = useTranslation();
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const profilePhotos = item.profilePhotoUrls ?? [];
   const endpoint = `/api/admin/selfie-verifications/${item.userId}/review`;
 
   function confirmDecision() {
     if (!decision || busy) return;
-    onReview(endpoint, { decision });
+    onReview(endpoint, { decision, reviewNote: reviewNote.trim() });
     setDecision(null);
+    setReviewNote("");
   }
 
   return (
@@ -765,9 +767,12 @@ function SelfieReviewWorkspace({
             <div className={decision === "approve" ? "verification-confirm-icon success" : "verification-confirm-icon warning"}>{decision === "approve" ? <UserRoundCheck /> : <AlertCircle />}</div>
             <h4 id="verification-confirm-title">{decision === "approve" ? "Approve this verification?" : "Reject this submission?"}</h4>
             <p>{decision === "approve" ? "The member’s verification status will be marked as verified." : "The submission will be rejected and its stored selfie evidence will be removed. The member can submit again."}</p>
+            <label className="verification-note-label" htmlFor="verification-review-note">Decision reason <span>Required · saved in the audit history</span></label>
+            <textarea id="verification-review-note" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={1000} rows={4} placeholder={decision === "approve" ? "Explain why the submitted evidence meets verification requirements…" : "Explain what needs to be corrected before the member resubmits…"} />
+            <div className="verification-note-footer"><span>Do not include unnecessary sensitive information.</span><span>{reviewNote.length}/1000</span></div>
             <div className="verification-confirm-actions">
               <button type="button" onClick={() => setDecision(null)} disabled={busy}>Go back</button>
-              <button type="button" onClick={confirmDecision} disabled={busy} className={decision === "approve" ? "confirm-approve" : "confirm-reject"}>{busy ? "Saving…" : decision === "approve" ? "Confirm approval" : "Confirm rejection"}</button>
+              <button type="button" onClick={confirmDecision} disabled={busy || reviewNote.trim().length < 3} className={decision === "approve" ? "confirm-approve" : "confirm-reject"}>{busy ? "Saving…" : decision === "approve" ? "Confirm approval" : "Confirm rejection"}</button>
             </div>
           </section>
         </div>
