@@ -647,17 +647,7 @@ function ReviewCard({
         </>
       )}
       {queue === "selfies" && (
-        <>
-          <h3 className="font-bold">{item.fullName || item.userId}</h3>
-          {item.selfieUrl && <img src={item.selfieUrl} alt={t("admin.selfieAlt")} className="mt-4 max-h-[34rem] w-full rounded-2xl bg-black/20 object-contain" />}
-          {item.profilePhotoUrls?.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">{item.profilePhotoUrls.map((url) => <img key={url} src={url} alt={t("admin.profilePhotoAlt")} className="h-20 w-20 rounded-xl object-cover" />)}</div>
-          ) : null}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => onReview(`/api/admin/selfie-verifications/${item.userId}/review`, { decision: "approve" })} className={approveClass}><UserRoundCheck className="h-4 w-4" />{t("admin.approve")}</button>
-            <button type="button" disabled={busy} onClick={() => onReview(`/api/admin/selfie-verifications/${item.userId}/review`, { decision: "reject" })} className={neutralClass}><X className="h-4 w-4" />{t("admin.reject")}</button>
-          </div>
-        </>
+        <SelfieReviewWorkspace item={item} busy={busy} onReview={onReview} />
       )}
       {queue === "posts" && (
         <>
@@ -695,6 +685,102 @@ function ReviewCard({
         </>
       )}
     </article>
+  );
+}
+
+function SelfieReviewWorkspace({
+  item,
+  busy,
+  onReview,
+}: {
+  item: QueueItem;
+  busy: boolean;
+  onReview: (endpoint: string, body: Record<string, unknown>) => void;
+}) {
+  const { t } = useTranslation();
+  const [expandedImage, setExpandedImage] = useState<string | null>(null);
+  const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
+  const profilePhotos = item.profilePhotoUrls ?? [];
+  const endpoint = `/api/admin/selfie-verifications/${item.userId}/review`;
+
+  function confirmDecision() {
+    if (!decision || busy) return;
+    onReview(endpoint, { decision });
+    setDecision(null);
+  }
+
+  return (
+    <section className="verification-case">
+      <div className="verification-case-heading">
+        <div>
+          <div className="verification-eyebrow"><Fingerprint className="h-4 w-4" /> IDENTITY REVIEW · PENDING</div>
+          <h3>{item.fullName || "KINN member"}</h3>
+          <p>Review the submitted selfie against the member’s existing profile photos.</p>
+        </div>
+        <span className="verification-status">Awaiting decision</span>
+      </div>
+
+      <div className="verification-evidence-grid">
+        <div className="verification-evidence-primary">
+          <div className="verification-evidence-label"><span>SUBMITTED VERIFICATION SELFIE</span><span>Private evidence</span></div>
+          {item.selfieUrl ? (
+            <button type="button" className="verification-selfie-button" onClick={() => setExpandedImage(item.selfieUrl!)} aria-label="Enlarge submitted verification selfie">
+              <img src={item.selfieUrl} alt={t("admin.selfieAlt")} />
+              <span><ArrowUpRight className="h-4 w-4" /> Enlarge image</span>
+            </button>
+          ) : <div className="verification-missing">Verification image unavailable</div>}
+          <div className="verification-evidence-caption">Submitted by this member for identity verification.</div>
+        </div>
+
+        <div className="verification-profile-evidence">
+          <div className="verification-evidence-label"><span>PROFILE PHOTOS</span><span>{profilePhotos.length} available</span></div>
+          {profilePhotos.length ? (
+            <div className="verification-profile-grid">
+              {profilePhotos.slice(0, showAllPhotos ? 6 : 4).map((url, index) => (
+                <button type="button" key={url} onClick={() => setExpandedImage(url)} aria-label={`Enlarge profile photo ${index + 1}`}>
+                  <img src={url} alt={t("admin.profilePhotoAlt")} loading="lazy" />
+                  <span>{index + 1}</span>
+                </button>
+              ))}
+            </div>
+          ) : <div className="verification-missing">No profile photos were returned.</div>}
+          {profilePhotos.length > 4 && <button type="button" className="verification-show-more" onClick={() => setShowAllPhotos((value) => !value)}>{showAllPhotos ? "Show fewer photos" : "Show all profile photos"}</button>}
+          <div className="verification-evidence-caption">Use these images as supporting context. Make the decision based on the submitted evidence and KINN’s verification policy.</div>
+        </div>
+      </div>
+
+      <div className="verification-member-id"><span>MEMBER REFERENCE</span><code>{item.userId}</code></div>
+      <div className="verification-actions">
+        <div><strong>Review outcome</strong><span>Choose only after checking the available evidence.</span></div>
+        <div className="verification-action-buttons">
+          <button type="button" disabled={busy} onClick={() => setDecision("reject")} className="verification-reject"><X className="h-4 w-4" /> Request resubmission</button>
+          <button type="button" disabled={busy} onClick={() => setDecision("approve")} className="verification-approve"><UserRoundCheck className="h-4 w-4" /> Approve verification</button>
+        </div>
+      </div>
+
+      {decision && (
+        <div className="verification-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDecision(null); }}>
+          <section className="verification-confirm" role="dialog" aria-modal="true" aria-labelledby="verification-confirm-title">
+            <div className={decision === "approve" ? "verification-confirm-icon success" : "verification-confirm-icon warning"}>{decision === "approve" ? <UserRoundCheck /> : <AlertCircle />}</div>
+            <h4 id="verification-confirm-title">{decision === "approve" ? "Approve this verification?" : "Reject this submission?"}</h4>
+            <p>{decision === "approve" ? "The member’s verification status will be marked as verified." : "The submission will be rejected and its stored selfie evidence will be removed. The member can submit again."}</p>
+            <div className="verification-confirm-actions">
+              <button type="button" onClick={() => setDecision(null)} disabled={busy}>Go back</button>
+              <button type="button" onClick={confirmDecision} disabled={busy} className={decision === "approve" ? "confirm-approve" : "confirm-reject"}>{busy ? "Saving…" : decision === "approve" ? "Confirm approval" : "Confirm rejection"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {expandedImage && (
+        <div className="verification-lightbox" role="dialog" aria-modal="true" aria-label="Verification evidence image" onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedImage(null); }}>
+          <button type="button" onClick={() => setExpandedImage(null)} aria-label="Close image viewer"><X className="h-5 w-5" /></button>
+          <img src={expandedImage} alt="Enlarged verification evidence" />
+          <span>Private verification evidence · close when finished reviewing</span>
+        </div>
+      )}
+    </section>
   );
 }
 
