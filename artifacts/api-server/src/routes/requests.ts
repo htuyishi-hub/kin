@@ -374,8 +374,15 @@ router.post("/requests/follow-up", requireAuth, async (req, res) => {
     res.status(403).json({ error: "forbidden", code: "CONNECTION_UNAVAILABLE", message: "This connection is no longer available." });
     return;
   }
+  // If the original request is still pending, attach this renewed message to it.
+  // This lets the sender follow up without creating duplicate pending cards.
   if (pending[0]) {
-    res.status(409).json({ error: "conflict", code: "REQUEST_ALREADY_PENDING", message: "Your request is still waiting for a response." });
+    await db.update(talkRequestsTable).set({
+      message: cleanMessage,
+      updatedAt: new Date(),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    }).where(eq(talkRequestsTable.id, pending[0].id));
+    res.json({ success: true, requestId: pending[0].id, updated: true });
     return;
   }
 
