@@ -25,7 +25,7 @@ import {
 } from "@workspace/i18n";
 import { APP_NAME } from "./config";
 
-type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals";
+type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals" | "members";
 type AccessState = "loading" | "signed-out" | "checking" | "allowed" | "denied" | "error";
 type QueueItem = {
   id: string;
@@ -48,6 +48,18 @@ type QueueItem = {
   details?: string | null;
   explanation?: string;
   createdAt?: string;
+  email?: string | null;
+  accountStatus?: string | null;
+  profileActive?: boolean | null;
+  selfieStatus?: string | null;
+  phoneVerified?: boolean | null;
+  institutionVerified?: boolean | null;
+  lastActive?: string | null;
+};
+type MemberDetails = {
+  member: QueueItem & { profilePaused?: boolean; institution?: string | null; campus?: string | null };
+  reports: Array<{ id: string; reason: string; details: string | null; status: string; createdAt: string; resolvedAt: string | null }>;
+  audit: Array<{ id: string; actorId: string; action: string; reason: string; createdAt: string }>;
 };
 type AuditEntry = {
   id: string;
@@ -69,6 +81,7 @@ const QUEUE_PATHS: Record<AdminQueue, string> = {
   posts: "/api/admin/posts/pending",
   reports: "/api/admin/reports",
   appeals: "/api/admin/account-appeals",
+  members: "/api/admin/members",
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -139,6 +152,8 @@ function App() {
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [queueError, setQueueError] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
+  const [appliedMemberSearch, setAppliedMemberSearch] = useState("");
   const [userAnalytics, setUserAnalytics] = useState<UserAnalytics | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
@@ -199,7 +214,8 @@ function App() {
     setLoadingQueue(true);
     setQueueError("");
     try {
-      const response = await fetch(`${API_BASE_URL}${QUEUE_PATHS[queue]}`, {
+      const memberQuery = queue === "members" && appliedMemberSearch ? `?q=${encodeURIComponent(appliedMemberSearch)}` : "";
+      const response = await fetch(`${API_BASE_URL}${QUEUE_PATHS[queue]}${memberQuery}`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       if (!response.ok) throw new Error(`Queue request failed (${response.status})`);
@@ -211,7 +227,7 @@ function App() {
     } finally {
       setLoadingQueue(false);
     }
-  }, [queue, session, t]);
+  }, [appliedMemberSearch, queue, session, t]);
 
   const loadUserAnalytics = useCallback(async () => {
     if (!session || !API_BASE_URL || analyticsRequestInFlight.current) return;
@@ -318,6 +334,7 @@ function App() {
     { key: "posts", label: t("admin.posts"), icon: <FileImage /> },
     { key: "reports", label: t("admin.reports"), icon: <ShieldAlert /> },
     { key: "appeals", label: t("admin.appeals"), icon: <UsersRound /> },
+    { key: "members", label: "Members", icon: <UsersRound /> },
   ];
 
   if (!HAS_CONFIG) {
@@ -451,7 +468,22 @@ function App() {
               {tabs.map((tab) => <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={queue === tab.key ? "active" : ""} aria-pressed={queue === tab.key}><span>{tab.icon}</span>{tab.label}<b>{queue === tab.key ? items.length : ""}</b></button>)}
             </div>
             <div className="admin-queue-panel">
-              <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
+              {queue === "members" && (
+                <form
+                  className="flex flex-col gap-2 border-b border-white/[0.07] p-4 sm:flex-row"
+                  onSubmit={(event) => { event.preventDefault(); setAppliedMemberSearch(memberSearch.trim()); }}
+                >
+                  <input
+                    value={memberSearch}
+                    onChange={(event) => setMemberSearch(event.target.value)}
+                    placeholder="Search by name, email, phone or member ID"
+                    aria-label="Search KINN members"
+                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0D1117] px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-[#C9A84C]/70"
+                  />
+                  <button type="submit" disabled={loadingQueue || (memberSearch.trim().length === 1)} className="rounded-xl bg-[#C9A84C] px-5 py-3 text-sm font-bold text-[#141414] disabled:opacity-40">Search members</button>
+                </form>
+              )}
+              <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : queue === "members" ? `${items.length} members shown · up to 50 results` : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
               {queueError && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" />{queueError}</div>}
               {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
@@ -684,6 +716,9 @@ function ReviewCard({
           </div>
         </>
       )}
+      {queue === "members" && (
+        <MemberWorkspace item={item} accessToken={accessToken} />
+      )}
       {queue === "appeals" && (
         <>
           <h3 className="font-bold">{item.fullName || item.userId}</h3>
@@ -695,6 +730,91 @@ function ReviewCard({
         </>
       )}
     </article>
+  );
+}
+
+function MemberWorkspace({ item, accessToken }: { item: QueueItem; accessToken: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [details, setDetails] = useState<MemberDetails | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function toggleDetails() {
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    if (details) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/members/${item.id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) throw new Error("Member details request failed");
+      setDetails(await response.json() as MemberDetails);
+    } catch {
+      setError("Could not load this member’s account history.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const member = details?.member ?? item;
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-bold">{member.fullName || "KINN member"}</h3>
+          <p className="mt-1 break-all text-xs text-white/50">{member.email || member.phoneNumber || member.id}</p>
+          <p className="mt-1 text-[11px] text-white/35">Member ID · {member.id}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full border border-white/10 px-3 py-1.5 text-white/70">{member.accountStatus || "status unknown"}</span>
+          <span className="rounded-full border border-white/10 px-3 py-1.5 text-white/70">Selfie: {member.selfieStatus || "none"}</span>
+          <span className={`rounded-full border px-3 py-1.5 ${member.profileActive ? "border-emerald-400/20 text-emerald-200" : "border-amber-400/20 text-amber-200"}`}>{member.profileActive ? "Profile active" : "Profile inactive"}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/45">
+        <span>Phone verified: {member.phoneVerified ? "Yes" : "No"}</span>
+        <span>Institution verified: {member.institutionVerified ? "Yes" : "No"}</span>
+        <span>Joined: {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : "Unknown"}</span>
+        <span>Last active: {member.lastActive ? new Date(member.lastActive).toLocaleString() : "Unknown"}</span>
+      </div>
+      <button type="button" onClick={() => void toggleDetails()} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-white/75 transition hover:bg-white/[0.06]">
+        {expanded ? "Hide account history" : "Open member record"}
+        <ChevronRight className={`h-4 w-4 transition ${expanded ? "rotate-90" : ""}`} />
+      </button>
+      {expanded && (
+        <div className="grid gap-4 border-t border-white/[0.07] pt-4 lg:grid-cols-2">
+          {loading ? <p className="text-sm text-white/45">Loading member history…</p> : error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : details && (
+            <>
+              <section className="rounded-2xl border border-white/[0.08] p-4">
+                <h4 className="text-sm font-bold">Verification and admin history</h4>
+                {details.audit.length ? <ol className="mt-3 space-y-3">{details.audit.map((entry) => (
+                  <li key={entry.id} className="border-l-2 border-[#C9A84C]/50 pl-3">
+                    <p className="text-xs font-semibold text-white/80">{entry.action.replaceAll("_", " ")}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-white/60">{entry.reason}</p>
+                    <p className="mt-1 text-[11px] text-white/35">{new Date(entry.createdAt).toLocaleString()} · Admin {entry.actorId}</p>
+                  </li>
+                ))}</ol> : <p className="mt-3 text-sm text-white/40">No recorded admin decisions.</p>}
+              </section>
+              <section className="rounded-2xl border border-white/[0.08] p-4">
+                <h4 className="text-sm font-bold">Reports about this member</h4>
+                {details.reports.length ? <ol className="mt-3 space-y-3">{details.reports.map((report) => (
+                  <li key={report.id} className="border-l-2 border-amber-300/40 pl-3">
+                    <div className="flex flex-wrap justify-between gap-2"><strong className="text-xs text-white/80">{report.reason}</strong><span className="text-[11px] text-white/40">{report.status}</span></div>
+                    {report.details && <p className="mt-1 whitespace-pre-wrap text-sm text-white/55">{report.details}</p>}
+                    <p className="mt-1 text-[11px] text-white/35">{new Date(report.createdAt).toLocaleString()}</p>
+                  </li>
+                ))}</ol> : <p className="mt-3 text-sm text-white/40">No reports are recorded for this member.</p>}
+              </section>
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
