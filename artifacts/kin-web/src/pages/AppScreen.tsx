@@ -229,6 +229,7 @@ const SAMPLE_PROFILES: Candidate[] = [
 ];
 
 import { KinnLogo } from '@/components/KinnLogo';
+import { WebNotificationSetup } from '@/components/WebNotificationSetup';
 
 export default function AppScreen() {
   const [, setLocation] = useLocation();
@@ -1153,6 +1154,23 @@ export default function AppScreen() {
       setSelectedMatch({ id: matchId });
     }
   }
+
+  // Open the conversation targeted by a Web Push notification. Remove the
+  // one-shot query parameter first so refreshes do not reopen the same chat.
+  useEffect(() => {
+    if (!token || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const matchId = params.get('matchId');
+    if (!matchId) return;
+    params.delete('matchId');
+    const query = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    );
+    void handleOpenMatchById(matchId);
+  }, [token]);
 
   function handleStartReply(msg: WebChatMessage) {
     setEditingMessage(null);
@@ -3178,6 +3196,7 @@ export default function AppScreen() {
 
   return (
     <div className="flex-1 flex flex-col justify-between bg-[#101010] text-[#F7F5EF] select-none relative overflow-hidden">
+      <WebNotificationSetup />
       {/* App Top Bar (hidden during active chat so chat header sits at top: 0) */}
       {!(activeTab === 'matches' && selectedMatch) && (
         <div className="px-4 h-[52px] border-b border-[#353535] flex items-center justify-between bg-[#101010]/95 z-20 shrink-0">

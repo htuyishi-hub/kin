@@ -64,6 +64,43 @@ export async function getVoiceSignedUrl(
   return null;
 }
 
+
+/** Resolve a private chat voice-note path (not a profile voice-intro path). */
+export async function getChatVoiceSignedUrl(
+  path: string,
+  accessToken: string | null | undefined,
+  forceRefresh = false,
+): Promise<string | null> {
+  if (!path) return null;
+  if (path.startsWith("https://") || path.startsWith("http://")) return path;
+  if (!accessToken) return null;
+
+  const cacheKey = `chat:${path}`;
+  const cached = voiceSignedUrlCache.get(cacheKey);
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.url;
+
+  try {
+    const response = await fetch(
+      `${API_URL}/api/media/chat-voice/url?path=${encodeURIComponent(path)}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!response.ok) {
+      voiceSignedUrlCache.delete(cacheKey);
+      return null;
+    }
+    const data = await response.json();
+    if (typeof data?.url !== "string" || !data.url) return null;
+    voiceSignedUrlCache.set(cacheKey, {
+      url: data.url,
+      expiresAt: Date.now() + Math.max(30, (data.expiresIn || 300) - 30) * 1000,
+    });
+    return data.url;
+  } catch (error) {
+    console.warn("[getChatVoiceSignedUrl] Failed to fetch chat voice URL:", error);
+    return null;
+  }
+}
+
 export function resolveAudioUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("http://") || path.startsWith("https://")) {

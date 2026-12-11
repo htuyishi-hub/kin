@@ -7,9 +7,13 @@ import {
   interestsTable,
   passesTable,
   matchesTable,
+  hiddenProfilesTable,
+  reportsTable,
+  blockedContactsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
+import { normalizePhoneNumber } from "./contacts.js";
 
 const router = Router();
 
@@ -229,6 +233,87 @@ router.post("/likes/instant-match", requireAuth, async (req, res) => {
     .returning();
 
   res.json({ success: true, matchId: created!.id });
+});
+
+// GET /likes/discover-previews — non-actionable cards for existing relationships.
+router.get("/likes/discover-previews", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+
+  const [sentLikes, myMatches, hiddenByMe, hiddenMe, reported, myProfile, blockedRows] = await Promise.all([
+    db.select({ id: interestsTable.toUser }).from(interestsTable).where(eq(interestsTable.fromUser, userId)),
+    db.select({ userA: matchesTable.userA, userB: matchesTable.userB }).from(matchesTable)
+      .where(and(or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)), inArray(matchesTable.status, ["active", "expired"]))),
+    db.select({ id: hiddenProfilesTable.hiddenUserId }).from(hiddenProfilesTable).where(eq(hiddenProfilesTable.userId, userId)),
+    db.select({ id: hiddenProfilesTable.userId }).from(hiddenProfilesTable).where(eq(hiddenProfilesTable.hiddenUserId, userId)),
+    db.select({ id: reportsTable.reportedId }).from(reportsTable)
+      .where(eq(reportsTable.status, "confirmed")),
+    db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
+    db.select({ blockedPhone: blockedContactsTable.blockedPhone }).from(blockedContactsTable).where(eq(blockedContactsTable.userId, userId)),
+  ]);
+
+  const likedIds = new Set(sentLikes.map((x) => x.id));
+  const matchIds = new Set(myMatches.map((m) => m.userA === userId ? m.userB : m.userA));
+  const hiddenIds = new Set([...hiddenByMe.map((x) => x.id), ...hiddenMe.map((x) => x.id), ...reported.map((x) => x.id)]);
+  const allIds = [...new Set([...likedIds, ...matchIds])].filter((id) => !hiddenIds.has(id) && id !== userId);
+
+  if (allIds.length === 0) {
+    res.json({ previews: [] });
+    return;
+  }
+
+  const blockedPhones = new Set(blockedRows.map((row) => normalizePhoneNumber(row.blockedPhone)));
+  const viewerPhone = myProfile[0]?.phoneNumber ? normalizePhoneNumber(myProfile[0].phoneNumber) : "";
+  const blockedMeRows = viewerPhone
+    ? await db.select({ userId: blockedContactsTable.userId }).from(blockedContactsTable).where(eq(blockedContactsTable.blockedPhone, viewerPhone))
+    : [];
+  const blockedMeIds = new Set(blockedMeRows.map((row) => row.userId));
+
+  const people = await db.select().from(profilesTable).where(and(
+    inArray(profilesTable.id, allIds),
+    eq(profilesTable.onboardingComplete, true),
+    or(eq(profilesTable.profileActive, true), isNull(profilesTable.profileActive)),
+    or(eq(profilesTable.hideFromPeople, false), isNull(profilesTable.hideFromPeople)),
+  ));
+  if (people.length === 0) {
+    res.json({ previews: [] });
+    return;
+  }
+
+  const safePeople = people.filter((p) => !blockedMeIds.has(p.id) && !(p.phoneNumber && blockedPhones.has(normalizePhoneNumber(p.phoneNumber))));
+  if (safePeople.length === 0) { res.json({ previews: [] }); return; }
+  const ids = safePeople.map((p) => p.id);
+  const photoRows = await db.select({
+    userId: profilePhotosTable.userId,
+    publicUrl: profilePhotosTable.publicUrl,
+    storagePath: profilePhotosTable.storagePath,
+  }).from(profilePhotosTable).where(inArray(profilePhotosTable.userId, ids))
+    .orderBy(desc(profilePhotosTable.isPrimary), asc(profilePhotosTable.sortOrder));
+
+  const photoMap = new Map<string, string>();
+  const storage = getStorageAdmin();
+  for (const photo of photoRows) {
+    if (photoMap.has(photo.userId)) continue;
+    let url: string | null = null;
+    if (storage && photo.storagePath) {
+      const { data } = await storage.storage.from("profile-photos").createSignedUrl(photo.storagePath, 300);
+      url = data?.signedUrl ?? null;
+    } else if (!photo.storagePath && photo.publicUrl) {
+      url = photo.publicUrl;
+    }
+    if (url) photoMap.set(photo.userId, url);
+  }
+
+  const previews = safePeople.filter((p) => photoMap.has(p.id)).map((p) => ({
+    id: p.id,
+    displayName: p.fullName?.trim().split(" ")[0] ?? "Member",
+    age: p.dateOfBirth ? calculateAge(p.dateOfBirth) : null,
+    photoUrl: photoMap.get(p.id) ?? null,
+    relationship: matchIds.has(p.id) ? "connected" : "liked",
+    // These are informational previews only: no swipe/request actions are offered.
+    canSwipe: false,
+    canSendRequest: false,
+  }));
+  res.json({ previews });
 });
 
 export default router;

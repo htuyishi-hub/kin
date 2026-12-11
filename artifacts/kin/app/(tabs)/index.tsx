@@ -10,6 +10,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
+  Image,
   Modal,
   Platform,
   StyleSheet,
@@ -36,6 +37,7 @@ export default function DiscoverScreen() {
   const [filtersVisible, setFiltersVisible] = useState(false);
     const [languageFilter, setLanguageFilter] = useState("");
   const [interestFilter, setInterestFilter] = useState("");
+  const [relationshipPreviews, setRelationshipPreviews] = useState<Array<{ id: string; displayName: string; age: number | null; photoUrl: string; relationship: "liked" | "connected" }>>([]);
 
   const apiBaseUrl =
     process.env.EXPO_PUBLIC_API_URL ??
@@ -64,6 +66,29 @@ export default function DiscoverScreen() {
       active = false;
       clearInterval(interval);
     };
+  }, [apiBaseUrl, token]);
+
+  useEffect(() => {
+    if (!token) {
+      setRelationshipPreviews([]);
+      return;
+    }
+    let active = true;
+    const loadPreviews = async () => {
+      try {
+        const response = await fetch(`${apiBaseUrl}/api/likes/discover-previews`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active) setRelationshipPreviews(Array.isArray(data?.previews) ? data.previews : []);
+      } catch {
+        // Keep Discover usable if the optional preview request is offline.
+      }
+    };
+    void loadPreviews();
+    const interval = setInterval(() => void loadPreviews(), 60_000);
+    return () => { active = false; clearInterval(interval); };
   }, [apiBaseUrl, token]);
 
   const { data: myProfile, refetch: refetchMyProfile } = useGetMe();
@@ -476,6 +501,25 @@ export default function DiscoverScreen() {
                   </Text>
                 </TouchableOpacity>
               )}
+            </View>
+          )}
+          {relationshipPreviews.length > 0 && (
+            <View style={{ marginHorizontal: 16, marginBottom: 14, gap: 10 }}>
+              <View style={{ gap: 3 }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 19 }}>Your connections & likes</Text>
+                <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 11 }}>A preview of people already in your KINN journey. These cards cannot be swiped or liked again.</Text>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                {relationshipPreviews.slice(0, 6).map((person) => (
+                  <View key={person.id} style={{ width: "31%", minWidth: 92, borderRadius: 13, overflow: "hidden", backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)" }}>
+                    <Image source={{ uri: person.photoUrl }} style={{ width: "100%", height: 112, backgroundColor: Colors.ink }} resizeMode="cover" />
+                    <View style={{ padding: 7, gap: 3 }}>
+                      <Text numberOfLines={1} style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>{person.displayName}{person.age ? `, ${person.age}` : ""}</Text>
+                      <Text style={{ color: Colors.gold, fontFamily: "Inter_600SemiBold", fontSize: 9 }}>{person.relationship === "connected" ? "CONNECTED" : "YOU LIKED"}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
             </View>
           )}
           <TeaserSwipeDeck

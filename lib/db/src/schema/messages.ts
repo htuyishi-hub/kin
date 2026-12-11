@@ -1,4 +1,4 @@
-import { pgTable, text, smallint, boolean, uuid, timestamp, index, integer, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, smallint, boolean, uuid, timestamp, index, uniqueIndex, integer, jsonb } from "drizzle-orm/pg-core";
 import { profilesTable } from "./profiles";
 import { matchesTable } from "./matching";
 import { promptDefinitionsTable } from "./prompts";
@@ -7,6 +7,8 @@ export const messagesTable = pgTable("messages", {
   id: uuid("id").primaryKey().defaultRandom(),
   matchId: uuid("match_id").notNull().references(() => matchesTable.id, { onDelete: "cascade" }),
   senderId: uuid("sender_id").notNull().references(() => profilesTable.id, { onDelete: "cascade" }),
+  // Stable client-generated key reused across retries to prevent duplicate messages.
+  clientMessageId: text("client_message_id"),
   content: text("content").notNull(),
   phase: smallint("phase").default(1).notNull(),
   promptKey: text("prompt_key").references(() => promptDefinitionsTable.key),
@@ -25,6 +27,7 @@ export const messagesTable = pgTable("messages", {
   index("messages_match_id_idx").on(table.matchId),
   index("messages_match_created_idx").on(table.matchId, table.createdAt),
   index("messages_reply_to_id_idx").on(table.replyToId),
+  uniqueIndex("messages_sender_match_client_id_uidx").on(table.senderId, table.matchId, table.clientMessageId),
 ]);
 
 export const chatGiftsTable = pgTable("chat_gifts", {

@@ -5,6 +5,7 @@ import {
   useMarkPhaseComplete,
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
+import * as FileSystem from "expo-file-system";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,7 +39,7 @@ function formatShortName(fullName: string | null | undefined): string {
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState, RecordingPresets, AudioModule } from "expo-audio";
-import { getVoiceSignedUrl } from "@/services/voiceIntroService";
+import { getChatVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 
@@ -165,10 +166,12 @@ function MatchVoicePlayer({
   path,
   durationMs,
   colors,
+  token,
 }: {
   path: string;
   durationMs?: number | null;
   colors: any;
+  token: string | null;
 }) {
   const { t } = useTranslation();
   const [audioUri, setAudioUri] = useState<string | null>(() => {
@@ -176,39 +179,57 @@ function MatchVoicePlayer({
     return null;
   });
 
-  const loadVoice = async (forceRefresh = false) => {
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const loadedUriRef = useRef<string | null>(null);
+  const loadVoice = async (forceRefresh = false): Promise<string | null> => {
     if (path.startsWith("http://") || path.startsWith("https://")) {
       setAudioUri(path);
-      return;
+      return path;
     }
-    const signed = await getVoiceSignedUrl(path, forceRefresh);
+    const signed = await getChatVoiceSignedUrl(path, token, forceRefresh);
     if (signed) setAudioUri(signed);
+    return signed;
   };
 
-  useEffect(() => {
-    loadVoice();
-  }, [path]);
-
-  const player = useAudioPlayer(audioUri ? { uri: audioUri } : null);
+  const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const isPlaying = status.playing;
   const waveform = useMemo(() => makeVoiceWaveform(path), [path]);
   const playbackProgress = status.duration > 0 ? Math.min(1, status.currentTime / status.duration) : 0;
 
+  useEffect(() => {
+    let active = true;
+    loadVoice().then((uri) => {
+      if (!active || !uri || loadedUriRef.current === uri) return;
+      player.replace({ uri });
+      loadedUriRef.current = uri;
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [path, player, token]);
+
   const togglePlay = async () => {
-    if (!audioUri) {
-      await loadVoice(true);
-    }
-    if (!player) return;
     if (isPlaying) {
       player.pause();
       if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
-    } else {
+      return;
+    }
+    setIsLoadingAudio(true);
+    try {
+      await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      let uri = audioUri;
+      if (!uri) uri = await loadVoice(true);
+      if (!uri) return;
+      if (loadedUriRef.current !== uri) {
+        await player.replace({ uri });
+        loadedUriRef.current = uri;
+      }
       if (activeMatchVoicePlayer && activeMatchVoicePlayer !== player) {
         activeMatchVoicePlayer.pause();
       }
       activeMatchVoicePlayer = player;
       player.play();
+    } finally {
+      setIsLoadingAudio(false);
     }
   };
 
@@ -218,7 +239,7 @@ function MatchVoicePlayer({
       onPress={togglePlay}
       activeOpacity={0.8}
     >
-      <Feather name={isPlaying ? "pause" : "play"} size={13} color={colors.primary} />
+      {isLoadingAudio ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name={isPlaying ? "pause" : "play"} size={13} color={colors.primary} />}
       <View style={{ flexDirection: "row", alignItems: "center", height: 24, gap: 2, flex: 1 }}>
         {waveform.map((height, index) => (
           <View key={index} style={{ width: 2, height, borderRadius: 2, backgroundColor: index / waveform.length <= playbackProgress ? colors.primary : colors.mutedForeground, opacity: index / waveform.length <= playbackProgress ? 1 : 0.65 }} />
@@ -297,8 +318,12 @@ function useMatchWebSocket(
                 ws.send(JSON.stringify({ type: "delivered", matchId }));
               }
             }
-          } else if (msg.type === "typing" && msg.matchId === matchId && msg.userId !== userId) {
-            onTyping?.(msg.userId);
+          } else if (
+            (msg.type === "typing" || msg.type === "typing_stop") &&
+            msg.matchId === matchId &&
+            msg.userId !== userId
+          ) {
+            onTyping?.(msg.type === "typing" ? msg.userId : "");
           } else if (msg.type === "messages_delivered" && msg.matchId === matchId) {
             queryClient.setQueryData<MessageItem[]>(
               ["getMessages", matchId],
@@ -711,22 +736,40 @@ export default function MatchScreen() {
     if (!token || !pendingVoiceUri || isSendingVoice) return;
     setIsSendingVoice(true);
     try {
+      // Expo web recordings are WebM; native recordings use the M4A preset.
+      // Keep the storage extension and upload MIME type aligned so both browsers
+      // and native players can decode the file correctly.
+      const voiceExt = Platform.OS === "web" ? "webm" : "m4a";
+      const voiceMimeType = voiceExt === "webm" ? "audio/webm" : "audio/mp4";
       const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
+        body: JSON.stringify({ matchId: String(matchId), ext: voiceExt }),
       });
       if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
       const { uploadUrl, path } = await uploadRes.json();
       if (typeof uploadUrl !== "string" || typeof path !== "string") throw new Error("VOICE_UPLOAD_URL_INVALID");
 
-      const fileResponse = await fetch(pendingVoiceUri);
-      if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
-      const fileBlob = await fileResponse.blob();
+      // Browser recordings are Blob URLs; native recordings are local file://
+      // URIs, which must be read through Expo FileSystem before upload.
+      let voiceFileBody: Blob | ArrayBuffer;
+      if (Platform.OS === "web") {
+        const fileResponse = await fetch(pendingVoiceUri);
+        if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
+        voiceFileBody = await fileResponse.blob();
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(pendingVoiceUri, {
+          encoding: "base64",
+        });
+        const bytes = Uint8Array.from(
+          atob(base64).split("").map((character) => character.charCodeAt(0)),
+        );
+        voiceFileBody = bytes.buffer as ArrayBuffer;
+      }
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": "audio/mp4" },
-        body: fileBlob,
+        headers: { "Content-Type": voiceMimeType },
+        body: voiceFileBody,
       });
       if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
 
@@ -822,11 +865,14 @@ export default function MatchScreen() {
   }, [isNearBottom]);
 
   const handleTypingEvent = useCallback((typingUserId: string) => {
-    if (typingUserId !== userId) {
-      setIsOtherTyping(true);
-      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = setTimeout(() => setIsOtherTyping(false), 3500);
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    if (!typingUserId || typingUserId === userId) {
+      setIsOtherTyping(false);
+      return;
     }
+    setIsOtherTyping(true);
+    // Expire stale typing state even if the peer disconnects before sending stop.
+    typingTimerRef.current = setTimeout(() => setIsOtherTyping(false), 3500);
   }, [userId]);
 
   const { isConnected, sendWsMessage } = useMatchWebSocket(
@@ -976,6 +1022,9 @@ export default function MatchScreen() {
         },
         body: JSON.stringify({
           content: encrypted,
+          // Reuse the optimistic message ID for every retry so a timeout cannot
+          // create a duplicate if the server saved the first attempt.
+          clientMessageId: localId,
           replyToId: currentReply?.id ?? null,
           ...(isOpeningStage ? { promptKey: "opening_message" } : {}),
         }),
@@ -1002,6 +1051,7 @@ export default function MatchScreen() {
             : m
         )
       );
+      sendWsMessage({ type: "typing_stop", matchId: String(matchId) });
       refetchMessages();
     } catch {
       setOptimisticMessages((prev) =>
@@ -1357,7 +1407,7 @@ export default function MatchScreen() {
                         </Text>
                       </View>
                     ) : item.message.mediaType === "voice" && item.message.mediaUrl ? (
-                      <MatchVoicePlayer path={item.message.mediaUrl} colors={colors} />
+                      <MatchVoicePlayer path={item.message.mediaUrl} colors={colors} token={token} />
                     ) : item.message.mediaType === "date_invite" && item.message.gameData ? (
                       (() => {
                         const status = item.message.gameData.answers?.status || "pending";
@@ -1596,10 +1646,10 @@ export default function MatchScreen() {
         {isOpeningStage && !myOpeningMessageSent && (
           <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
             <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12, marginBottom: 3 }}>
-              {openingMessages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
+              {messages.length === 0 ? t("matches.startConversation") : t("matches.yourTurnToOpen")}
             </Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>
-              {openingMessages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
+              {messages.length === 0 ? t("matches.openingMessageHint") : t("matches.openingReplyHint")}
             </Text>
           </View>
         )}
@@ -1780,12 +1830,17 @@ export default function MatchScreen() {
                 value={content}
                 onChangeText={(text) => {
                   setContent(text);
+                  if (!text.trim()) {
+                    sendWsMessage({ type: "typing_stop", matchId: String(matchId) });
+                    return;
+                  }
                   const now = Date.now();
-                  if (now - lastTypingSentRef.current > 3000) {
+                  if (now - lastTypingSentRef.current > 1500) {
                     lastTypingSentRef.current = now;
                     sendWsMessage({ type: "typing", matchId: String(matchId) });
                   }
                 }}
+                onBlur={() => sendWsMessage({ type: "typing_stop", matchId: String(matchId) })}
                 multiline
                 maxLength={1000}
                 blurOnSubmit={false}

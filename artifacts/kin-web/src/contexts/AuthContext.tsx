@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { supabase } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
 import type { Session, User } from '@supabase/supabase-js';
 
 interface AuthContextValue {
@@ -142,6 +143,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [getDynamicToken]);
 
   const signOut = useCallback(async () => {
+    try {
+      // Detach this browser before clearing the session, so it cannot keep
+      // receiving private notifications for the account after logout.
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const pushSubscription = await registration?.pushManager.getSubscription();
+        if (pushSubscription) {
+          await apiFetch('/api/notifications/web-push/subscription', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: pushSubscription.endpoint }),
+          });
+          await pushSubscription.unsubscribe();
+        }
+      }
+    } catch {
+      // Logout must still complete if browser push cleanup is unavailable.
+    }
     try {
       await supabase.auth.signOut();
     } catch {
