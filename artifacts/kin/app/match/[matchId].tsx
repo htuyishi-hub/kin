@@ -1000,6 +1000,9 @@ export default function MatchScreen() {
         },
         body: JSON.stringify({
           content: encrypted,
+          // Reuse the optimistic message ID for every retry so a timeout cannot
+          // create a duplicate if the server saved the first attempt.
+          clientMessageId: localId,
           replyToId: currentReply?.id ?? null,
           ...(isOpeningStage ? { promptKey: "opening_message" } : {}),
         }),
