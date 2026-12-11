@@ -752,7 +752,7 @@ export default function MatchScreen() {
 
       // Browser recordings are Blob URLs; native recordings are local file://
       // URIs, which must be read through Expo FileSystem before upload.
-      let voiceFileBody: Blob | Uint8Array;
+      let voiceFileBody: Blob | ArrayBuffer;
       if (Platform.OS === "web") {
         const fileResponse = await fetch(pendingVoiceUri);
         if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
@@ -761,9 +761,10 @@ export default function MatchScreen() {
         const base64 = await FileSystem.readAsStringAsync(pendingVoiceUri, {
           encoding: "base64",
         });
-        voiceFileBody = Uint8Array.from(
+        const bytes = Uint8Array.from(
           atob(base64).split("").map((character) => character.charCodeAt(0)),
         );
+        voiceFileBody = bytes.buffer as ArrayBuffer;
       }
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
