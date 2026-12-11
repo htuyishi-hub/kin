@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
+  TextInput,
   FlatList,
   Image,
   Linking,
@@ -61,6 +63,9 @@ export default function AdmirersScreen() {
   const [loading, setLoading] = useState(true);
   const [unblurring, setUnblurring] = useState(false);
   const [matchingId, setMatchingId] = useState<string | null>(null);
+  const [followUpTarget, setFollowUpTarget] = useState<SentProposal | null>(null);
+  const [followUpMessage, setFollowUpMessage] = useState("");
+  const [sendingFollowUp, setSendingFollowUp] = useState(false);
 
   const [searchCount, setSearchCount] = useState(0);
   const [searchesUnmasked, setSearchesUnmasked] = useState(false);
@@ -241,6 +246,38 @@ export default function AdmirersScreen() {
       Alert.alert(t("errors.generic"));
     } finally {
       setUnblurring(false);
+    }
+  }
+
+  async function handleSendFollowUp() {
+    if (!token || !followUpTarget || followUpMessage.trim().length < 2) return;
+    setSendingFollowUp(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/requests/follow-up`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ toUserId: followUpTarget.id, message: followUpMessage.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const messages: Record<string, string> = {
+          REQUEST_ALREADY_PENDING: "Your earlier request is still waiting for a response.",
+          ALREADY_MATCHED: "You are already connected with this person.",
+          REQUEST_DAILY_LIMIT: "You have reached today's request limit. Try again tomorrow.",
+          LIKE_REQUIRED: "You can send a follow-up to people you have liked.",
+        };
+        Alert.alert("Request not sent", messages[data.code] ?? data.message ?? "Please try again.");
+        return;
+      }
+      Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
+      setFollowUpTarget(null);
+      setFollowUpMessage("");
+      Alert.alert("Request sent", `Your message was sent to ${followUpTarget.firstName}.`);
+      await Promise.all([fetchAdmirers(), refetchRequests()]);
+    } catch {
+      Alert.alert("Connection error", "We couldn't send your request. Please try again.");
+    } finally {
+      setSendingFollowUp(false);
     }
   }
 
@@ -509,10 +546,8 @@ export default function AdmirersScreen() {
             {t("activity.sentProposals")}
           </Text>
           {sentProposals.map((proposal) => (
-            <TouchableOpacity
+            <View
               key={proposal.id}
-              onPress={() => proposal.matchId && router.push(`/match/${proposal.matchId}`)}
-              disabled={!proposal.matchId}
               style={{
                 backgroundColor: Colors.ink,
                 borderWidth: 1,
@@ -529,13 +564,26 @@ export default function AdmirersScreen() {
               ) : (
                 <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.inkRaised }} />
               )}
-              <Text style={{ flex: 1, color: Colors.bone, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>
-                {proposal.firstName}
-              </Text>
-              <Text style={{ color: proposal.status === "rejected" ? Colors.coral : Colors.boneDim, fontSize: 11 }}>
-                {getProposalStatusLabel(proposal.status)}
-              </Text>
-            </TouchableOpacity>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: Colors.bone, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>{proposal.firstName}</Text>
+                <Text style={{ color: proposal.status === "rejected" ? Colors.coral : Colors.boneDim, fontSize: 11, marginTop: 3 }}>
+                  {getProposalStatusLabel(proposal.status)}
+                </Text>
+              </View>
+              {proposal.matchId ? (
+                <TouchableOpacity onPress={() => router.push(`/match/${proposal.matchId}`)} style={{ backgroundColor: Colors.trust, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}>
+                  <Text style={{ color: Colors.bone, fontSize: 11, fontFamily: "Inter_700Bold" }}>Open chat</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={() => { setFollowUpTarget(proposal); setFollowUpMessage(""); }}
+                  style={{ backgroundColor: "rgba(201,168,76,0.14)", borderWidth: 1, borderColor: Colors.goldDim, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 5 }}
+                >
+                  <Feather name="message-circle" size={13} color={Colors.gold} />
+                  <Text style={{ color: Colors.gold, fontSize: 11, fontFamily: "Inter_700Bold" }}>Send again</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           ))}
         </View>
       )}
@@ -662,6 +710,27 @@ export default function AdmirersScreen() {
           </TouchableOpacity>
         </View>
       )}
+      <Modal visible={Boolean(followUpTarget)} transparent animationType="fade" onRequestClose={() => !sendingFollowUp && setFollowUpTarget(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "center", padding: 20 }}>
+          <View style={{ backgroundColor: Colors.ink, borderRadius: 18, borderWidth: 1, borderColor: Colors.goldDim, padding: 18 }}>
+            <Text style={{ color: Colors.gold, fontSize: 17, fontFamily: "Inter_700Bold" }}>Send another request</Text>
+            <Text style={{ color: Colors.boneDim, fontSize: 13, lineHeight: 19, marginTop: 7 }}>
+              Add a thoughtful message to {followUpTarget?.firstName}. They will see it with your request in Likes.
+            </Text>
+            <TextInput value={followUpMessage} onChangeText={setFollowUpMessage} placeholder="Write a short, respectful message..." placeholderTextColor={Colors.boneGhost} multiline maxLength={500} editable={!sendingFollowUp} textAlignVertical="top"
+              style={{ minHeight: 112, marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.divider, color: Colors.bone, backgroundColor: Colors.night, fontSize: 14 }} />
+            <Text style={{ color: Colors.boneDim, textAlign: "right", fontSize: 11, marginTop: 5 }}>{followUpMessage.length}/500</Text>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+              <TouchableOpacity onPress={() => setFollowUpTarget(null)} disabled={sendingFollowUp} style={{ flex: 1, padding: 12, borderRadius: 11, alignItems: "center", backgroundColor: Colors.inkRaised }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Inter_600SemiBold" }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSendFollowUp} disabled={sendingFollowUp || followUpMessage.trim().length < 2} style={{ flex: 1, padding: 12, borderRadius: 11, alignItems: "center", backgroundColor: Colors.gold, opacity: sendingFollowUp || followUpMessage.trim().length < 2 ? 0.55 : 1 }}>
+                {sendingFollowUp ? <ActivityIndicator color={Colors.night} /> : <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold" }}>Send request</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
