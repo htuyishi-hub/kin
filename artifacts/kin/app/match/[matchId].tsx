@@ -297,8 +297,12 @@ function useMatchWebSocket(
                 ws.send(JSON.stringify({ type: "delivered", matchId }));
               }
             }
-          } else if (msg.type === "typing" && msg.matchId === matchId && msg.userId !== userId) {
-            onTyping?.(msg.userId);
+          } else if (
+            (msg.type === "typing" || msg.type === "typing_stop") &&
+            msg.matchId === matchId &&
+            msg.userId !== userId
+          ) {
+            onTyping?.(msg.type === "typing" ? msg.userId : "");
           } else if (msg.type === "messages_delivered" && msg.matchId === matchId) {
             queryClient.setQueryData<MessageItem[]>(
               ["getMessages", matchId],
@@ -822,11 +826,14 @@ export default function MatchScreen() {
   }, [isNearBottom]);
 
   const handleTypingEvent = useCallback((typingUserId: string) => {
-    if (typingUserId !== userId) {
-      setIsOtherTyping(true);
-      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = setTimeout(() => setIsOtherTyping(false), 3500);
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    if (!typingUserId || typingUserId === userId) {
+      setIsOtherTyping(false);
+      return;
     }
+    setIsOtherTyping(true);
+    // Expire stale typing state even if the peer disconnects before sending stop.
+    typingTimerRef.current = setTimeout(() => setIsOtherTyping(false), 3500);
   }, [userId]);
 
   const { isConnected, sendWsMessage } = useMatchWebSocket(
@@ -1002,6 +1009,7 @@ export default function MatchScreen() {
             : m
         )
       );
+      sendWsMessage({ type: "typing_stop", matchId: String(matchId) });
       refetchMessages();
     } catch {
       setOptimisticMessages((prev) =>
@@ -1780,12 +1788,17 @@ export default function MatchScreen() {
                 value={content}
                 onChangeText={(text) => {
                   setContent(text);
+                  if (!text.trim()) {
+                    sendWsMessage({ type: "typing_stop", matchId: String(matchId) });
+                    return;
+                  }
                   const now = Date.now();
-                  if (now - lastTypingSentRef.current > 3000) {
+                  if (now - lastTypingSentRef.current > 1500) {
                     lastTypingSentRef.current = now;
                     sendWsMessage({ type: "typing", matchId: String(matchId) });
                   }
                 }}
+                onBlur={() => sendWsMessage({ type: "typing_stop", matchId: String(matchId) })}
                 multiline
                 maxLength={1000}
                 blurOnSubmit={false}
