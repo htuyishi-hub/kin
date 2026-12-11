@@ -657,7 +657,7 @@ function ReviewCard({
         </>
       )}
       {queue === "selfies" && (
-        <SelfieReviewWorkspace item={item} busy={busy} accessToken={session?.access_token ?? ""} onReview={onReview} />
+        <SelfieReviewWorkspace item={item} busy={busy} accessToken={accessToken} onReview={onReview} />
       )}
       {queue === "posts" && (
         <>
