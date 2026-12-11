@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, or, ne, sql, notExists, exists, count, inArray, asc } from "drizzle-orm";
+import { eq, and, or, ne, sql, notExists, exists, count, inArray, asc, desc } from "drizzle-orm";
 import {
   db,
   profilesTable,
@@ -123,6 +123,8 @@ router.get("/people", requireAuth, async (req, res) => {
   // - Candidate exposure cap: impressions < FEED_MAX_IMPRESSIONS OR viewer already viewed candidate today
   const conditions = [
     ne(profilesTable.id, userId),
+    // Only expose members who have at least one confirmed profile photo.
+    exists(db.select({ id: profilePhotosTable.id }).from(profilePhotosTable).where(eq(profilePhotosTable.userId, profilesTable.id))),
     // Strict opposite-gender matching for individual dating discovery.
     eq(profilesTable.gender, targetGender),
     // Respect one-way hidden-person choices from either side.
@@ -233,7 +235,7 @@ router.get("/people", requireAuth, async (req, res) => {
           })
           .from(profilePhotosTable)
           .where(inArray(profilePhotosTable.userId, candidateIds))
-          .orderBy(asc(profilePhotosTable.sortOrder))
+          .orderBy(desc(profilePhotosTable.isPrimary), asc(profilePhotosTable.sortOrder))
       : [];
 
   const admin = getStorageAdmin();
@@ -257,9 +259,12 @@ router.get("/people", requireAuth, async (req, res) => {
     }
   }
 
-  // 6. Record impressions for returned profiles
-  if (returnedCandidates.length > 0) {
-    const impressionValues = returnedCandidates.map((c) => ({
+  // Do not consume a discovery impression if a private photo cannot be signed.
+  const visibleCandidates = returnedCandidates.filter((candidate) => photoMap.has(candidate.id));
+
+  // 6. Record impressions only for profiles that can actually be displayed.
+  if (visibleCandidates.length > 0) {
+    const impressionValues = visibleCandidates.map((c) => ({
       profileId: c.id,
       viewerId: userId,
       viewDate: sql`CURRENT_DATE`,
@@ -277,7 +282,7 @@ router.get("/people", requireAuth, async (req, res) => {
 
   // 7. Strip private data: only first name, age, campus, faculty, city, tags, bio.
   // NEVER return hidden_tier, scores, full name, phone, email, or date of birth.
-  const people = returnedCandidates.map((c) => {
+  const people = visibleCandidates.map((c) => {
     const rawName = c.fullName?.trim() ?? "kinn Member";
     const firstName = rawName.split(" ")[0] ?? "Member";
     const age = c.dateOfBirth ? calculateAge(c.dateOfBirth) : null;
@@ -302,8 +307,8 @@ router.get("/people", requireAuth, async (req, res) => {
 
   res.json({
     people,
-    nextOffset: hasMore ? offset + people.length : null,
-    hasMore,
+    nextOffset: hasMore || visibleCandidates.length < returnedCandidates.length ? offset + returnedCandidates.length : null,
+    hasMore: hasMore || visibleCandidates.length < returnedCandidates.length,
     dailyLimitReached: newTotal >= PEOPLE_DAILY_LIMIT,
     totalViewedToday: newTotal,
   });
