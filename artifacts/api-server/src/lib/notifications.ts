@@ -48,8 +48,8 @@ function hmac(key: Buffer, value: Buffer): Buffer {
 }
 
 function hkdfExpand(prk: Buffer, info: Buffer, length: number): Buffer {
-  const blocks: Buffer[] = [];
-  let previous = Buffer.alloc(0);
+  const blocks: Buffer<ArrayBufferLike>[] = [];
+  let previous: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   for (let counter = 1; Buffer.concat(blocks).length < length; counter += 1) {
     previous = hmac(prk, Buffer.concat([previous, info, Buffer.from([counter])]));
     blocks.push(previous);
