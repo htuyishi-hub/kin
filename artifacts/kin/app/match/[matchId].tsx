@@ -38,7 +38,7 @@ function formatShortName(fullName: string | null | undefined): string {
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState, RecordingPresets, AudioModule } from "expo-audio";
-import { getVoiceSignedUrl } from "@/services/voiceIntroService";
+import { getChatVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 
@@ -165,10 +165,12 @@ function MatchVoicePlayer({
   path,
   durationMs,
   colors,
+  token,
 }: {
   path: string;
   durationMs?: number | null;
   colors: any;
+  token: string | null;
 }) {
   const { t } = useTranslation();
   const [audioUri, setAudioUri] = useState<string | null>(() => {
@@ -183,7 +185,7 @@ function MatchVoicePlayer({
       setAudioUri(path);
       return path;
     }
-    const signed = await getVoiceSignedUrl(path, forceRefresh);
+    const signed = await getChatVoiceSignedUrl(path, token, forceRefresh);
     if (signed) setAudioUri(signed);
     return signed;
   };
@@ -202,7 +204,7 @@ function MatchVoicePlayer({
       loadedUriRef.current = uri;
     }).catch(() => {});
     return () => { active = false; };
-  }, [path, player]);
+  }, [path, player, token]);
 
   const togglePlay = async () => {
     if (isPlaying) {
@@ -212,6 +214,7 @@ function MatchVoicePlayer({
     }
     setIsLoadingAudio(true);
     try {
+      await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       let uri = audioUri;
       if (!uri) uri = await loadVoice(true);
       if (!uri) return;
@@ -1385,7 +1388,7 @@ export default function MatchScreen() {
                         </Text>
                       </View>
                     ) : item.message.mediaType === "voice" && item.message.mediaUrl ? (
-                      <MatchVoicePlayer path={item.message.mediaUrl} colors={colors} />
+                      <MatchVoicePlayer path={item.message.mediaUrl} colors={colors} token={token} />
                     ) : item.message.mediaType === "date_invite" && item.message.gameData ? (
                       (() => {
                         const status = item.message.gameData.answers?.status || "pending";
