@@ -11,3 +11,4 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_push_subscriptions_user_endpoint
   ON push_subscriptions(user_id, endpoint);
+\nALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON TABLE push_subscriptions FROM anon, authenticated;\n
