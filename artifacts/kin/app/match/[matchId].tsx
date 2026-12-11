@@ -892,12 +892,9 @@ export default function MatchScreen() {
   });
 
   const phase = match?.conversationPhase ?? 1;
-  const openingMessages = (messages as any[]).filter((message) => message.promptKey === "opening_message");
-  const myOpeningMessageSent = openingMessages.some((message) => message.senderId === userId);
-  // Once our opener is saved, subsequent messages are normal chat messages;
-  // the other member's opener must not lock our composer.
-  const isOpeningStage = openingMessages.length < 2 && !myOpeningMessageSent &&
-    (!match?.firstMessageSent || openingMessages.length > 0);
+  // A mutual match opens a normal conversation immediately.
+  const myOpeningMessageSent = false;
+  const isOpeningStage = false;
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
     const raw = (textToSend ?? content).trim();
@@ -945,7 +942,7 @@ export default function MatchScreen() {
       content: raw,
       localPlaintext: raw,
       phase,
-      promptKey: isOpeningStage ? "opening_message" : null,
+      promptKey: null,
       isSystem: false,
       readAt: null,
       replyToId: currentReply?.id ?? null,
