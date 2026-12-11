@@ -5,6 +5,7 @@ import {
   useMarkPhaseComplete,
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
+import * as FileSystem from "expo-file-system";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -749,13 +750,25 @@ export default function MatchScreen() {
       const { uploadUrl, path } = await uploadRes.json();
       if (typeof uploadUrl !== "string" || typeof path !== "string") throw new Error("VOICE_UPLOAD_URL_INVALID");
 
-      const fileResponse = await fetch(pendingVoiceUri);
-      if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
-      const fileBlob = await fileResponse.blob();
+      // Browser recordings are Blob URLs; native recordings are local file://
+      // URIs, which must be read through Expo FileSystem before upload.
+      let voiceFileBody: Blob | Uint8Array;
+      if (Platform.OS === "web") {
+        const fileResponse = await fetch(pendingVoiceUri);
+        if (!fileResponse.ok) throw new Error("VOICE_FILE_READ_FAILED");
+        voiceFileBody = await fileResponse.blob();
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(pendingVoiceUri, {
+          encoding: "base64",
+        });
+        voiceFileBody = Uint8Array.from(
+          atob(base64).split("").map((character) => character.charCodeAt(0)),
+        );
+      }
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": voiceMimeType },
-        body: fileBlob,
+        body: voiceFileBody,
       });
       if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
 
