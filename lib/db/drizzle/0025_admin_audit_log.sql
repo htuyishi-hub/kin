@@ -12,3 +12,7 @@ CREATE INDEX IF NOT EXISTS admin_audit_log_created_at_idx
   ON public.admin_audit_log (created_at DESC);
 CREATE INDEX IF NOT EXISTS admin_audit_log_subject_user_idx
   ON public.admin_audit_log (subject_user_id, created_at DESC);
+
+-- Audit history is only available through the authenticated admin API.
+ALTER TABLE public.admin_audit_log ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.admin_audit_log FROM PUBLIC, anon, authenticated;
