@@ -196,6 +196,10 @@ router.post("/admin/members/:userId/status", requireAuth, async (req, res) => {
   }
 
   const userId = String(req.params.userId);
+  if (isAdmin(userId)) {
+    res.status(403).json({ error: "admin_account_protected" });
+    return;
+  }
   const { decision, reason } = req.body as { decision?: string; reason?: string };
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
