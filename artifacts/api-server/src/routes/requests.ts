@@ -8,6 +8,7 @@ import {
   profilePhotosTable,
   talkRequestsTable,
   hiddenProfilesTable,
+  interestsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
@@ -335,8 +336,7 @@ router.post("/requests/follow-up", requireAuth, async (req, res) => {
   const [viewer, recipient, existingLike, existingMatch, pending] = await Promise.all([
     db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
     db.select().from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
-    db.select({ id: profilesTable.id }).from(profilesTable)
-      .innerJoin(interestsTable, eq(interestsTable.toUser, profilesTable.id))
+    db.select({ id: interestsTable.id }).from(interestsTable)
       .where(and(eq(interestsTable.fromUser, userId), eq(interestsTable.toUser, toUserId))).limit(1),
     db.select({ id: matchesTable.id }).from(matchesTable).where(or(
       and(eq(matchesTable.userA, userId), eq(matchesTable.userB, toUserId)),
