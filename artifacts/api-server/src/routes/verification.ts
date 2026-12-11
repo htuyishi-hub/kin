@@ -4,6 +4,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { db, profilePhotosTable, profilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
+import { adminAuditTable } from "@workspace/db";
 
 const router = Router();
 
@@ -224,9 +225,14 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
     return;
   }
 
-  const decision = (req.body as { decision?: string }).decision;
-  if (decision !== "approve" && decision !== "reject") {
-    res.status(400).json({ error: "invalid_decision" });
+  const { decision, reviewNote } = req.body as { decision?: string; reviewNote?: string };
+  if (
+    (decision !== "approve" && decision !== "reject") ||
+    typeof reviewNote !== "string" ||
+    reviewNote.trim().length < 3 ||
+    reviewNote.trim().length > 1000
+  ) {
+    res.status(400).json({ error: "invalid_review", message: "A review reason between 3 and 1000 characters is required." });
     return;
   }
 
@@ -264,6 +270,14 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
           },
     )
     .where(eq(profilesTable.id, profile.id));
+
+  await db.insert(adminAuditTable).values({
+    actorId: reviewerId,
+    subjectUserId: profile.id,
+    action: verified ? "selfie_verification_approved" : "selfie_verification_rejected",
+    reason: reviewNote.trim(),
+    details: { previousStatus: "pending", resultingStatus: verified ? "verified" : "rejected" },
+  });
 
   if (!verified) {
     const storage = getStorageAdmin();
