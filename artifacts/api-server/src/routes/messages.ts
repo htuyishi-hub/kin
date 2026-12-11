@@ -168,13 +168,14 @@ router.get("/matches/:matchId/messages", requireAuth, async (req, res) => {
 router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const { matchId } = req.params;
-  const { content, promptKey, replyToId, mediaType, mediaUrl, gameData } = req.body as {
+  const { content, promptKey, replyToId, mediaType, mediaUrl, gameData, clientMessageId } = req.body as {
     content?: string;
     promptKey?: string;
     replyToId?: string;
     mediaType?: string;
     mediaUrl?: string;
     gameData?: { question: string; answers: Record<string, string> } | null;
+    clientMessageId?: string;
   };
 
   if (!content || content.trim().length === 0) {
@@ -206,6 +207,29 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
   if (!match) {
     res.status(404).json({ error: "not_found", message: "Match not found" });
     return;
+  }
+
+  if (clientMessageId !== undefined && (
+    typeof clientMessageId !== "string" ||
+    clientMessageId.trim().length < 8 ||
+    clientMessageId.length > 128
+  )) {
+    res.status(400).json({ error: "bad_request", message: "clientMessageId must be 8–128 characters" });
+    return;
+  }
+
+  // A retry with the same client key returns the original message and never
+  // repeats broadcasts or push notifications.
+  if (clientMessageId) {
+    const [existing] = await db.select().from(messagesTable).where(and(
+      eq(messagesTable.matchId, String(matchId)),
+      eq(messagesTable.senderId, userId),
+      eq(messagesTable.clientMessageId, clientMessageId),
+    )).limit(1);
+    if (existing) {
+      res.status(200).json(mapMessage(existing, userId));
+      return;
+    }
   }
 
   // A mutual match is sufficient to start and continue chatting.
@@ -251,6 +275,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     .values({
       matchId: String(matchId),
       senderId: userId,
+      ...(clientMessageId ? { clientMessageId } : {}),
       content: (content ?? "").trim(),
       phase: phase as any,
       promptKey: promptKey ?? null,
@@ -260,7 +285,26 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       gameData: gameData ?? null,
       isSystem: false,
     })
+    .onConflictDoNothing()
     .returning();
+
+  // Two identical retries can arrive at the same time. The unique index
+  // chooses one winner; the other request returns that same persisted row.
+  if (!message && clientMessageId) {
+    const [existing] = await db.select().from(messagesTable).where(and(
+      eq(messagesTable.matchId, String(matchId)),
+      eq(messagesTable.senderId, userId),
+      eq(messagesTable.clientMessageId, clientMessageId),
+    )).limit(1);
+    if (existing) {
+      res.status(200).json(mapMessage(existing, userId));
+      return;
+    }
+  }
+  if (!message) {
+    res.status(409).json({ error: "message_conflict", message: "Message could not be saved; retry safely." });
+    return;
+  }
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const now = new Date();
@@ -299,7 +343,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
   ]);
 
   const replyMap = new Map<string, ReplyPreview>();
-  if (parentReply && message!.replyToId) {
+  if (parentReply && message.replyToId) {
     replyMap.set(message!.replyToId, parentReply);
   }
 
@@ -311,7 +355,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     profileA[0]?.readReceiptsEnabled && profileB[0]?.readReceiptsEnabled
   );
 
-  const mapped = mapMessage(message!, userId, bothReadReceiptsEnabled, replyMap);
+  const mapped = mapMessage(message, userId, bothReadReceiptsEnabled, replyMap);
 
   // Respond immediately
   res.status(201).json(mapped);
