@@ -12,6 +12,7 @@ import {
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 import { logger } from "../lib/logger.js";
+import { containsExternalLink } from "../lib/contentPolicy.js";
 
 const router = Router();
 
@@ -117,6 +118,7 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
   const pendingRows = await db
     .select({
       id: talkRequestsTable.id,
+      message: talkRequestsTable.message,
       senderId: talkRequestsTable.senderId,
       createdAt: talkRequestsTable.createdAt,
       senderFullName: profilesTable.fullName,
@@ -181,6 +183,7 @@ router.get("/requests/pending", requireAuth, async (req, res) => {
 
     return {
       id: r.id,
+      message: r.message ?? null,
       senderId: r.senderId,
       firstName,
       age,
@@ -313,6 +316,75 @@ router.post("/requests", requireAuth, async (req, res) => {
     success: true,
     requestId: inserted.id,
   });
+});
+
+// POST /requests/follow-up — Send a personal text with a renewed request to someone already liked.
+router.post("/requests/follow-up", requireAuth, async (req, res) => {
+  if (!isRequestsEnabled()) {
+    res.status(404).json({ code: "FEATURE_DISABLED", error: "feature_disabled", message: "Requests feature is disabled" });
+    return;
+  }
+  const userId = (req as AuthedRequest).userId;
+  const { toUserId, message } = req.body as { toUserId?: string; message?: string };
+  const cleanMessage = typeof message === "string" ? message.trim() : "";
+  if (!toUserId || toUserId === userId || cleanMessage.length < 2 || cleanMessage.length > 500 || containsExternalLink(cleanMessage)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_FOLLOW_UP", message: "Write a message between 2 and 500 characters. Links are not allowed." });
+    return;
+  }
+
+  const [viewer, recipient, existingLike, existingMatch, pending] = await Promise.all([
+    db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
+    db.select().from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
+    db.select({ id: profilesTable.id }).from(profilesTable)
+      .innerJoin(interestsTable, eq(interestsTable.toUser, profilesTable.id))
+      .where(and(eq(interestsTable.fromUser, userId), eq(interestsTable.toUser, toUserId))).limit(1),
+    db.select({ id: matchesTable.id }).from(matchesTable).where(or(
+      and(eq(matchesTable.userA, userId), eq(matchesTable.userB, toUserId)),
+      and(eq(matchesTable.userA, toUserId), eq(matchesTable.userB, userId))
+    )).limit(1),
+    db.select({ id: talkRequestsTable.id }).from(talkRequestsTable).where(and(
+      eq(talkRequestsTable.senderId, userId),
+      eq(talkRequestsTable.receiverId, toUserId),
+      eq(talkRequestsTable.status, "pending"),
+      sql`${talkRequestsTable.expiresAt} > now()`
+    )).limit(1),
+  ]);
+
+  if (!viewer[0] || !isActiveMember(viewer[0]) || !recipient[0] || !isActiveMember(recipient[0])) {
+    res.status(403).json({ error: "forbidden", code: "MEMBER_NOT_ELIGIBLE", message: "Both accounts must be active." });
+    return;
+  }
+  if (!existingLike[0]) {
+    res.status(403).json({ error: "forbidden", code: "LIKE_REQUIRED", message: "You can only send a follow-up to someone you have liked." });
+    return;
+  }
+  if (existingMatch[0]) {
+    res.status(409).json({ error: "conflict", code: "ALREADY_MATCHED", message: "You are already matched." });
+    return;
+  }
+  if (pending[0]) {
+    res.status(409).json({ error: "conflict", code: "REQUEST_ALREADY_PENDING", message: "Your request is still waiting for a response." });
+    return;
+  }
+
+  const REQUEST_DAILY_LIMIT = Number(process.env.REQUEST_DAILY_LIMIT ?? 5);
+  const [dailyCount] = await db.select({ count: count() }).from(talkRequestsTable).where(and(
+    eq(talkRequestsTable.senderId, userId),
+    sql`${talkRequestsTable.createdAt} >= CURRENT_DATE`
+  ));
+  if ((dailyCount?.count ?? 0) >= REQUEST_DAILY_LIMIT) {
+    res.status(429).json({ code: "REQUEST_DAILY_LIMIT", error: "rate_limited", message: "Daily request limit reached." });
+    return;
+  }
+
+  const [inserted] = await db.insert(talkRequestsTable).values({
+    senderId: userId,
+    receiverId: toUserId,
+    status: "pending",
+    message: cleanMessage,
+  }).returning({ id: talkRequestsTable.id });
+
+  res.status(201).json({ success: true, requestId: inserted.id });
 });
 
 // POST /requests/:requestId/accept — Accept "wants to talk" request and create match
