@@ -430,9 +430,9 @@ function App() {
 
           <section className="admin-stat-grid" aria-label="Platform overview">
             <article className="admin-stat-card"><div className="admin-stat-top"><span>Total members</span><UsersRound /></div><strong>{userAnalytics ? userAnalytics.totalUsers.toLocaleString() : "—"}</strong><small>Registered KINN accounts</small></article>
-            <article className="admin-stat-card"><div className="admin-stat-top"><span>Pending payments</span><CircleDollarSign /></div><strong>{queue === "payments" ? items.length : "—"}</strong><small>Open payment reviews when selected</small></article>
-            <article className="admin-stat-card"><div className="admin-stat-top"><span>Trust & safety</span><Fingerprint /></div><strong>{queue === "selfies" ? items.length : "—"}</strong><small>Verification reviews in current queue</small></article>
-            <article className="admin-stat-card"><div className="admin-stat-top"><span>Community reports</span><ShieldAlert /></div><strong>{queue === "reports" ? items.length : "—"}</strong><small>Reports in current queue</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Selected queue</span><CircleDollarSign /></div><strong>{items.length}</strong><small>{tabs.find((tab) => tab.key === queue)?.label} awaiting review</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Admin access</span><Fingerprint /></div><strong className="!text-2xl">Protected</strong><small>Server-verified administrator session</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Languages</span><ShieldAlert /></div><strong className="!text-2xl">EN / RW</strong><small>English and Kinyarwanda interface</small></article>
           </section>
 
           <UserGrowthPanel analytics={userAnalytics} loading={loadingAnalytics} error={analyticsError} onRefresh={() => void loadUserAnalytics()} />
