@@ -221,3 +221,11 @@ body { background: var(--admin-bg); }
   .verification-action-buttons { display:grid; grid-template-columns:1fr; }
   .verification-action-buttons button { width:100%; min-height:43px; }
 }
+
+
+.verification-note-label { display:flex; flex-wrap:wrap; justify-content:space-between; gap:7px; margin-top:17px; color:#e4e6e9; font-size:10px; font-weight:750; }
+.verification-note-label span { color:#d7b85c; font-size:9px; font-weight:600; }
+.verification-confirm textarea { display:block; width:100%; min-height:95px; margin-top:8px; padding:11px 12px; resize:vertical; border:1px solid #ffffff1b; border-radius:10px; outline:none; background:#0b1016; color:#f3f1eb; font:inherit; font-size:11px; line-height:1.6; }
+.verification-confirm textarea:focus { border-color:#d7b85c88; box-shadow:0 0 0 3px #d7b85c15; }
+.verification-confirm textarea::placeholder { color:#66717e; }
+.verification-note-footer { display:flex; justify-content:space-between; gap:8px; margin-top:6px; color:#737e8a; font-size:8px; }
