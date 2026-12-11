@@ -126,7 +126,6 @@ export function WebNotificationSetup() {
       setState((previous) => ({ ...previous, permission }));
       if (permission === "granted") {
         await inspectBrowserState();
-        setMessage(null);
       } else if (permission === "denied") {
         setMessage("Notifications are blocked. Enable them in your browser's site settings for KINN.");
       } else {
