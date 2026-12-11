@@ -91,9 +91,9 @@ router.get("/admin/members", requireAuth, async (req, res) => {
         ilike(profilesTable.fullName, `%${query}%`),
         ilike(profilesTable.email, `%${query}%`),
         ilike(profilesTable.phoneNumber, `%${query}%`),
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query)
-          ? eq(profilesTable.id, query)
-          : undefined,
+        ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query)
+          ? [eq(profilesTable.id, query)]
+          : []),
       )
     : undefined;
 
@@ -186,6 +186,54 @@ router.get("/admin/members/:userId", requireAuth, async (req, res) => {
   ]);
 
   res.json({ member, reports, audit });
+});
+
+router.post("/admin/members/:userId/status", requireAuth, async (req, res) => {
+  const reviewerId = (req as AuthedRequest).userId;
+  if (!isAdmin(reviewerId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const userId = String(req.params.userId);
+  const { decision, reason } = req.body as { decision?: string; reason?: string };
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+    (decision !== "suspend" && decision !== "restore") ||
+    typeof reason !== "string" ||
+    reason.trim().length < 3 ||
+    reason.trim().length > 1000
+  ) {
+    res.status(400).json({ error: "invalid_member_action" });
+    return;
+  }
+
+  const expectedStatus = decision === "suspend" ? "active" : "suspended";
+  const resultingStatus = decision === "suspend" ? "suspended" : "active";
+  const committed = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(profilesTable)
+      .set({ accountStatus: resultingStatus, profileActive: decision === "restore" })
+      .where(and(eq(profilesTable.id, userId), eq(profilesTable.accountStatus, expectedStatus)))
+      .returning({ id: profilesTable.id });
+    if (!updated) return false;
+
+    await tx.insert(adminAuditTable).values({
+      actorId: reviewerId,
+      subjectUserId: userId,
+      action: decision === "suspend" ? "member_suspended" : "member_restored",
+      reason: reason.trim(),
+      details: { previousStatus: expectedStatus, resultingStatus },
+    });
+    return true;
+  });
+
+  if (!committed) {
+    res.status(409).json({ error: "member_status_conflict", message: "Only active members can be suspended and only suspended members can be restored." });
+    return;
+  }
+
+  res.json({ success: true, userId, accountStatus: resultingStatus });
 });
 
 router.get("/admin/posts/pending", requireAuth, async (req, res) => {
