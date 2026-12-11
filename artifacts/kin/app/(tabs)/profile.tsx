@@ -799,7 +799,13 @@ export default function ProfileScreen() {
           }
         );
         setPhotoSlots(normalized);
-        setPrimaryPhotoUrl(normalized.find((photo) => photo.isPrimary)?.publicUrl ?? null);
+        // Keep the identity avatar populated when older uploads have no
+        // isPrimary flag: use the first available photo as a safe fallback.
+        setPrimaryPhotoUrl(
+          normalized.find((photo) => photo.isPrimary)?.publicUrl ??
+          normalized.find((photo) => photo.id && photo.publicUrl)?.publicUrl ??
+          null
+        );
       })
       .catch(() => {})
     return () => { active = false; };
@@ -872,7 +878,11 @@ export default function ProfileScreen() {
 
   const handlePhotoGridChange = (updated: PhotoSlot[]) => {
     setPhotoSlots(updated);
-    setPrimaryPhotoUrl(updated.find(s => s.isPrimary)?.publicUrl ?? null);
+    setPrimaryPhotoUrl(
+      updated.find(s => s.isPrimary)?.publicUrl ??
+      updated.find(s => s.id && s.publicUrl)?.publicUrl ??
+      null
+    );
   };
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
