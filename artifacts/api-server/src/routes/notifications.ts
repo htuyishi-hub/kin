@@ -15,6 +15,7 @@ import {
   datingGroupMatchesTable,
   datingGroupMembersTable,
   groupDirectChatRequestsTable,
+  pushSubscriptionsTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
@@ -327,6 +328,95 @@ router.post("/notifications/read", requireAuth, async (req, res) => {
     .set({ activityReadAt: readAt })
     .where(eq(profilesTable.id, userId));
   res.json({ success: true, readAt: readAt.toISOString() });
+});
+
+
+// Browser Web Push setup. Only known push-service origins are accepted so
+// authenticated users cannot turn this endpoint into a server-side request proxy.
+const ALLOWED_PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "fcm-xmpp.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "web.push.apple.com",
+  "wns.windows.com",
+];
+
+function isValidPushEndpoint(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      (ALLOWED_PUSH_HOSTS.includes(url.hostname) || ALLOWED_PUSH_HOSTS.some((host) => url.hostname.endsWith("." + host)));
+  } catch {
+    return false;
+  }
+}
+
+function isValidPushKey(value: unknown, minLength: number, maxLength: number): value is string {
+  return typeof value === "string" && value.length >= minLength && value.length <= maxLength &&
+    /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+// Public VAPID key is not a secret, but returning it through an authenticated
+// route keeps the browser setup tied to an active KINN account.
+router.get("/notifications/web-push/public-key", requireAuth, (_req, res) => {
+  const publicKey = process.env.WEB_PUSH_VAPID_PUBLIC_KEY;
+  if (!publicKey) {
+    res.status(503).json({ error: "push_not_configured", message: "Browser notifications are not configured yet." });
+    return;
+  }
+  res.json({ publicKey });
+});
+
+router.put("/notifications/web-push/subscription", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const { endpoint, keys } = req.body ?? {};
+  if (!isValidPushEndpoint(endpoint) ||
+      !keys || !isValidPushKey(keys.p256dh, 80, 120) ||
+      !isValidPushKey(keys.auth, 16, 64)) {
+    res.status(400).json({ error: "bad_request", message: "Invalid browser push subscription." });
+    return;
+  }
+
+  const [profile] = await db.select({ enabled: profilesTable.pushNotificationsEnabled })
+    .from(profilesTable).where(eq(profilesTable.id, userId)).limit(1);
+  if (!profile || !profile.enabled) {
+    res.status(403).json({ error: "push_disabled", message: "Push notifications are disabled for this account." });
+    return;
+  }
+
+  const [existing] = await db.select({ id: pushSubscriptionsTable.id, userId: pushSubscriptionsTable.userId })
+    .from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.endpoint, endpoint)).limit(1);
+  if (existing && existing.userId !== userId) {
+    res.status(409).json({ error: "subscription_in_use", message: "This browser subscription is linked to another account. Sign out there first." });
+    return;
+  }
+
+  const now = new Date();
+  if (existing) {
+    await db.update(pushSubscriptionsTable)
+      .set({ p256dh: keys.p256dh, auth: keys.auth, updatedAt: now })
+      .where(and(eq(pushSubscriptionsTable.id, existing.id), eq(pushSubscriptionsTable.userId, userId)));
+  } else {
+    await db.insert(pushSubscriptionsTable).values({
+      userId, endpoint, p256dh: keys.p256dh, auth: keys.auth, updatedAt: now,
+    });
+  }
+  res.json({ success: true });
+});
+
+router.delete("/notifications/web-push/subscription", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const endpoint = req.body?.endpoint;
+  if (!isValidPushEndpoint(endpoint)) {
+    res.status(400).json({ error: "bad_request", message: "A valid browser push endpoint is required." });
+    return;
+  }
+  await db.delete(pushSubscriptionsTable).where(and(
+    eq(pushSubscriptionsTable.userId, userId),
+    eq(pushSubscriptionsTable.endpoint, endpoint),
+  ));
+  res.json({ success: true });
 });
 
 export default router;
