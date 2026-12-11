@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { verifyTokenAsync } from "./jwt.js";
-import { db, messagesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
+import { db, messagesTable, profilesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
 import { eq, and, ne, isNull } from "drizzle-orm";
 
 const rooms = new Map<string, Set<WebSocket>>();
@@ -48,6 +48,13 @@ export function createWsServer(httpServer: Server) {
           try {
             const payload = await verifyTokenAsync(msg["token"]);
             authedUserId = payload.userId;
+            // A live authenticated app socket is a reliable activity signal.
+            // Refresh lastActive on reconnect so background-tab suspensions do
+            // not leave an otherwise active member incorrectly marked Away.
+            void db.update(profilesTable)
+              .set({ lastActive: new Date() })
+              .where(eq(profilesTable.id, authedUserId))
+              .catch(() => {});
             ws.send(JSON.stringify({ type: "authed", userId: authedUserId }));
           } catch {
             ws.send(JSON.stringify({ type: "error", message: "Invalid token" }));
