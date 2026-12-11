@@ -72,7 +72,7 @@ function vapidAuthorization(endpoint: string): { authorization: string; publicKe
     x: base64UrlEncode(publicBytes.subarray(1, 33)),
     y: base64UrlEncode(publicBytes.subarray(33, 65)),
     d: base64UrlEncode(rawPrivateKey),
-  };
+  } as const;
   const key = createPrivateKey({ key: jwk, format: "jwk" });
   const audience = new URL(endpoint).origin;
   const now = Math.floor(Date.now() / 1000);
