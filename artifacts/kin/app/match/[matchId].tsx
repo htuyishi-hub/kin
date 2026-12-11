@@ -893,8 +893,11 @@ export default function MatchScreen() {
 
   const phase = match?.conversationPhase ?? 1;
   const openingMessages = (messages as any[]).filter((message) => message.promptKey === "opening_message");
-  const isOpeningStage = openingMessages.length < 2 && (!match?.firstMessageSent || openingMessages.length > 0);
   const myOpeningMessageSent = openingMessages.some((message) => message.senderId === userId);
+  // Once our opener is saved, subsequent messages are normal chat messages;
+  // the other member's opener must not lock our composer.
+  const isOpeningStage = openingMessages.length < 2 && !myOpeningMessageSent &&
+    (!match?.firstMessageSent || openingMessages.length > 0);
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
     const raw = (textToSend ?? content).trim();
@@ -982,7 +985,14 @@ export default function MatchScreen() {
       });
 
       if (!res.ok) {
-        throw new Error("Failed to send message");
+        let reason = "Message could not be sent. Please try again.";
+        try {
+          const errorBody = await res.json();
+          reason = errorBody?.message || errorBody?.error || reason;
+        } catch {
+          // Keep the readable fallback when the server response is not JSON.
+        }
+        throw new Error(reason);
       }
 
       const savedMessage = await res.json();
