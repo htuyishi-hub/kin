@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const registration = await navigator.serviceWorker.getRegistration();
         const pushSubscription = await registration?.pushManager.getSubscription();
         if (pushSubscription) {
-          await apiFetch('/notifications/web-push/subscription', {
+          await apiFetch('/api/notifications/web-push/subscription', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ endpoint: pushSubscription.endpoint }),
