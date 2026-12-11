@@ -25,7 +25,7 @@ import {
 } from "@workspace/i18n";
 import { APP_NAME } from "./config";
 
-type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals";
+type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals" | "members";
 type AccessState = "loading" | "signed-out" | "checking" | "allowed" | "denied" | "error";
 type QueueItem = {
   id: string;
@@ -48,6 +48,26 @@ type QueueItem = {
   details?: string | null;
   explanation?: string;
   createdAt?: string;
+  email?: string | null;
+  accountStatus?: string | null;
+  profileActive?: boolean | null;
+  selfieStatus?: string | null;
+  phoneVerified?: boolean | null;
+  institutionVerified?: boolean | null;
+  lastActive?: string | null;
+};
+type MemberDetails = {
+  member: QueueItem & { profilePaused?: boolean; institution?: string | null; campus?: string | null };
+  reports: Array<{ id: string; reason: string; details: string | null; status: string; createdAt: string; resolvedAt: string | null }>;
+  audit: Array<{ id: string; actorId: string; action: string; reason: string; createdAt: string }>;
+};
+type AuditEntry = {
+  id: string;
+  actorId: string;
+  action: string;
+  reason: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
 };
 type UserAnalytics = {
   totalUsers: number;
@@ -61,6 +81,7 @@ const QUEUE_PATHS: Record<AdminQueue, string> = {
   posts: "/api/admin/posts/pending",
   reports: "/api/admin/reports",
   appeals: "/api/admin/account-appeals",
+  members: "/api/admin/members",
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -102,7 +123,7 @@ function LanguageToggle() {
           }`}
           aria-pressed={language === next}
         >
-          {t(next === "en" ? "settings.languageEn" : "settings.languageRw")}
+          {next.toUpperCase()}
         </button>
       ))}
     </div>
@@ -131,6 +152,8 @@ function App() {
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [queueError, setQueueError] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
+  const [appliedMemberSearch, setAppliedMemberSearch] = useState("");
   const [userAnalytics, setUserAnalytics] = useState<UserAnalytics | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
@@ -191,7 +214,8 @@ function App() {
     setLoadingQueue(true);
     setQueueError("");
     try {
-      const response = await fetch(`${API_BASE_URL}${QUEUE_PATHS[queue]}`, {
+      const memberQuery = queue === "members" && appliedMemberSearch ? `?q=${encodeURIComponent(appliedMemberSearch)}` : "";
+      const response = await fetch(`${API_BASE_URL}${QUEUE_PATHS[queue]}${memberQuery}`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       if (!response.ok) throw new Error(`Queue request failed (${response.status})`);
@@ -203,7 +227,7 @@ function App() {
     } finally {
       setLoadingQueue(false);
     }
-  }, [queue, session, t]);
+  }, [appliedMemberSearch, queue, session, t]);
 
   const loadUserAnalytics = useCallback(async () => {
     if (!session || !API_BASE_URL || analyticsRequestInFlight.current) return;
@@ -310,6 +334,7 @@ function App() {
     { key: "posts", label: t("admin.posts"), icon: <FileImage /> },
     { key: "reports", label: t("admin.reports"), icon: <ShieldAlert /> },
     { key: "appeals", label: t("admin.appeals"), icon: <UsersRound /> },
+    { key: "members", label: "Members", icon: <UsersRound /> },
   ];
 
   if (!HAS_CONFIG) {
@@ -387,116 +412,85 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#0d1117]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-4 sm:px-7">
-          <Header />
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs text-white/40">{t("admin.signedInAs")}</p>
-              <p className="max-w-56 truncate text-sm font-semibold text-white/80">{session?.user.email}</p>
-            </div>
-            <button type="button" onClick={() => void signOut()} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/75 transition hover:border-white/20 hover:text-white">
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("admin.signOut")}</span>
-            </button>
-          </div>
+    <div className="admin-app min-h-screen">
+      <aside className="admin-sidebar">
+        <div className="admin-brand">
+          <div className="admin-mark">k</div>
+          <div><strong>kinn</strong><span>ADMIN CONSOLE</span></div>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-10">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#C9A84C]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C9A84C]" />
-              {t("admin.operations")}
-            </p>
-            <h1 className="font-[Manrope] text-3xl font-extrabold tracking-tight sm:text-4xl">{t("admin.title")}</h1>
-          </div>
-          <button type="button" onClick={() => void loadQueue()} disabled={loadingQueue} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:bg-white/[0.07] disabled:opacity-50">
-            <RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} />
-            {t("admin.refresh")}
+        <div className="admin-workspace-label">WORKSPACE</div>
+        <nav className="admin-nav" aria-label="Admin sections">
+          <button type="button" className="admin-nav-item active" aria-current="page">
+            <Shield className="h-4 w-4" /> Overview
           </button>
-        </div>
-
-        <UserGrowthPanel
-          analytics={userAnalytics}
-          loading={loadingAnalytics}
-          error={analyticsError}
-          onRefresh={() => void loadUserAnalytics()}
-        />
-
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
           {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setQueue(tab.key)}
-              className={`flex min-h-24 flex-col items-start justify-between rounded-2xl border p-4 text-left transition ${
-                queue === tab.key
-                  ? "border-[#C9A84C]/60 bg-[#C9A84C]/10 text-[#E4C977]"
-                  : "border-white/[0.08] bg-white/[0.025] text-white/55 hover:border-white/20 hover:text-white/85"
-              }`}
-              aria-pressed={queue === tab.key}
-            >
-              <span className="flex w-full items-center justify-between">
-                <span className="[&>svg]:h-5 [&>svg]:w-5">{tab.icon}</span>
-                <ChevronRight className={`h-4 w-4 transition ${queue === tab.key ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0"}`} />
-              </span>
-              <span className="text-sm font-bold">{tab.label}</span>
+            <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={`admin-nav-item ${queue === tab.key ? "selected" : ""}`} aria-pressed={queue === tab.key}>
+              <span className="admin-nav-icon">{tab.icon}</span>
+              <span>{tab.label}</span>
+              <ChevronRight className="admin-nav-chevron h-4 w-4" />
             </button>
           ))}
-        </div>
-
-        <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#11161d]/80">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.05] text-[#C9A84C] [&>svg]:h-4 [&>svg]:w-4">
-                {tabs.find((tab) => tab.key === queue)?.icon}
-              </span>
-              <div>
-                <h2 className="font-bold">{tabs.find((tab) => tab.key === queue)?.label}</h2>
-                <p className="text-xs text-white/40">{loadingQueue ? t("admin.loading") : `${items.length}`}</p>
-              </div>
-            </div>
-            <LanguageToggle />
+        </nav>
+        <div className="admin-sidebar-bottom">
+          <div className="admin-secure"><Shield className="h-4 w-4" /><span>Protected admin session</span><i /></div>
+          <div className="admin-user">
+            <div className="admin-avatar">{session?.user.email?.slice(0,1).toUpperCase() || "A"}</div>
+            <div className="min-w-0 flex-1"><strong>Super Admin</strong><span>{session?.user.email}</span></div>
+            <button type="button" onClick={() => void signOut()} aria-label={t("admin.signOut")} title={t("admin.signOut")}><LogOut className="h-4 w-4" /></button>
           </div>
+        </div>
+      </aside>
 
-          {queueError && (
-            <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {queueError}
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <div><span className="admin-topbar-kicker">KINN / OPERATIONS</span><strong>Administration</strong></div>
+          <div className="admin-topbar-actions"><LanguageToggle /><span className="admin-topbar-email">{session?.user.email}</span><button type="button" onClick={() => void signOut()} className="admin-signout"><LogOut className="h-4 w-4" /><span>{t("admin.signOut")}</span></button></div>
+        </header>
+
+        <main className="admin-content">
+          <section className="admin-welcome">
+            <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
+            <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
+          </section>
+
+          <section className="admin-stat-grid" aria-label="Platform overview">
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Total members</span><UsersRound /></div><strong>{userAnalytics ? userAnalytics.totalUsers.toLocaleString() : "—"}</strong><small>Registered KINN accounts</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Selected queue</span><CircleDollarSign /></div><strong>{items.length}</strong><small>{queue === "members" ? "Member records found" : `${tabs.find((tab) => tab.key === queue)?.label} awaiting review`}</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Admin access</span><Fingerprint /></div><strong className="!text-2xl">Protected</strong><small>Server-verified administrator session</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Languages</span><ShieldAlert /></div><strong className="!text-2xl">EN / RW</strong><small>English and Kinyarwanda interface</small></article>
+          </section>
+
+          <UserGrowthPanel analytics={userAnalytics} loading={loadingAnalytics} error={analyticsError} onRefresh={() => void loadUserAnalytics()} />
+
+          <section className="admin-queue-section">
+            <div className="admin-section-heading"><div><div className="admin-eyebrow">REVIEW WORKSPACE</div><h2>Manage the community</h2><p>Review requests carefully and keep KINN safe and trusted.</p></div><span className="admin-live"><i /> SECURE WORKSPACE</span></div>
+            <div className="admin-queue-tabs">
+              {tabs.map((tab) => <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={queue === tab.key ? "active" : ""} aria-pressed={queue === tab.key}><span>{tab.icon}</span>{tab.label}<b>{queue === tab.key ? items.length : ""}</b></button>)}
             </div>
-          )}
-          {loadingQueue ? (
-            <Spinner label={t("admin.loading")} />
-          ) : items.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-white/30">
-                <Check className="h-5 w-5" />
-              </div>
-              <p className="font-semibold text-white/70">{t("admin.empty")}</p>
+            <div className="admin-queue-panel">
+              {queue === "members" && (
+                <form
+                  className="flex flex-col gap-2 border-b border-white/[0.07] p-4 sm:flex-row"
+                  onSubmit={(event) => { event.preventDefault(); setAppliedMemberSearch(memberSearch.trim()); }}
+                >
+                  <input
+                    value={memberSearch}
+                    onChange={(event) => setMemberSearch(event.target.value)}
+                    placeholder="Search by name, email, phone or member ID"
+                    aria-label="Search KINN members"
+                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0D1117] px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-[#C9A84C]/70"
+                  />
+                  <button type="submit" disabled={loadingQueue || (memberSearch.trim().length === 1)} className="rounded-xl bg-[#C9A84C] px-5 py-3 text-sm font-bold text-[#141414] disabled:opacity-40">Search members</button>
+                </form>
+              )}
+              <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : queue === "members" ? `${items.length} members shown · up to 50 results` : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
+              {queueError && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" />{queueError}</div>}
+              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
-          ) : (
-            <div className="divide-y divide-white/[0.07]">
-              {items.map((item) => (
-                <ReviewCard
-                  key={item.id}
-                  item={item}
-                  queue={queue}
-                  busy={workingId === item.id || workingId === item.userId}
-                  onApprovePayment={() => void approvePayment(item)}
-                  onReview={(endpoint, body) => void review(item, endpoint, body)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-        <footer className="mt-6 flex items-center justify-center gap-2 text-xs text-white/30">
-          <Shield className="h-3.5 w-3.5" />
-          {t("admin.protectedSession")}
-        </footer>
-      </main>
+          </section>
+          <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
+        </main>
+      </div>
     </div>
   );
 }
@@ -654,12 +648,14 @@ function Notice({ icon, title, action }: { icon: ReactNode; title: string; actio
 
 function ReviewCard({
   item,
+  accessToken,
   queue,
   busy,
   onApprovePayment,
   onReview,
 }: {
   item: QueueItem;
+  accessToken: string;
   queue: AdminQueue;
   busy: boolean;
   onApprovePayment: () => void;
@@ -693,17 +689,7 @@ function ReviewCard({
         </>
       )}
       {queue === "selfies" && (
-        <>
-          <h3 className="font-bold">{item.fullName || item.userId}</h3>
-          {item.selfieUrl && <img src={item.selfieUrl} alt={t("admin.selfieAlt")} className="mt-4 max-h-[34rem] w-full rounded-2xl bg-black/20 object-contain" />}
-          {item.profilePhotoUrls?.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">{item.profilePhotoUrls.map((url) => <img key={url} src={url} alt={t("admin.profilePhotoAlt")} className="h-20 w-20 rounded-xl object-cover" />)}</div>
-          ) : null}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => onReview(`/api/admin/selfie-verifications/${item.userId}/review`, { decision: "approve" })} className={approveClass}><UserRoundCheck className="h-4 w-4" />{t("admin.approve")}</button>
-            <button type="button" disabled={busy} onClick={() => onReview(`/api/admin/selfie-verifications/${item.userId}/review`, { decision: "reject" })} className={neutralClass}><X className="h-4 w-4" />{t("admin.reject")}</button>
-          </div>
-        </>
+        <SelfieReviewWorkspace item={item} busy={busy} accessToken={accessToken} onReview={onReview} />
       )}
       {queue === "posts" && (
         <>
@@ -730,6 +716,9 @@ function ReviewCard({
           </div>
         </>
       )}
+      {queue === "members" && (
+        <MemberWorkspace item={item} accessToken={accessToken} busy={busy} onReview={onReview} />
+      )}
       {queue === "appeals" && (
         <>
           <h3 className="font-bold">{item.fullName || item.userId}</h3>
@@ -741,6 +730,293 @@ function ReviewCard({
         </>
       )}
     </article>
+  );
+}
+
+function MemberWorkspace({
+  item,
+  accessToken,
+  busy,
+  onReview,
+}: {
+  item: QueueItem;
+  accessToken: string;
+  busy: boolean;
+  onReview: (endpoint: string, body: Record<string, unknown>) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [details, setDetails] = useState<MemberDetails | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [decision, setDecision] = useState<"suspend" | "restore" | null>(null);
+  const [reason, setReason] = useState("");
+
+  async function toggleDetails() {
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    if (details) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/members/${item.id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) throw new Error("Member details request failed");
+      setDetails(await response.json() as MemberDetails);
+    } catch {
+      setError("Could not load this member’s account history.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const member = details?.member ?? item;
+  function submitStatusChange() {
+    if (!decision || reason.trim().length < 3 || busy) return;
+    onReview(`/api/admin/members/${item.id}/status`, { decision, reason: reason.trim() });
+    setDecision(null);
+    setReason("");
+    setDetails(null);
+    setExpanded(false);
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-bold">{member.fullName || "KINN member"}</h3>
+          <p className="mt-1 break-all text-xs text-white/50">{member.email || member.phoneNumber || member.id}</p>
+          <p className="mt-1 text-[11px] text-white/35">Member ID · {member.id}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full border border-white/10 px-3 py-1.5 text-white/70">{member.accountStatus || "status unknown"}</span>
+          <span className="rounded-full border border-white/10 px-3 py-1.5 text-white/70">Selfie: {member.selfieStatus || "none"}</span>
+          <span className={`rounded-full border px-3 py-1.5 ${member.profileActive ? "border-emerald-400/20 text-emerald-200" : "border-amber-400/20 text-amber-200"}`}>{member.profileActive ? "Profile active" : "Profile inactive"}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/45">
+        <span>Phone verified: {member.phoneVerified ? "Yes" : "No"}</span>
+        <span>Institution verified: {member.institutionVerified ? "Yes" : "No"}</span>
+        <span>Joined: {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : "Unknown"}</span>
+        <span>Last active: {member.lastActive ? new Date(member.lastActive).toLocaleString() : "Unknown"}</span>
+      </div>
+      <button type="button" onClick={() => void toggleDetails()} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-white/75 transition hover:bg-white/[0.06]">
+        {expanded ? "Hide account history" : "Open member record"}
+        <ChevronRight className={`h-4 w-4 transition ${expanded ? "rotate-90" : ""}`} />
+      </button>
+      {member.accountStatus === "active" && (
+        <button type="button" disabled={busy} onClick={() => setDecision("suspend")} className="ml-2 rounded-xl border border-amber-300/20 px-3.5 py-2.5 text-xs font-semibold text-amber-200 disabled:opacity-40">Suspend member</button>
+      )}
+      {member.accountStatus === "suspended" && (
+        <button type="button" disabled={busy} onClick={() => setDecision("restore")} className="ml-2 rounded-xl border border-emerald-300/20 px-3.5 py-2.5 text-xs font-semibold text-emerald-200 disabled:opacity-40">Restore member</button>
+      )}
+      {decision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDecision(null); }}>
+          <section className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#151a20] p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="member-status-title">
+            <h4 id="member-status-title" className="text-lg font-bold">{decision === "suspend" ? "Suspend this member?" : "Restore this member?"}</h4>
+            <p className="mt-2 text-sm text-white/55">{decision === "suspend" ? "The member’s profile will be deactivated. This does not permanently ban the account." : "The member’s account will return to active status and the profile will be reactivated."}</p>
+            <label className="mt-4 block text-xs font-semibold text-white/70" htmlFor={`member-action-reason-${item.id}`}>Reason required</label>
+            <textarea id={`member-action-reason-${item.id}`} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={4} placeholder="Record the reason for this account action…" className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1117] p-3 text-sm text-white outline-none focus:border-[#C9A84C]/70" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setDecision(null)} disabled={busy} className="rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-white/70">Cancel</button>
+              <button type="button" onClick={submitStatusChange} disabled={busy || reason.trim().length < 3} className="rounded-xl bg-[#C9A84C] px-4 py-2.5 text-xs font-bold text-[#141414] disabled:opacity-40">{busy ? "Saving…" : "Confirm action"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {expanded && (
+        <div className="grid gap-4 border-t border-white/[0.07] pt-4 lg:grid-cols-2">
+          {loading ? <p className="text-sm text-white/45">Loading member history…</p> : error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : details && (
+            <>
+              <section className="rounded-2xl border border-white/[0.08] p-4">
+                <h4 className="text-sm font-bold">Verification and admin history</h4>
+                {details.audit.length ? <ol className="mt-3 space-y-3">{details.audit.map((entry) => (
+                  <li key={entry.id} className="border-l-2 border-[#C9A84C]/50 pl-3">
+                    <p className="text-xs font-semibold text-white/80">{entry.action.replaceAll("_", " ")}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-white/60">{entry.reason}</p>
+                    <p className="mt-1 text-[11px] text-white/35">{new Date(entry.createdAt).toLocaleString()} · Admin {entry.actorId}</p>
+                  </li>
+                ))}</ol> : <p className="mt-3 text-sm text-white/40">No recorded admin decisions.</p>}
+              </section>
+              <section className="rounded-2xl border border-white/[0.08] p-4">
+                <h4 className="text-sm font-bold">Reports about this member</h4>
+                {details.reports.length ? <ol className="mt-3 space-y-3">{details.reports.map((report) => (
+                  <li key={report.id} className="border-l-2 border-amber-300/40 pl-3">
+                    <div className="flex flex-wrap justify-between gap-2"><strong className="text-xs text-white/80">{report.reason}</strong><span className="text-[11px] text-white/40">{report.status}</span></div>
+                    {report.details && <p className="mt-1 whitespace-pre-wrap text-sm text-white/55">{report.details}</p>}
+                    <p className="mt-1 text-[11px] text-white/35">{new Date(report.createdAt).toLocaleString()}</p>
+                  </li>
+                ))}</ol> : <p className="mt-3 text-sm text-white/40">No reports are recorded for this member.</p>}
+              </section>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SelfieReviewWorkspace({
+  item,
+  busy,
+  accessToken,
+  onReview,
+}: {
+  item: QueueItem;
+  busy: boolean;
+  accessToken: string;
+  onReview: (endpoint: string, body: Record<string, unknown>) => void;
+}) {
+  const { t } = useTranslation();
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [auditError, setAuditError] = useState("");
+  const [expandedImage, setExpandedImage] = useState<string | null>(null);
+  const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
+  const profilePhotos = item.profilePhotoUrls ?? [];
+  const endpoint = `/api/admin/selfie-verifications/${item.userId}/review`;
+
+  useEffect(() => {
+    let active = true;
+    setAuditLoading(true);
+    setAuditError("");
+    void fetch(`${API_BASE_URL}/api/admin/audit/${item.userId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Audit request failed (${response.status})`);
+        return await response.json() as AuditEntry[];
+      })
+      .then((entries) => {
+        if (active) setAuditEntries(Array.isArray(entries) ? entries : []);
+      })
+      .catch(() => {
+        if (active) setAuditError("Could not load this member’s review history.");
+      })
+      .finally(() => {
+        if (active) setAuditLoading(false);
+      });
+    return () => { active = false; };
+  }, [item.userId, accessToken]);
+
+  function confirmDecision() {
+    if (!decision || busy) return;
+    onReview(endpoint, { decision, reviewNote: reviewNote.trim() });
+    setDecision(null);
+    setReviewNote("");
+  }
+
+  return (
+    <section className="verification-case">
+      <div className="verification-case-heading">
+        <div>
+          <div className="verification-eyebrow"><Fingerprint className="h-4 w-4" /> IDENTITY REVIEW · PENDING</div>
+          <h3>{item.fullName || "KINN member"}</h3>
+          <p>Review the submitted selfie against the member’s existing profile photos.</p>
+        </div>
+        <span className="verification-status">Awaiting decision</span>
+      </div>
+
+      <div className="verification-evidence-grid">
+        <div className="verification-evidence-primary">
+          <div className="verification-evidence-label"><span>SUBMITTED VERIFICATION SELFIE</span><span>Private evidence</span></div>
+          {item.selfieUrl ? (
+            <button type="button" className="verification-selfie-button" onClick={() => setExpandedImage(item.selfieUrl!)} aria-label="Enlarge submitted verification selfie">
+              <img src={item.selfieUrl} alt={t("admin.selfieAlt")} />
+              <span><ArrowUpRight className="h-4 w-4" /> Enlarge image</span>
+            </button>
+          ) : <div className="verification-missing">Verification image unavailable</div>}
+          <div className="verification-evidence-caption">Submitted by this member for identity verification.</div>
+        </div>
+
+        <div className="verification-profile-evidence">
+          <div className="verification-evidence-label"><span>PROFILE PHOTOS</span><span>{profilePhotos.length} available</span></div>
+          {profilePhotos.length ? (
+            <div className="verification-profile-grid">
+              {profilePhotos.slice(0, showAllPhotos ? 6 : 4).map((url, index) => (
+                <button type="button" key={url} onClick={() => setExpandedImage(url)} aria-label={`Enlarge profile photo ${index + 1}`}>
+                  <img src={url} alt={t("admin.profilePhotoAlt")} loading="lazy" />
+                  <span>{index + 1}</span>
+                </button>
+              ))}
+            </div>
+          ) : <div className="verification-missing">No profile photos were returned.</div>}
+          {profilePhotos.length > 4 && <button type="button" className="verification-show-more" onClick={() => setShowAllPhotos((value) => !value)}>{showAllPhotos ? "Show fewer photos" : "Show all profile photos"}</button>}
+          <div className="verification-evidence-caption">Use these images as supporting context. Make the decision based on the submitted evidence and KINN’s verification policy.</div>
+        </div>
+      </div>
+
+      <div className="verification-member-id"><span>MEMBER REFERENCE</span><code>{item.userId}</code></div>
+      <div className="verification-member-id"><span>MEMBER REFERENCE</span><code>{item.userId}</code></div>
+      <section className="mt-5 rounded-2xl border border-white/[0.08] bg-black/10 p-4 sm:p-5" aria-labelledby="verification-history-title">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 id="verification-history-title" className="text-sm font-bold text-white">Verification history</h4>
+            <p className="mt-1 text-xs text-white/45">Previous decisions and the reasons recorded by administrators.</p>
+          </div>
+          <span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/55">{auditEntries.length} records</span>
+        </div>
+        {auditLoading ? (
+          <p className="mt-4 text-sm text-white/45">Loading member history…</p>
+        ) : auditError ? (
+          <p role="alert" className="mt-4 text-sm text-rose-300">{auditError}</p>
+        ) : auditEntries.length === 0 ? (
+          <p className="mt-4 text-sm text-white/45">No previous verification decisions are recorded.</p>
+        ) : (
+          <ol className="mt-4 space-y-3">
+            {auditEntries.map((entry) => (
+              <li key={entry.id} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className={entry.action.endsWith("approved") ? "text-sm text-emerald-200" : "text-sm text-rose-200"}>
+                    {entry.action.endsWith("approved") ? "Verification approved" : "Verification rejected"}
+                  </strong>
+                  <time className="text-[11px] text-white/40" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/70">{entry.reason}</p>
+                <p className="mt-2 break-all text-[11px] text-white/35">Administrator: {entry.actorId}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <div className="verification-actions">
+        <div><strong>Review outcome</strong><span>Choose only after checking the available evidence.</span></div>
+        <div className="verification-action-buttons">
+          <button type="button" disabled={busy} onClick={() => setDecision("reject")} className="verification-reject"><X className="h-4 w-4" /> Request resubmission</button>
+          <button type="button" disabled={busy} onClick={() => setDecision("approve")} className="verification-approve"><UserRoundCheck className="h-4 w-4" /> Approve verification</button>
+        </div>
+      </div>
+
+      {decision && (
+        <div className="verification-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDecision(null); }}>
+          <section className="verification-confirm" role="dialog" aria-modal="true" aria-labelledby="verification-confirm-title">
+            <div className={decision === "approve" ? "verification-confirm-icon success" : "verification-confirm-icon warning"}>{decision === "approve" ? <UserRoundCheck /> : <AlertCircle />}</div>
+            <h4 id="verification-confirm-title">{decision === "approve" ? "Approve this verification?" : "Reject this submission?"}</h4>
+            <p>{decision === "approve" ? "The member’s verification status will be marked as verified." : "The submission will be rejected and its stored selfie evidence will be removed. The member can submit again."}</p>
+            <label className="verification-note-label" htmlFor="verification-review-note">Decision reason <span>Required · saved in the audit history</span></label>
+            <textarea id="verification-review-note" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={1000} rows={4} placeholder={decision === "approve" ? "Explain why the submitted evidence meets verification requirements…" : "Explain what needs to be corrected before the member resubmits…"} />
+            <div className="verification-note-footer"><span>Do not include unnecessary sensitive information.</span><span>{reviewNote.length}/1000</span></div>
+            <div className="verification-confirm-actions">
+              <button type="button" onClick={() => setDecision(null)} disabled={busy}>Go back</button>
+              <button type="button" onClick={confirmDecision} disabled={busy || reviewNote.trim().length < 3} className={decision === "approve" ? "confirm-approve" : "confirm-reject"}>{busy ? "Saving…" : decision === "approve" ? "Confirm approval" : "Confirm rejection"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {expandedImage && (
+        <div className="verification-lightbox" role="dialog" aria-modal="true" aria-label="Verification evidence image" onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedImage(null); }}>
+          <button type="button" onClick={() => setExpandedImage(null)} aria-label="Close image viewer"><X className="h-5 w-5" /></button>
+          <img src={expandedImage} alt="Enlarged verification evidence" />
+          <span>Private verification evidence · close when finished reviewing</span>
+        </div>
+      )}
+    </section>
   );
 }
 

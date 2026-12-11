@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { asc, eq, inArray } from "drizzle-orm";
-import { db, profilePhotosTable, profilesTable } from "@workspace/db";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { db, profilePhotosTable, profilesTable, adminAuditTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 
@@ -217,6 +217,36 @@ router.get("/admin/selfie-verifications", requireAuth, async (req, res) => {
   res.json(signedUrls.map((result) => ("item" in result ? result.item : null)).filter(Boolean));
 });
 
+router.get("/admin/audit/:userId", requireAuth, async (req, res) => {
+  const adminId = (req as AuthedRequest).userId;
+  const adminIds = new Set((process.env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+  if (!adminIds.has(adminId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const subjectUserId = String(req.params.userId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectUserId)) {
+    res.status(400).json({ error: "invalid_user_id" });
+    return;
+  }
+  const entries = await db
+    .select({
+      id: adminAuditTable.id,
+      actorId: adminAuditTable.actorId,
+      action: adminAuditTable.action,
+      reason: adminAuditTable.reason,
+      details: adminAuditTable.details,
+      createdAt: adminAuditTable.createdAt,
+    })
+    .from(adminAuditTable)
+    .where(eq(adminAuditTable.subjectUserId, subjectUserId))
+    .orderBy(desc(adminAuditTable.createdAt))
+    .limit(50);
+
+  res.json(entries);
+});
+
 router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (req, res) => {
   const reviewerId = (req as AuthedRequest).userId;
   if (!adminIds.has(reviewerId)) {
@@ -224,9 +254,14 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
     return;
   }
 
-  const decision = (req.body as { decision?: string }).decision;
-  if (decision !== "approve" && decision !== "reject") {
-    res.status(400).json({ error: "invalid_decision" });
+  const { decision, reviewNote } = req.body as { decision?: string; reviewNote?: string };
+  if (
+    (decision !== "approve" && decision !== "reject") ||
+    typeof reviewNote !== "string" ||
+    reviewNote.trim().length < 3 ||
+    reviewNote.trim().length > 1000
+  ) {
+    res.status(400).json({ error: "invalid_review", message: "A review reason between 3 and 1000 characters is required." });
     return;
   }
 
@@ -246,28 +281,53 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
   }
 
   const verified = decision === "approve";
-  // Verification status is informational and must never grant, revoke, or restore app access.
-  await db
-    .update(profilesTable)
-    .set(
-      verified
-        ? {
-            selfieStatus: "verified",
-            selfieReviewBy: reviewerId,
-            selfieReviewedAt: new Date(),
-          }
-        : {
-            selfieStatus: "rejected",
-            selfiePath: null,
-            selfieReviewBy: reviewerId,
-            selfieReviewedAt: new Date(),
-          },
-    )
-    .where(eq(profilesTable.id, profile.id));
+  // Keep the member status change and its audit record atomic.
+  const committed = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(profilesTable)
+      .set(
+        verified
+          ? {
+              selfieStatus: "verified",
+              selfieReviewBy: reviewerId,
+              selfieReviewedAt: new Date(),
+            }
+          : {
+              selfieStatus: "rejected",
+              selfiePath: null,
+              selfieReviewBy: reviewerId,
+              selfieReviewedAt: new Date(),
+            },
+      )
+      .where(and(eq(profilesTable.id, profile.id), eq(profilesTable.selfieStatus, "pending")))
+      .returning({ id: profilesTable.id });
+
+    if (!updated) return false;
+
+    await tx.insert(adminAuditTable).values({
+      actorId: reviewerId,
+      subjectUserId: profile.id,
+      action: verified ? "selfie_verification_approved" : "selfie_verification_rejected",
+      reason: reviewNote.trim(),
+      details: { previousStatus: profile.selfieStatus, resultingStatus: verified ? "verified" : "rejected" },
+    });
+    return true;
+  });
+
+  if (!committed) {
+    res.status(409).json({ error: "verification_not_pending" });
+    return;
+  }
 
   if (!verified) {
     const storage = getStorageAdmin();
-    if (storage) await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
+    if (storage) {
+      try {
+        await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
+      } catch {
+        // The decision and audit record are already committed; cleanup can be retried separately.
+      }
+    }
   }
 
   res.json({ success: true, selfieStatus: verified ? "verified" : "rejected", reviewedBy: reviewerId });

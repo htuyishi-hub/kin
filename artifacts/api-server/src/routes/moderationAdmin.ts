@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
 import {
   accountAppealsTable,
+  adminAuditTable,
   db,
   postsTable,
   profilesTable,
@@ -71,6 +72,172 @@ router.get("/admin/analytics/users", requireAuth, async (req, res) => {
     points,
     updatedAt: new Date().toISOString(),
   });
+});
+
+router.get("/admin/members", requireAuth, async (req, res) => {
+  if (!isAdmin((req as AuthedRequest).userId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+  if (query.length === 1) {
+    res.status(400).json({ error: "search_too_short", message: "Use at least two characters to search members." });
+    return;
+  }
+
+  const filters = query
+    ? or(
+        ilike(profilesTable.fullName, `%${query}%`),
+        ilike(profilesTable.email, `%${query}%`),
+        ilike(profilesTable.phoneNumber, `%${query}%`),
+        ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query)
+          ? [eq(profilesTable.id, query)]
+          : []),
+      )
+    : undefined;
+
+  const members = await db
+    .select({
+      id: profilesTable.id,
+      fullName: profilesTable.fullName,
+      email: profilesTable.email,
+      phoneNumber: profilesTable.phoneNumber,
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      selfieStatus: profilesTable.selfieStatus,
+      phoneVerified: profilesTable.phoneVerified,
+      institutionVerified: profilesTable.institutionVerified,
+      createdAt: profilesTable.createdAt,
+      lastActive: profilesTable.lastActive,
+    })
+    .from(profilesTable)
+    .where(filters)
+    .orderBy(desc(profilesTable.createdAt))
+    .limit(50);
+
+  res.json(members);
+});
+
+router.get("/admin/members/:userId", requireAuth, async (req, res) => {
+  if (!isAdmin((req as AuthedRequest).userId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const userId = String(req.params.userId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    res.status(400).json({ error: "invalid_user_id" });
+    return;
+  }
+
+  const [member] = await db
+    .select({
+      id: profilesTable.id,
+      fullName: profilesTable.fullName,
+      email: profilesTable.email,
+      phoneNumber: profilesTable.phoneNumber,
+      accountStatus: profilesTable.accountStatus,
+      profileActive: profilesTable.profileActive,
+      profilePaused: profilesTable.profilePaused,
+      selfieStatus: profilesTable.selfieStatus,
+      phoneVerified: profilesTable.phoneVerified,
+      institutionVerified: profilesTable.institutionVerified,
+      institution: profilesTable.institution,
+      campus: profilesTable.campus,
+      createdAt: profilesTable.createdAt,
+      lastActive: profilesTable.lastActive,
+    })
+    .from(profilesTable)
+    .where(eq(profilesTable.id, userId))
+    .limit(1);
+
+  if (!member) {
+    res.status(404).json({ error: "member_not_found" });
+    return;
+  }
+
+  const [reports, audit] = await Promise.all([
+    db
+      .select({
+        id: reportsTable.id,
+        reason: reportsTable.reason,
+        details: reportsTable.details,
+        status: reportsTable.status,
+        createdAt: reportsTable.createdAt,
+        resolvedAt: reportsTable.resolvedAt,
+      })
+      .from(reportsTable)
+      .where(eq(reportsTable.reportedId, userId))
+      .orderBy(desc(reportsTable.createdAt))
+      .limit(25),
+    db
+      .select({
+        id: adminAuditTable.id,
+        actorId: adminAuditTable.actorId,
+        action: adminAuditTable.action,
+        reason: adminAuditTable.reason,
+        createdAt: adminAuditTable.createdAt,
+      })
+      .from(adminAuditTable)
+      .where(eq(adminAuditTable.subjectUserId, userId))
+      .orderBy(desc(adminAuditTable.createdAt))
+      .limit(25),
+  ]);
+
+  res.json({ member, reports, audit });
+});
+
+router.post("/admin/members/:userId/status", requireAuth, async (req, res) => {
+  const reviewerId = (req as AuthedRequest).userId;
+  if (!isAdmin(reviewerId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const userId = String(req.params.userId);
+  if (isAdmin(userId)) {
+    res.status(403).json({ error: "admin_account_protected" });
+    return;
+  }
+  const { decision, reason } = req.body as { decision?: string; reason?: string };
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+    (decision !== "suspend" && decision !== "restore") ||
+    typeof reason !== "string" ||
+    reason.trim().length < 3 ||
+    reason.trim().length > 1000
+  ) {
+    res.status(400).json({ error: "invalid_member_action" });
+    return;
+  }
+
+  const expectedStatus = decision === "suspend" ? "active" : "suspended";
+  const resultingStatus = decision === "suspend" ? "suspended" : "active";
+  const committed = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(profilesTable)
+      .set({ accountStatus: resultingStatus, profileActive: decision === "restore" })
+      .where(and(eq(profilesTable.id, userId), eq(profilesTable.accountStatus, expectedStatus)))
+      .returning({ id: profilesTable.id });
+    if (!updated) return false;
+
+    await tx.insert(adminAuditTable).values({
+      actorId: reviewerId,
+      subjectUserId: userId,
+      action: decision === "suspend" ? "member_suspended" : "member_restored",
+      reason: reason.trim(),
+      details: { previousStatus: expectedStatus, resultingStatus },
+    });
+    return true;
+  });
+
+  if (!committed) {
+    res.status(409).json({ error: "member_status_conflict", message: "Only active members can be suspended and only suspended members can be restored." });
+    return;
+  }
+
+  res.json({ success: true, userId, accountStatus: resultingStatus });
 });
 
 router.get("/admin/posts/pending", requireAuth, async (req, res) => {
