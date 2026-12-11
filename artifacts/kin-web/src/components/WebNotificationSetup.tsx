@@ -27,7 +27,7 @@ export function WebNotificationSetup() {
   const [message, setMessage] = useState<string | null>(null);
 
   const syncSubscription = useCallback(async (registration: ServiceWorkerRegistration) => {
-    const keyResponse = await apiFetch("/notifications/web-push/public-key");
+    const keyResponse = await apiFetch("/api/notifications/web-push/public-key");
     if (!keyResponse.ok) {
       throw new Error("Browser push is not configured on the server yet.");
     }
@@ -46,7 +46,7 @@ export function WebNotificationSetup() {
     if (!subscription.endpoint || !serialized.keys?.p256dh || !serialized.keys.auth) {
       throw new Error("The browser returned an incomplete push subscription.");
     }
-    const response = await apiFetch("/notifications/web-push/subscription", {
+    const response = await apiFetch("/api/notifications/web-push/subscription", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -75,7 +75,7 @@ export function WebNotificationSetup() {
         const registration = await navigator.serviceWorker.getRegistration();
         const staleSubscription = await registration?.pushManager.getSubscription();
         if (staleSubscription) {
-          await apiFetch("/notifications/web-push/subscription", {
+          await apiFetch("/api/notifications/web-push/subscription", {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ endpoint: staleSubscription.endpoint }),
