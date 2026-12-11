@@ -221,7 +221,10 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
 
   const isLegacyConversation = Boolean(match.firstMessageSent) && openingMessages.length === 0;
   const isOpeningFlow = !isLegacyConversation;
-  const isOpeningMessage = isOpeningFlow && openingMessages.length < 2;
+  // Each member may send one designated opener, but must never be blocked
+  // from continuing the conversation after their own opener is saved.
+  const senderAlreadyOpened = openingMessages.some((message) => message.senderId === userId);
+  const isOpeningMessage = isOpeningFlow && openingMessages.length < 2 && !senderAlreadyOpened;
 
   if (isOpeningMessage) {
     if (match.expiresAt && match.expiresAt.getTime() < Date.now()) {
@@ -232,14 +235,6 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       return;
     }
 
-    if (openingMessages.some((message) => message.senderId === userId)) {
-      res.status(409).json({
-        error: "opening_already_sent",
-        code: "OPENING_MESSAGE_ALREADY_SENT",
-        message: "Your opening message is already sent. Wait for your match to reply.",
-      });
-      return;
-    }
   }
 
   // Validate replyToId if provided
