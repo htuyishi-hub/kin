@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
-import { eq, and, or, gte, asc } from "drizzle-orm";
+import { eq, and, or, gte, asc, sql } from "drizzle-orm";
 import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable, blockedContactsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
@@ -584,6 +584,19 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
     if (saved.oldPath && saved.oldPath !== path) {
       await admin.storage.from("profile-photos").remove([saved.oldPath]);
     }
+    // The second confirmed profile photo completes the photo requirement.
+    // Finish onboarding automatically once the member's basic identity fields exist.
+    await db.execute(sql`
+      UPDATE profiles
+      SET onboarding_complete = TRUE
+      WHERE id = ${userId}
+        AND COALESCE(onboarding_complete, FALSE) = FALSE
+        AND full_name IS NOT NULL AND btrim(full_name) <> ''
+        AND date_of_birth IS NOT NULL
+        AND gender IS NOT NULL AND btrim(gender) <> ''
+        AND (SELECT count(*)::int FROM profile_photos WHERE user_id = ${userId}) >= 2
+    `);
+
     res.status(201).json({
       id: saved.photo.id,
       path: saved.photo.storagePath,
