@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api";
 
 type BrowserNotificationState = {
   permission: NotificationPermission | "unsupported";
   subscription: PushSubscription | null;
 };
 
-function readVapidSubscription(registration: ServiceWorkerRegistration) {
-  return registration.pushManager.getSubscription();
+function decodeApplicationServerKey(value: string): Uint8Array {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
 /**
- * Re-check browser permission and the existing Push API subscription whenever
- * the signed-in web app mounts. Permission is requested only after a clear
- * user gesture; browsers remember the decision between visits.
+ * Re-check browser permission and synchronize the Push API subscription
+ * whenever the signed-in web app mounts. Permission is requested only after
+ * a clear user gesture; browsers remember the decision between visits.
  */
 export function WebNotificationSetup() {
   const [state, setState] = useState<BrowserNotificationState>({
@@ -21,6 +25,40 @@ export function WebNotificationSetup() {
   });
   const [requesting, setRequesting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const syncSubscription = useCallback(async (registration: ServiceWorkerRegistration) => {
+    const keyResponse = await apiFetch("/notifications/web-push/public-key");
+    if (!keyResponse.ok) {
+      throw new Error("Browser push is not configured on the server yet.");
+    }
+    const { publicKey } = await keyResponse.json() as { publicKey?: string };
+    if (!publicKey) throw new Error("The browser push public key is missing.");
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeApplicationServerKey(publicKey) as BufferSource,
+      });
+    }
+
+    const serialized = subscription.toJSON();
+    if (!subscription.endpoint || !serialized.keys?.p256dh || !serialized.keys.auth) {
+      throw new Error("The browser returned an incomplete push subscription.");
+    }
+    const response = await apiFetch("/notifications/web-push/subscription", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: subscription.endpoint,
+        keys: serialized.keys,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error("KINN couldn't save this browser's notification subscription.");
+    }
+    setState({ permission: "granted", subscription });
+  }, []);
 
   const inspectBrowserState = useCallback(async () => {
     if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
@@ -33,19 +71,22 @@ export function WebNotificationSetup() {
     if (permission === "granted") {
       try {
         const registration = await navigator.serviceWorker.ready;
-        subscription = await readVapidSubscription(registration);
-      } catch {
-        // Keep permission state even if the worker is temporarily unavailable.
+        subscription = await registration.pushManager.getSubscription();
+        setState({ permission, subscription });
+        // Permission is already remembered by the browser. Refresh or create
+        // the subscription on every visit without showing another permission prompt.
+        await syncSubscription(registration);
+        return;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Notification setup couldn't be completed.");
       }
     }
     setState({ permission, subscription });
-  }, []);
+  }, [syncSubscription]);
 
   useEffect(() => {
     void inspectBrowserState();
 
-    // Re-check when a user returns to the tab; permission can be changed in
-    // browser settings while KINN is in the background.
     const handleVisibility = () => {
       if (document.visibilityState === "visible") void inspectBrowserState();
     };
@@ -72,16 +113,15 @@ export function WebNotificationSetup() {
       } else {
         setMessage("Notifications are still turned off. You can enable them whenever you're ready.");
       }
-    } catch {
-      setMessage("We couldn't check notification access. Please try again in your browser settings.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "We couldn't check notification access.");
     } finally {
       setRequesting(false);
     }
   };
 
-  if (state.permission === "unsupported" || state.permission === "granted") {
-    return null;
-  }
+  if (state.permission === "unsupported") return null;
+  if (state.permission === "granted" && !message) return null;
 
   return (
     <section
