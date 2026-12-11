@@ -68,6 +68,24 @@ export function WebNotificationSetup() {
 
     const permission = Notification.permission;
     let subscription: PushSubscription | null = null;
+    if (permission !== "granted") {
+      // If the user revoked permission in browser settings, remove the stale
+      // server association and local subscription for this signed-in account.
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const staleSubscription = await registration?.pushManager.getSubscription();
+        if (staleSubscription) {
+          await apiFetch("/notifications/web-push/subscription", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: staleSubscription.endpoint }),
+          });
+          await staleSubscription.unsubscribe();
+        }
+      } catch {
+        // Permission state remains authoritative even if cleanup must retry.
+      }
+    }
     if (permission === "granted") {
       try {
         const registration = await navigator.serviceWorker.ready;
