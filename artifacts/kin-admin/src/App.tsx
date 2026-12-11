@@ -780,6 +780,7 @@ function MemberWorkspace({
     setDecision(null);
     setReason("");
     setDetails(null);
+    setExpanded(false);
   }
 
   return (
