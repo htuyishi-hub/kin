@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, ne, and, sql, inArray, notExists, exists, or, asc } from "drizzle-orm";
+import { eq, ne, and, sql, inArray, notExists, exists, or, asc, desc } from "drizzle-orm";
 import {
   db,
   profilesTable,
@@ -141,11 +141,11 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     .where(
       and(
         ne(profilesTable.id, userId),
-        eq(profilesTable.profileActive, true),
+        or(eq(profilesTable.profileActive, true), sql`${profilesTable.profileActive} IS NULL`),
         or(eq(profilesTable.hideFromPeople, false), sql`${profilesTable.hideFromPeople} IS NULL`),
         eq(profilesTable.onboardingComplete, true),
         // Snoozed or manually paused profiles never enter new discovery.
-        eq(profilesTable.profilePaused, false),
+        or(eq(profilesTable.profilePaused, false), sql`${profilesTable.profilePaused} IS NULL`),
         or(sql`${profilesTable.discoverySnoozedUntil} IS NULL`, sql`${profilesTable.discoverySnoozedUntil} <= now()`),
         // Hide is one-way in settings, but neither side should be surfaced to the other.
         notExists(db.select().from(hiddenProfilesTable).where(and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, profilesTable.id)))),
@@ -249,23 +249,19 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     if (languageFilter && !(c.languages ?? []).some((language) => language.toLowerCase() === languageFilter)) return false;
     if (interestFilter && !(c.tags ?? []).some((tag) => tag.toLowerCase() === interestFilter)) return false;
 
-    if (
-      myProfile.preferredGender !== "any" &&
-      myProfile.preferredGender !== c.gender
-    ) return false;
-    if (
-      c.preferredGender !== "any" &&
-      c.preferredGender !== myProfile.gender
-    ) return false;
+    const myPreferredGender = myProfile.preferredGender ?? "any";
+    const candidatePreferredGender = c.preferredGender ?? "any";
+    if (myPreferredGender !== "any" && myPreferredGender !== c.gender) return false;
+    if (candidatePreferredGender !== "any" && candidatePreferredGender !== myProfile.gender) return false;
 
     const candidateAge = c.dateOfBirth ? calculateAge(String(c.dateOfBirth)) : null;
     if (
       candidateAge !== null &&
-      (candidateAge < myProfile.preferredMinAge || candidateAge > myProfile.preferredMaxAge)
+      (candidateAge < (myProfile.preferredMinAge ?? 18) || candidateAge > (myProfile.preferredMaxAge ?? 99))
     ) return false;
     if (
       viewerAge !== null &&
-      (c.preferredMinAge > viewerAge || c.preferredMaxAge < viewerAge)
+      ((c.preferredMinAge ?? 18) > viewerAge || (c.preferredMaxAge ?? 99) < viewerAge)
     ) return false;
 
     const distanceKm =
@@ -275,8 +271,8 @@ router.get("/match-queue", requireAuth, async (req, res) => {
       typeof c.longitude === "number"
         ? haversineKm(myProfile.latitude, myProfile.longitude, c.latitude, c.longitude)
         : null;
-    if (distanceKm !== null && distanceKm > myProfile.preferredDistanceKm) return false;
-    if (distanceKm !== null && distanceKm > c.preferredDistanceKm) return false;
+    if (distanceKm !== null && distanceKm > (myProfile.preferredDistanceKm ?? 100)) return false;
+    if (distanceKm !== null && distanceKm > (c.preferredDistanceKm ?? 100)) return false;
 
     if (blockedMeIds.has(c.id)) return false;
     if (c.phoneNumber && myBlockedPhones.has(normalizePhoneNumber(c.phoneNumber))) return false;
@@ -331,7 +327,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     })
     .from(profilePhotosTable)
     .where(inArray(profilePhotosTable.userId, candidateIds))
-    .orderBy(asc(profilePhotosTable.sortOrder));
+    .orderBy(desc(profilePhotosTable.isPrimary), asc(profilePhotosTable.sortOrder));
 
   const photoMap = new Map<string, string[]>();
   const photoIdMap = new Map<string, string[]>();
@@ -354,8 +350,14 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     }
   }
 
+  // A swipe card must have a renderable primary photo. Profiles with failed
+  // signed-URL resolution are skipped rather than shown as blank cards.
+  const candidatesWithPhotos = visibleCandidates.filter((candidate) =>
+    (photoMap.get(candidate.id)?.length ?? 0) > 0
+  );
+
   // 6. Rank by proximity, shared interests/languages, activity, and explicit boosts.
-  const ranked = visibleCandidates
+  const ranked = candidatesWithPhotos
     .map((c) => {
       const incoming = incomingMap.get(c.id);
       const distanceKm =
