@@ -735,10 +735,15 @@ export default function MatchScreen() {
     if (!token || !pendingVoiceUri || isSendingVoice) return;
     setIsSendingVoice(true);
     try {
+      // Expo web recordings are WebM; native recordings use the M4A preset.
+      // Keep the storage extension and upload MIME type aligned so both browsers
+      // and native players can decode the file correctly.
+      const voiceExt = Platform.OS === "web" ? "webm" : "m4a";
+      const voiceMimeType = voiceExt === "webm" ? "audio/webm" : "audio/mp4";
       const uploadRes = await fetch(`${mobileApiBaseUrl}/api/media/voice-upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ matchId: String(matchId), ext: "m4a" }),
+        body: JSON.stringify({ matchId: String(matchId), ext: voiceExt }),
       });
       if (!uploadRes.ok) throw new Error("VOICE_UPLOAD_URL_FAILED");
       const { uploadUrl, path } = await uploadRes.json();
@@ -749,7 +754,7 @@ export default function MatchScreen() {
       const fileBlob = await fileResponse.blob();
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": "audio/mp4" },
+        headers: { "Content-Type": voiceMimeType },
         body: fileBlob,
       });
       if (!putRes.ok) throw new Error("VOICE_UPLOAD_FAILED");
