@@ -553,15 +553,18 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
         .where(eq(profilePhotosTable.userId, userId));
       const existingSlot = currentPhotos.find((photo) => photo.sortOrder === slot);
       if (!existingSlot && currentPhotos.length >= 6) return { kind: "limit" as const };
-      if (slot === 0) {
+      // A member's first confirmed photo becomes their profile avatar,
+      // even if an earlier upload left the primary flag unset.
+      const makePrimary = slot === 0 || !currentPhotos.some((photo) => photo.isPrimary);
+      if (makePrimary) {
         await tx.update(profilePhotosTable).set({ isPrimary: false, isBlurred: true })
           .where(eq(profilePhotosTable.userId, userId));
       }
       const [created] = await tx.insert(profilePhotosTable).values({
         userId,
         storagePath: path,
-        isPrimary: slot === 0,
-        isBlurred: slot !== 0,
+        isPrimary: makePrimary,
+        isBlurred: !makePrimary,
         sortOrder: slot as any,
       }).returning();
       if (existingSlot) {
