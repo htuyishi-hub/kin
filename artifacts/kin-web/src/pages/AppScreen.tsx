@@ -1155,6 +1155,23 @@ export default function AppScreen() {
     }
   }
 
+  // Open the conversation targeted by a Web Push notification. Remove the
+  // one-shot query parameter first so refreshes do not reopen the same chat.
+  useEffect(() => {
+    if (!token || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const matchId = params.get('matchId');
+    if (!matchId) return;
+    params.delete('matchId');
+    const query = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    );
+    void handleOpenMatchById(matchId);
+  }, [token]);
+
   function handleStartReply(msg: WebChatMessage) {
     setEditingMessage(null);
     setReplyingToMessage(msg);
