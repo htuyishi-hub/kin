@@ -246,7 +246,7 @@ router.get("/likes/discover-previews", requireAuth, async (req, res) => {
     db.select({ id: hiddenProfilesTable.hiddenUserId }).from(hiddenProfilesTable).where(eq(hiddenProfilesTable.userId, userId)),
     db.select({ id: hiddenProfilesTable.userId }).from(hiddenProfilesTable).where(eq(hiddenProfilesTable.hiddenUserId, userId)),
     db.select({ id: reportsTable.reportedId }).from(reportsTable)
-      .where(and(eq(reportsTable.reporterId, userId), eq(reportsTable.status, "confirmed"))),
+      .where(eq(reportsTable.status, "confirmed")),
     db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
     db.select({ blockedPhone: blockedContactsTable.blockedPhone }).from(blockedContactsTable).where(eq(blockedContactsTable.userId, userId)),
   ]);
