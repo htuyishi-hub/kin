@@ -58,6 +58,7 @@ export function WebNotificationSetup() {
       throw new Error("KINN couldn't save this browser's notification subscription.");
     }
     setState({ permission: "granted", subscription });
+    setMessage(null);
   }, []);
 
   const inspectBrowserState = useCallback(async () => {
@@ -125,7 +126,7 @@ export function WebNotificationSetup() {
       setState((previous) => ({ ...previous, permission }));
       if (permission === "granted") {
         await inspectBrowserState();
-        setMessage("Notifications are allowed on this browser.");
+        setMessage(null);
       } else if (permission === "denied") {
         setMessage("Notifications are blocked. Enable them in your browser's site settings for KINN.");
       } else {
