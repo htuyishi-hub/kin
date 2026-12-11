@@ -563,6 +563,28 @@ async function ensureDatabaseSchema() {
       ALTER TABLE profile_videos ENABLE ROW LEVEL SECURITY;
     `);
 
+    // Retry-safe message IDs and browser Web Push subscriptions are also
+    // bootstrapped here because this service does not run drizzle-kit migrate.
+    await pool.query(`
+      ALTER TABLE messages ADD COLUMN IF NOT EXISTS client_message_id TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS messages_sender_match_client_id_uidx
+        ON messages(sender_id, match_id, client_message_id)
+        WHERE client_message_id IS NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_push_subscriptions_user_endpoint
+        ON push_subscriptions(user_id, endpoint);
+    `);
+
     const admin = getStorageAdmin();
     if (admin) {
       const requiredBuckets = [
