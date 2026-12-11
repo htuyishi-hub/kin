@@ -3,7 +3,7 @@ import { eq, and, or, desc, ne, isNull, inArray, sql } from "drizzle-orm";
 import { db, messagesTable, messageEditsTable, matchesTable, profilesTable, chatGiftsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { broadcastToMatch } from "../lib/ws-manager.js";
-import { sendPushNotification } from "../lib/notifications.js";
+import { sendPushNotification, sendWebPushNotification } from "../lib/notifications.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
 
 const router = Router();
@@ -389,6 +389,15 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       body: notificationBody,
       data: { matchId: String(matchId), screen: "chat" },
     });
+    if (recipient[0]?.pushNotificationsEnabled !== false && recipient[0]?.messageNotificationsEnabled !== false) {
+      await sendWebPushNotification({
+        userId: recipientId,
+        title: notificationTitle,
+        body: notificationBody,
+        url: `/app?matchId=${encodeURIComponent(String(matchId))}`,
+        tag: `kinn-message-${String(matchId)}`,
+      });
+    }
   } catch {
     // non-fatal
   }
