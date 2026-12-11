@@ -74,7 +74,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   // Allow only explicitly allowlisted administrators to reach admin endpoints
   // without completing member photo onboarding. This does not bypass the
   // two-photo requirement for ordinary member endpoints.
-  const path = req.originalUrl.split("?")[0].replace(/^\\/api(?=\\/)/, "");
+  const path = req.originalUrl.split("?")[0].replace(/^\/api(?=\/)/, "");
   const adminIds = new Set(
     (process.env.ADMIN_USER_IDS ?? "")
       .split(",")
