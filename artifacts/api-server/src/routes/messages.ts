@@ -192,20 +192,40 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     return;
   }
 
-  const [match] = await db
+  let [match] = await db
     .select()
     .from(matchesTable)
     .where(
       and(
         eq(matchesTable.id, String(matchId)),
-        or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
-        eq(matchesTable.status, "active")
+        or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId))
       )
     )
     .limit(1);
 
   if (!match) {
-    res.status(404).json({ error: "not_found", message: "Match not found or not active" });
+    res.status(404).json({ error: "not_found", message: "Match not found" });
+    return;
+  }
+
+  // Keep the chat composer and API in sync when an expiry worker marked a
+  // match expired early but its actual 72-hour deadline is still in the future.
+  // Never revive a genuinely expired match through message sending.
+  if (match.status === "expired" && match.expiresAt && match.expiresAt.getTime() > Date.now()) {
+    const [reactivated] = await db
+      .update(matchesTable)
+      .set({ status: "active" })
+      .where(and(eq(matchesTable.id, String(matchId)), eq(matchesTable.status, "expired")))
+      .returning();
+    if (reactivated) match = reactivated;
+  }
+
+  if (match.status !== "active") {
+    res.status(410).json({
+      error: "match_expired",
+      code: "MATCH_NOT_ACTIVE",
+      message: "This conversation has expired. Revive the match to send a message.",
+    });
     return;
   }
 
