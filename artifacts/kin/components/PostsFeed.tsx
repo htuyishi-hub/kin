@@ -1,18 +1,21 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   ActivityIndicator,
   Modal,
   TextInput,
   Alert,
   Platform,
   Dimensions,
+  ViewToken,
 } from "react-native";
 import { Image } from "expo-image";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -33,6 +36,8 @@ export type PostItem = {
   isVerified: boolean;
   text: string;
   photoUrls: string[];
+  videoUrl?: string | null;
+  mediaType?: "photos" | "video";
   createdAt: string;
   isLiked: boolean;
   isOwn: boolean;
@@ -40,6 +45,60 @@ export type PostItem = {
 };
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+function PostVideoPlayer({ uri, onPress, isActive, height }: { uri: string; onPress: () => void; isActive: boolean; height?: number }) {
+  const [muted, setMuted] = useState(true);
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+  });
+
+  useEffect(() => {
+    player.muted = muted;
+  }, [muted, player]);
+
+  useEffect(() => {
+    if (isActive) player.play();
+    else player.pause();
+  }, [isActive, player]);
+
+  return (
+    <View style={{ width: "100%", height: height ?? Math.min(SCREEN_WIDTH * 1.18, 620), minHeight: 280, backgroundColor: "#050505" }}>
+      <TouchableOpacity activeOpacity={1} onPress={onPress} style={{ width: "100%", height: "100%" }}>
+        <VideoView
+          player={player}
+          style={{ width: "100%", height: "100%" }}
+          nativeControls={false}
+          contentFit="cover"
+        />
+      </TouchableOpacity>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={muted ? "Unmute video" : "Mute video"}
+        onPress={() => setMuted((value) => !value)}
+        style={{ position: "absolute", right: 12, bottom: 12, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" }}
+      >
+        <Feather name={muted ? "volume-x" : "volume-2"} size={18} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function SelectedVideoPreview({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    instance.play();
+  });
+  return (
+    <VideoView
+      player={player}
+      style={{ width: 180, height: 180, borderRadius: 10, backgroundColor: "#050505" }}
+      nativeControls
+      contentFit="cover"
+    />
+  );
+}
 
 function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -76,6 +135,42 @@ function formatRelativeTime(isoDateStr: string): string {
   return `${diffDays}d`;
 }
 
+function PostPhotoCarousel({ urls, height }: { urls: string[]; height?: number }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  if (!urls.length) return null;
+  return (
+    <View style={styles.photoCarousel}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(event) => {
+          const next = Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+          setActiveIndex(Math.max(0, Math.min(urls.length - 1, next)));
+        }}
+      >
+        {urls.map((url, index) => (
+          <Image
+            key={`${url}-${index}`}
+            source={{ uri: url }}
+            style={[styles.carouselPhoto, height ? { height } : null]}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        ))}
+      </ScrollView>
+      {urls.length > 1 && (
+        <View style={styles.photoDots}>
+          {urls.map((_, index) => (
+            <View key={index} style={[styles.photoDot, index === activeIndex && styles.photoDotActive]} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function PostsFeed({
   apiBaseUrl,
   token,
@@ -94,6 +189,14 @@ export function PostsFeed({
 
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [feedViewportHeight, setFeedViewportHeight] = useState(0);
+  const [activeVideoPostId, setActiveVideoPostId] = useState<string | null>(null);
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const visibleVideo = viewableItems.find((entry) => entry.isViewable && (entry.item as PostItem)?.videoUrl);
+    const nextId = visibleVideo ? (visibleVideo.item as PostItem).id : null;
+    setActiveVideoPostId((current) => current === nextId ? current : nextId);
+  }).current;
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 70 }).current;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -102,6 +205,12 @@ export function PostsFeed({
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
+  const [expandedCaptionId, setExpandedCaptionId] = useState<string | null>(null);
+  const [proposalPost, setProposalPost] = useState<PostItem | null>(null);
+  const [proposalActionPostId, setProposalActionPostId] = useState<string | null>(null);
+  const [proposalDraft, setProposalDraft] = useState("");
+  const [sendingProposal, setSendingProposal] = useState(false);
+  const pendingPhotoTap = useRef<{ timer: ReturnType<typeof setTimeout> | null; postId: string | null }>({ timer: null, postId: null });
 
   // Context Menu State
   const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
@@ -228,6 +337,71 @@ export function PostsFeed({
     }
   };
 
+  // A single tap likes after a short gesture window; a double tap on the same post reveals the proposal action.
+  const handlePostPhotoTap = (post: PostItem) => {
+    const pending = pendingPhotoTap.current;
+    if (pending.timer && pending.postId === post.id) {
+      clearTimeout(pending.timer);
+      pendingPhotoTap.current = { timer: null, postId: null };
+      if (!post.isOwn) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setProposalActionPostId(post.id);
+      }
+      return;
+    }
+    if (pending.timer) {
+      clearTimeout(pending.timer);
+      if (pending.postId) void handleToggleLike(pending.postId);
+    }
+    const timer = setTimeout(() => {
+      pendingPhotoTap.current = { timer: null, postId: null };
+      void handleToggleLike(post.id);
+    }, 260);
+    pendingPhotoTap.current = { timer, postId: post.id };
+  };
+
+  useEffect(() => () => {
+    if (pendingPhotoTap.current.timer) clearTimeout(pendingPhotoTap.current.timer);
+  }, []);
+
+  const handleSendProposal = async () => {
+    if (!token || !proposalPost || !proposalDraft.trim() || sendingProposal) return;
+    setSendingProposal(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/interests`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          toUserId: proposalPost.authorId,
+          reactionType: "serious",
+          introduction: proposalDraft.trim(),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = result.message || (result.code === "SWIPE_DAILY_LIMIT"
+          ? "You've reached today's introduction limit."
+          : "We couldn't send your proposal. Please try again.");
+        throw new Error(message);
+      }
+      setProposalPost(null);
+      setProposalDraft("");
+      Alert.alert(
+        result.matchCreated ? "It's a match!" : "Proposal sent",
+        result.matchCreated
+          ? "You both expressed interest. Your match is ready."
+          : "Your introduction has been sent. If they respond with interest, you'll match."
+      );
+    } catch (error) {
+      Alert.alert("Proposal", error instanceof Error ? error.message : "We couldn't send your proposal.");
+    } finally {
+      setSendingProposal(false);
+    }
+  };
+
   // Hide Author
   const handleHideAuthor = async (post: PostItem) => {
     if (!token) return;
@@ -292,9 +466,10 @@ export function PostsFeed({
   // Render Post Card
   const renderItem = ({ item }: { item: PostItem }) => {
     const hasPhotos = item.photoUrls && item.photoUrls.length > 0;
+    const hasVideo = Boolean(item.videoUrl);
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, styles.immersiveCard, feedViewportHeight > 0 ? { height: feedViewportHeight } : null]}>
         {/* Header */}
         <View style={styles.cardHeader}>
           <View style={styles.authorRow}>
@@ -326,21 +501,54 @@ export function PostsFeed({
           </View>
         </View>
 
-        {/* Text */}
-        <Text style={styles.postText}>{item.text}</Text>
+        {/* Captions stay compact until the reader asks to expand them. */}
+        {!!item.text && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={expandedCaptionId === item.id ? "Collapse caption" : "Read full caption"}
+            onPress={() => setExpandedCaptionId((current) => current === item.id ? null : item.id)}
+          >
+            <Text style={styles.postText} numberOfLines={expandedCaptionId === item.id ? undefined : 2}>
+              {item.text}
+            </Text>
+            {item.text.length > 100 && (
+              <Text style={styles.captionMore}>
+                {expandedCaptionId === item.id ? "Show less" : "Read more"}
+              </Text>
+            )}
+          </TouchableOpacity>
+        )}
 
-        {/* Photos (up to 2) */}
-        {hasPhotos && (
-          <View style={[styles.photoContainer, item.photoUrls.length === 2 && styles.photoGrid]}>
-            {item.photoUrls.slice(0, 2).map((url, idx) => (
-              <Image
-                key={idx}
-                source={{ uri: url }}
-                style={[styles.postPhoto, item.photoUrls.length === 2 && styles.halfPhoto]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-              />
-            ))}
+        {/* Swipeable full-width media carousel with discreet pagination dots. */}
+        {(hasPhotos || hasVideo) && (
+          <View style={styles.mediaInteractionLayer}>
+            {hasVideo
+              ? <PostVideoPlayer uri={item.videoUrl!} onPress={() => handlePostPhotoTap(item)} isActive={activeVideoPostId === item.id} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
+              : (
+                <TouchableOpacity activeOpacity={1} onPress={() => handlePostPhotoTap(item)}>
+                  <PostPhotoCarousel urls={item.photoUrls} height={feedViewportHeight > 0 ? Math.max(180, feedViewportHeight - 150) : undefined} />
+                </TouchableOpacity>
+              )}
+            <View style={styles.sideActions}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open comments" style={styles.sideActionButton} onPress={() => openComments(item)}>
+                <Feather name="message-circle" size={23} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+            {proposalActionPostId === item.id && !item.isOwn && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.proposeMatchButton}
+                onPress={() => {
+                  setProposalPost(item);
+                  setProposalDraft("");
+                  setProposalActionPostId(null);
+                }}
+              >
+                <Feather name="heart" size={16} color={Colors.night} />
+                <Text style={styles.proposeMatchText}>Propose a Match</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
@@ -412,7 +620,14 @@ export function PostsFeed({
           data={posts}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={viewabilityConfig}
           contentContainerStyle={styles.listContent}
+          pagingEnabled={feedViewportHeight > 0}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          onLayout={(event) => setFeedViewportHeight(event.nativeEvent.layout.height)}
+          getItemLayout={(_, index) => ({ length: feedViewportHeight, offset: feedViewportHeight * index, index })}
           refreshing={isRefreshing}
           onRefresh={() => fetchFeed(null, true)}
           onEndReached={() => {
@@ -421,6 +636,45 @@ export function PostsFeed({
           onEndReachedThreshold={0.4}
         />
       )}
+
+      {/* Romantic introduction composer — a double-tap only opens this flow; it never sends automatically. */}
+      <Modal
+        visible={proposalPost !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setProposalPost(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.commentsSheet}>
+            <View style={styles.commentsHeader}>
+              <Text style={styles.commentsTitle}>Propose a Match</Text>
+              <TouchableOpacity onPress={() => setProposalPost(null)} disabled={sendingProposal}>
+                <Feather name="x" size={20} color={Colors.boneDim} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.emptyComments}>
+              Write a thoughtful introduction to {proposalPost?.firstName ?? "this person"}. Sending it expresses romantic interest; a match is created only when interest is mutual.
+            </Text>
+            <TextInput
+              value={proposalDraft}
+              onChangeText={setProposalDraft}
+              placeholder="Hi! I enjoyed your post and would love to get to know you..."
+              placeholderTextColor={Colors.boneGhost}
+              maxLength={300}
+              multiline
+              style={[styles.commentInput, { minHeight: 110, textAlignVertical: "top" }]}
+              editable={!sendingProposal}
+            />
+            <TouchableOpacity
+              onPress={handleSendProposal}
+              disabled={sendingProposal || !proposalDraft.trim()}
+              style={[styles.createBtn, { alignSelf: "stretch", justifyContent: "center", opacity: sendingProposal || !proposalDraft.trim() ? 0.55 : 1 }]}
+            >
+              {sendingProposal ? <ActivityIndicator color={Colors.night} /> : <Text style={styles.createBtnText}>Send proposal</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Action / Context Menu Modal */}
       <Modal
@@ -629,18 +883,24 @@ function CreatePostModal({
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [photoUris, setPhotoUris] = useState<string[]>([]);
+  const [videoUri, setVideoUri] = useState<string | null>(null);
+  const [videoMimeType, setVideoMimeType] = useState<"video/mp4" | "video/quicktime" | null>(null);
+  const [videoSizeBytes, setVideoSizeBytes] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const resetForm = () => {
     setText("");
     setPhotoUris([]);
+    setVideoUri(null);
+    setVideoMimeType(null);
+    setVideoSizeBytes(null);
     setErrorMessage(null);
     setIsSubmitting(false);
   };
 
   const handlePickPhoto = async () => {
-    if (photoUris.length >= 2) return;
+    if (videoUri || photoUris.length >= 10) return;
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -649,15 +909,50 @@ function CreatePostModal({
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
+        allowsMultipleSelection: true,
+        selectionLimit: Math.max(1, 10 - photoUris.length),
         quality: 0.8,
-        aspect: [4, 3],
+        orderedSelection: true,
       });
-      if (!res.canceled && res.assets?.[0]?.uri) {
-        setPhotoUris((prev) => [...prev, res.assets[0].uri].slice(0, 2));
+      if (!res.canceled && res.assets?.length) {
+        setPhotoUris((prev) => [...prev, ...res.assets.map((asset) => asset.uri)].slice(0, 10));
       }
     } catch {
       // non-fatal
+    }
+  };
+
+  const handlePickVideo = async () => {
+    if (photoUris.length > 0 || videoUri) return;
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setErrorMessage(t("posts.photoPermissionRequired"));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["videos"],
+        videoMaxDuration: 60,
+        quality: 1,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      const videoUriLower = asset.uri.toLowerCase();
+      const mime = asset.mimeType?.toLowerCase() || (videoUriLower.includes(".mov") ? "video/quicktime" : videoUriLower.includes(".mp4") ? "video/mp4" : "");
+      if (mime !== "video/mp4" && mime !== "video/quicktime") {
+        setErrorMessage("Please choose an MP4 or MOV video.");
+        return;
+      }
+      if (asset.fileSize && asset.fileSize > 6 * 1024 * 1024) {
+        setErrorMessage("Videos must be 6 MB or smaller. Choose a shorter clip.");
+        return;
+      }
+      setVideoUri(asset.uri);
+      setVideoMimeType(mime);
+      setVideoSizeBytes(asset.fileSize ?? null);
+      setErrorMessage(null);
+    } catch {
+      setErrorMessage("We couldn't open your videos. Please try again.");
     }
   };
 
@@ -669,8 +964,8 @@ function CreatePostModal({
     if (!token || !userId) return;
     const trimmed = text.trim();
     if (trimmed.length === 0 || trimmed.length > 200) return;
-    if (photoUris.length === 0) {
-      setErrorMessage(t("posts.photoRequired"));
+    if (photoUris.length === 0 && !videoUri) {
+      setErrorMessage("Add at least one photo or one video.");
       return;
     }
 
@@ -679,6 +974,53 @@ function CreatePostModal({
 
     try {
       const uploadedPaths: string[] = [];
+      let uploadedVideoPath: string | null = null;
+
+      if (videoUri && videoMimeType) {
+        if (videoSizeBytes && videoSizeBytes > 6 * 1024 * 1024) {
+          throw new Error("Videos must be 6 MB or smaller.");
+        }
+        const urlResponse = await fetch(`${apiBaseUrl}/api/posts/media/video/upload-url`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ mimeType: videoMimeType }),
+        });
+        if (!urlResponse.ok) {
+          const err = await urlResponse.json().catch(() => ({}));
+          throw new Error(err.message || "Failed to prepare video upload.");
+        }
+        const { path, token: uploadToken } = await urlResponse.json();
+        let binary: Uint8Array;
+        if (Platform.OS === "web") {
+          const response = await fetch(videoUri);
+          if (!response.ok) throw new Error("Could not read the selected video.");
+          binary = new Uint8Array(await response.arrayBuffer());
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(videoUri, { encoding: "base64" });
+          binary = new Uint8Array(decodeBase64ToArrayBuffer(base64));
+        }
+        if (!binary.length || binary.length > 6 * 1024 * 1024) {
+          throw new Error("Videos must be 6 MB or smaller. Choose a shorter clip.");
+        }
+        const storageClient = getSupabaseClient();
+        if (!storageClient) throw new Error("Storage is not configured. Please try again later.");
+        const fileBody = binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength) as ArrayBuffer;
+        const { error: uploadError } = await storageClient.storage
+          .from("post-videos")
+          .uploadToSignedUrl(path, uploadToken, fileBody, { contentType: videoMimeType });
+        if (uploadError) throw new Error(uploadError.message || "Failed to upload video.");
+
+        const confirmResponse = await fetch(`${apiBaseUrl}/api/posts/media/video/confirm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ path, mimeType: videoMimeType }),
+        });
+        if (!confirmResponse.ok) {
+          const err = await confirmResponse.json().catch(() => ({}));
+          throw new Error(err.message || err.code || "Failed to confirm video.");
+        }
+        uploadedVideoPath = path;
+      }
 
       // Upload and confirm photos
       for (const uri of photoUris) {
@@ -755,6 +1097,7 @@ function CreatePostModal({
         body: JSON.stringify({
           text: trimmed,
           photoPaths: uploadedPaths,
+          ...(uploadedVideoPath ? { videoPath: uploadedVideoPath } : {}),
         }),
       });
 
@@ -829,7 +1172,7 @@ function CreatePostModal({
             <Text style={styles.counterText}>{text.length}/200</Text>
           </View>
 
-          {/* Photo slots */}
+          {/* Choose one media type per post: up to ten photos or one video. */}
           <View style={styles.photoPickerRow}>
             {photoUris.map((uri, idx) => (
               <View key={idx} style={styles.pickedPhotoWrapper}>
@@ -843,7 +1186,7 @@ function CreatePostModal({
               </View>
             ))}
 
-            {photoUris.length < 2 && (
+            {!videoUri && photoUris.length < 10 && (
               <TouchableOpacity
                 style={styles.addPhotoSlot}
                 onPress={handlePickPhoto}
@@ -851,6 +1194,20 @@ function CreatePostModal({
               >
                 <Feather name="camera" size={20} color={Colors.boneDim} />
                 <Text style={styles.addPhotoSlotText}>{t("posts.addPhoto")}</Text>
+              </TouchableOpacity>
+            )}
+            {videoUri && (
+              <View style={styles.pickedPhotoWrapper}>
+                <SelectedVideoPreview uri={videoUri} />
+                <TouchableOpacity style={styles.removePhotoBtn} onPress={() => { setVideoUri(null); setVideoMimeType(null); setVideoSizeBytes(null); }}>
+                  <Feather name="x" size={14} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            )}
+            {!videoUri && photoUris.length === 0 && (
+              <TouchableOpacity style={styles.addPhotoSlot} onPress={handlePickVideo} activeOpacity={0.7}>
+                <Feather name="video" size={20} color={Colors.boneDim} />
+                <Text style={styles.addPhotoSlotText}>Add video</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -865,6 +1222,85 @@ function CreatePostModal({
 // =============================================================================
 
 const styles = StyleSheet.create({
+  photoCarousel: {
+    width: SCREEN_WIDTH,
+    alignSelf: "center",
+    position: "relative",
+    backgroundColor: "#050505",
+  },
+  carouselPhoto: {
+    width: SCREEN_WIDTH,
+    height: Math.min(SCREEN_WIDTH * 1.18, 620),
+    backgroundColor: "#050505",
+  },
+  mediaInteractionLayer: {
+    position: "relative",
+  },
+  sideActions: {
+    position: "absolute",
+    right: 12,
+    bottom: 30,
+    gap: 12,
+  },
+  sideActionButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  proposeMatchButton: {
+    position: "absolute",
+    bottom: 24,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.gold,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 24,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  proposeMatchText: {
+    color: Colors.night,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  captionMore: {
+    color: Colors.trust,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 3,
+  },
+  photoDots: {
+    position: "absolute",
+    bottom: 10,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  photoDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.48)",
+  },
+  photoDotActive: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FFFFFF",
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.night,
@@ -899,9 +1335,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 14,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    gap: 0,
   },
   center: {
     flex: 1,
@@ -928,6 +1364,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.divider,
     padding: 14,
     gap: 10,
+  },
+  immersiveCard: {
+    borderRadius: 0,
+    borderWidth: 0,
+    padding: 0,
+    gap: 8,
+    justifyContent: "space-between",
+    overflow: "hidden",
   },
   cardHeader: {
     flexDirection: "row",
