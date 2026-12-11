@@ -1,10 +1,9 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
 import { asc, desc, eq, inArray } from "drizzle-orm";
-import { db, profilePhotosTable, profilesTable } from "@workspace/db";
+import { db, profilePhotosTable, profilesTable, adminAuditTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
-import { adminAuditTable } from "@workspace/db";
 
 const router = Router();
 
@@ -227,6 +226,10 @@ router.get("/admin/audit/:userId", requireAuth, async (req, res) => {
   }
 
   const subjectUserId = String(req.params.userId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectUserId)) {
+    res.status(400).json({ error: "invalid_user_id" });
+    return;
+  }
   const entries = await db
     .select({
       id: adminAuditTable.id,
@@ -278,36 +281,44 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
   }
 
   const verified = decision === "approve";
-  // Verification status is informational and must never grant, revoke, or restore app access.
-  await db
-    .update(profilesTable)
-    .set(
-      verified
-        ? {
-            selfieStatus: "verified",
-            selfieReviewBy: reviewerId,
-            selfieReviewedAt: new Date(),
-          }
-        : {
-            selfieStatus: "rejected",
-            selfiePath: null,
-            selfieReviewBy: reviewerId,
-            selfieReviewedAt: new Date(),
-          },
-    )
-    .where(eq(profilesTable.id, profile.id));
+  // Keep the member status change and its audit record atomic.
+  await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(profilesTable)
+      .set(
+        verified
+          ? {
+              selfieStatus: "verified",
+              selfieReviewBy: reviewerId,
+              selfieReviewedAt: new Date(),
+            }
+          : {
+              selfieStatus: "rejected",
+              selfiePath: null,
+              selfieReviewBy: reviewerId,
+              selfieReviewedAt: new Date(),
+            },
+      )
+      .where(eq(profilesTable.id, profile.id))
+      .returning({ id: profilesTable.id });
 
-  await db.insert(adminAuditTable).values({
-    actorId: reviewerId,
-    subjectUserId: profile.id,
-    action: verified ? "selfie_verification_approved" : "selfie_verification_rejected",
-    reason: reviewNote.trim(),
-    details: { previousStatus: "pending", resultingStatus: verified ? "verified" : "rejected" },
+    if (!updated) throw new Error("verification_profile_update_failed");
+
+    await tx.insert(adminAuditTable).values({
+      actorId: reviewerId,
+      subjectUserId: profile.id,
+      action: verified ? "selfie_verification_approved" : "selfie_verification_rejected",
+      reason: reviewNote.trim(),
+      details: { previousStatus: profile.selfieStatus, resultingStatus: verified ? "verified" : "rejected" },
+    });
   });
 
   if (!verified) {
     const storage = getStorageAdmin();
-    if (storage) await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
+    if (storage) {
+      const { error } = await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
+      if (error) req.log?.error?.({ error }, "Rejected selfie evidence cleanup failed");
+    }
   }
 
   res.json({ success: true, selfieStatus: verified ? "verified" : "rejected", reviewedBy: reviewerId });
