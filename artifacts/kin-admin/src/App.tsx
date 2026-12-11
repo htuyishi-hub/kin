@@ -49,6 +49,14 @@ type QueueItem = {
   explanation?: string;
   createdAt?: string;
 };
+type AuditEntry = {
+  id: string;
+  actorId: string;
+  action: string;
+  reason: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+};
 type UserAnalytics = {
   totalUsers: number;
   points: Array<{ date: string; userCount: number }>;
@@ -445,7 +453,7 @@ function App() {
             <div className="admin-queue-panel">
               <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
               {queueError && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" />{queueError}</div>}
-              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
+              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
           </section>
           <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
@@ -608,12 +616,14 @@ function Notice({ icon, title, action }: { icon: ReactNode; title: string; actio
 
 function ReviewCard({
   item,
+  accessToken,
   queue,
   busy,
   onApprovePayment,
   onReview,
 }: {
   item: QueueItem;
+  accessToken: string;
   queue: AdminQueue;
   busy: boolean;
   onApprovePayment: () => void;
@@ -647,7 +657,7 @@ function ReviewCard({
         </>
       )}
       {queue === "selfies" && (
-        <SelfieReviewWorkspace item={item} busy={busy} onReview={onReview} />
+        <SelfieReviewWorkspace item={item} busy={busy} accessToken={session?.access_token ?? ""} onReview={onReview} />
       )}
       {queue === "posts" && (
         <>
@@ -691,19 +701,47 @@ function ReviewCard({
 function SelfieReviewWorkspace({
   item,
   busy,
+  accessToken,
   onReview,
 }: {
   item: QueueItem;
   busy: boolean;
+  accessToken: string;
   onReview: (endpoint: string, body: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation();
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [auditError, setAuditError] = useState("");
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const profilePhotos = item.profilePhotoUrls ?? [];
   const endpoint = `/api/admin/selfie-verifications/${item.userId}/review`;
+
+  useEffect(() => {
+    let active = true;
+    setAuditLoading(true);
+    setAuditError("");
+    void fetch(`${API_BASE_URL}/api/admin/audit/${item.userId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Audit request failed (${response.status})`);
+        return await response.json() as AuditEntry[];
+      })
+      .then((entries) => {
+        if (active) setAuditEntries(Array.isArray(entries) ? entries : []);
+      })
+      .catch(() => {
+        if (active) setAuditError("Could not load this member’s review history.");
+      })
+      .finally(() => {
+        if (active) setAuditLoading(false);
+      });
+    return () => { active = false; };
+  }, [item.userId, accessToken]);
 
   function confirmDecision() {
     if (!decision || busy) return;
@@ -753,6 +791,38 @@ function SelfieReviewWorkspace({
       </div>
 
       <div className="verification-member-id"><span>MEMBER REFERENCE</span><code>{item.userId}</code></div>
+      <div className="verification-member-id"><span>MEMBER REFERENCE</span><code>{item.userId}</code></div>
+      <section className="mt-5 rounded-2xl border border-white/[0.08] bg-black/10 p-4 sm:p-5" aria-labelledby="verification-history-title">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 id="verification-history-title" className="text-sm font-bold text-white">Verification history</h4>
+            <p className="mt-1 text-xs text-white/45">Previous decisions and the reasons recorded by administrators.</p>
+          </div>
+          <span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/55">{auditEntries.length} records</span>
+        </div>
+        {auditLoading ? (
+          <p className="mt-4 text-sm text-white/45">Loading member history…</p>
+        ) : auditError ? (
+          <p role="alert" className="mt-4 text-sm text-rose-300">{auditError}</p>
+        ) : auditEntries.length === 0 ? (
+          <p className="mt-4 text-sm text-white/45">No previous verification decisions are recorded.</p>
+        ) : (
+          <ol className="mt-4 space-y-3">
+            {auditEntries.map((entry) => (
+              <li key={entry.id} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className={entry.action.endsWith("approved") ? "text-sm text-emerald-200" : "text-sm text-rose-200"}>
+                    {entry.action.endsWith("approved") ? "Verification approved" : "Verification rejected"}
+                  </strong>
+                  <time className="text-[11px] text-white/40" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/70">{entry.reason}</p>
+                <p className="mt-2 break-all text-[11px] text-white/35">Administrator: {entry.actorId}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
       <div className="verification-actions">
         <div><strong>Review outcome</strong><span>Choose only after checking the available evidence.</span></div>
         <div className="verification-action-buttons">
