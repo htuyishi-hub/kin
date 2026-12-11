@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db, profilePhotosTable, profilesTable, adminAuditTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
@@ -282,7 +282,7 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
 
   const verified = decision === "approve";
   // Keep the member status change and its audit record atomic.
-  await db.transaction(async (tx) => {
+  const committed = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(profilesTable)
       .set(
@@ -299,10 +299,10 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
               selfieReviewedAt: new Date(),
             },
       )
-      .where(eq(profilesTable.id, profile.id))
+      .where(and(eq(profilesTable.id, profile.id), eq(profilesTable.selfieStatus, "pending")))
       .returning({ id: profilesTable.id });
 
-    if (!updated) throw new Error("verification_profile_update_failed");
+    if (!updated) return false;
 
     await tx.insert(adminAuditTable).values({
       actorId: reviewerId,
@@ -311,13 +311,22 @@ router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (re
       reason: reviewNote.trim(),
       details: { previousStatus: profile.selfieStatus, resultingStatus: verified ? "verified" : "rejected" },
     });
+    return true;
   });
+
+  if (!committed) {
+    res.status(409).json({ error: "verification_not_pending" });
+    return;
+  }
 
   if (!verified) {
     const storage = getStorageAdmin();
     if (storage) {
-      const { error } = await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
-      if (error) req.log?.error?.({ error }, "Rejected selfie evidence cleanup failed");
+      try {
+        await storage.storage.from("selfie-verifications").remove([profile.selfiePath]);
+      } catch {
+        // The decision and audit record are already committed; cleanup can be retried separately.
+      }
     }
   }
 
