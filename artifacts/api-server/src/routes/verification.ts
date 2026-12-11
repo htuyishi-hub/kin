@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { Router } from "express";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db, profilePhotosTable, profilesTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
@@ -216,6 +216,32 @@ router.get("/admin/selfie-verifications", requireAuth, async (req, res) => {
   }
 
   res.json(signedUrls.map((result) => ("item" in result ? result.item : null)).filter(Boolean));
+});
+
+router.get("/admin/audit/:userId", requireAuth, async (req, res) => {
+  const adminId = (req as AuthedRequest).userId;
+  const adminIds = new Set((process.env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+  if (!adminIds.has(adminId)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+
+  const subjectUserId = String(req.params.userId);
+  const entries = await db
+    .select({
+      id: adminAuditTable.id,
+      actorId: adminAuditTable.actorId,
+      action: adminAuditTable.action,
+      reason: adminAuditTable.reason,
+      details: adminAuditTable.details,
+      createdAt: adminAuditTable.createdAt,
+    })
+    .from(adminAuditTable)
+    .where(eq(adminAuditTable.subjectUserId, subjectUserId))
+    .orderBy(desc(adminAuditTable.createdAt))
+    .limit(50);
+
+  res.json(entries);
 });
 
 router.post("/admin/selfie-verifications/:userId/review", requireAuth, async (req, res) => {
