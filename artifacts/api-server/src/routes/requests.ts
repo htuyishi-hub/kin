@@ -333,7 +333,7 @@ router.post("/requests/follow-up", requireAuth, async (req, res) => {
     return;
   }
 
-  const [viewer, recipient, existingLike, existingMatch, pending] = await Promise.all([
+  const [viewer, recipient, existingLike, existingMatch, pending, hiddenChoice, report] = await Promise.all([
     db.select().from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
     db.select().from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
     db.select({ id: interestsTable.id }).from(interestsTable)
@@ -348,6 +348,14 @@ router.post("/requests/follow-up", requireAuth, async (req, res) => {
       eq(talkRequestsTable.status, "pending"),
       sql`${talkRequestsTable.expiresAt} > now()`
     )).limit(1),
+    db.select({ id: hiddenProfilesTable.id }).from(hiddenProfilesTable).where(or(
+      and(eq(hiddenProfilesTable.userId, userId), eq(hiddenProfilesTable.hiddenUserId, toUserId)),
+      and(eq(hiddenProfilesTable.userId, toUserId), eq(hiddenProfilesTable.hiddenUserId, userId))
+    )).limit(1),
+    db.select({ id: reportsTable.id }).from(reportsTable).where(or(
+      and(eq(reportsTable.reporterId, userId), eq(reportsTable.reportedId, toUserId)),
+      and(eq(reportsTable.reporterId, toUserId), eq(reportsTable.reportedId, userId))
+    )).limit(1),
   ]);
 
   if (!viewer[0] || !isActiveMember(viewer[0]) || !recipient[0] || !isActiveMember(recipient[0])) {
@@ -360,6 +368,10 @@ router.post("/requests/follow-up", requireAuth, async (req, res) => {
   }
   if (existingMatch[0]) {
     res.status(409).json({ error: "conflict", code: "ALREADY_MATCHED", message: "You are already matched." });
+    return;
+  }
+  if (hiddenChoice[0] || report[0]) {
+    res.status(403).json({ error: "forbidden", code: "CONNECTION_UNAVAILABLE", message: "This connection is no longer available." });
     return;
   }
   if (pending[0]) {
