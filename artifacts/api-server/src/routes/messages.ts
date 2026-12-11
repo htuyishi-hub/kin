@@ -208,53 +208,15 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     return;
   }
 
-  // Keep the chat composer and API in sync when an expiry worker marked a
-  // match expired early but its actual 72-hour deadline is still in the future.
-  // Never revive a genuinely expired match through message sending.
-  if (match.status === "expired" && match.expiresAt && match.expiresAt.getTime() > Date.now()) {
-    const [reactivated] = await db
+  // A mutual match is sufficient to start and continue chatting.
+  // Expiry timers and background status changes must not block matched users.
+  if (match.status !== "active" || match.expiresAt || match.smartCloseAt) {
+    const [updatedMatch] = await db
       .update(matchesTable)
-      .set({ status: "active" })
-      .where(and(eq(matchesTable.id, String(matchId)), eq(matchesTable.status, "expired")))
+      .set({ status: "active", expiresAt: null, smartCloseAt: null })
+      .where(eq(matchesTable.id, String(matchId)))
       .returning();
-    if (reactivated) match = reactivated;
-  }
-
-  if (match.status !== "active") {
-    res.status(410).json({
-      error: "match_expired",
-      code: "MATCH_NOT_ACTIVE",
-      message: "This conversation has expired. Revive the match to send a message.",
-    });
-    return;
-  }
-
-  // Bumble-inspired two-sided opening exchange: each person sends one opener
-  // before the full conversation unlocks. Existing conversations remain unchanged.
-  const openingMessages = await db
-    .select({ senderId: messagesTable.senderId })
-    .from(messagesTable)
-    .where(and(
-      eq(messagesTable.matchId, String(matchId)),
-      eq(messagesTable.promptKey, "opening_message"),
-    ));
-
-  const isLegacyConversation = Boolean(match.firstMessageSent) && openingMessages.length === 0;
-  const isOpeningFlow = !isLegacyConversation;
-  // Each member may send one designated opener, but must never be blocked
-  // from continuing the conversation after their own opener is saved.
-  const senderAlreadyOpened = openingMessages.some((message) => message.senderId === userId);
-  const isOpeningMessage = isOpeningFlow && openingMessages.length < 2 && !senderAlreadyOpened;
-
-  if (isOpeningMessage) {
-    if (match.expiresAt && match.expiresAt.getTime() < Date.now()) {
-      await db.update(matchesTable)
-        .set({ status: "expired" })
-        .where(eq(matchesTable.id, String(matchId)));
-      res.status(410).json({ error: "match_expired", code: "OPENING_WINDOW_EXPIRED" });
-      return;
-    }
-
+    if (updatedMatch) match = updatedMatch;
   }
 
   // Validate replyToId if provided
@@ -291,7 +253,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       senderId: userId,
       content: (content ?? "").trim(),
       phase: phase as any,
-      promptKey: isOpeningMessage ? "opening_message" : promptKey ?? null,
+      promptKey: promptKey ?? null,
       replyToId: parentReply ? replyToId : null,
       mediaType: mediaType ?? "text",
       mediaUrl: mediaUrl ?? null,
@@ -307,17 +269,8 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     firstMessageSent: true,
   };
 
-  if (isOpeningMessage && openingMessages.length === 0) {
-    // The first opener gives the other person a fresh 72-hour reply window.
-    updates.expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
-    updates.smartCloseAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
-  } else if (isOpeningMessage && openingMessages.length === 1) {
-    // Both people have opened the conversation: it is now a normal, unlocked chat.
-    updates.expiresAt = null;
-    updates.smartCloseAt = null;
-  } else if (isFirstMessage) {
-    updates.smartCloseAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
-  }
+  updates.expiresAt = null;
+  updates.smartCloseAt = null;
 
   // Update daily chat streak if other user has also messaged today
   if (match.lastStreakDate !== todayStr) {
