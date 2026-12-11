@@ -102,7 +102,7 @@ function LanguageToggle() {
           }`}
           aria-pressed={language === next}
         >
-          {t(next === "en" ? "settings.languageEn" : "settings.languageRw")}
+          {next.toUpperCase()}
         </button>
       ))}
     </div>
@@ -387,116 +387,70 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#0d1117]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-4 sm:px-7">
-          <Header />
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs text-white/40">{t("admin.signedInAs")}</p>
-              <p className="max-w-56 truncate text-sm font-semibold text-white/80">{session?.user.email}</p>
-            </div>
-            <button type="button" onClick={() => void signOut()} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/75 transition hover:border-white/20 hover:text-white">
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("admin.signOut")}</span>
-            </button>
-          </div>
+    <div className="admin-app min-h-screen">
+      <aside className="admin-sidebar">
+        <div className="admin-brand">
+          <div className="admin-mark">k</div>
+          <div><strong>kinn</strong><span>ADMIN CONSOLE</span></div>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-10">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#C9A84C]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C9A84C]" />
-              {t("admin.operations")}
-            </p>
-            <h1 className="font-[Manrope] text-3xl font-extrabold tracking-tight sm:text-4xl">{t("admin.title")}</h1>
-          </div>
-          <button type="button" onClick={() => void loadQueue()} disabled={loadingQueue} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:bg-white/[0.07] disabled:opacity-50">
-            <RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} />
-            {t("admin.refresh")}
+        <div className="admin-workspace-label">WORKSPACE</div>
+        <nav className="admin-nav" aria-label="Admin sections">
+          <button type="button" className="admin-nav-item active" aria-current="page">
+            <Shield className="h-4 w-4" /> Overview
           </button>
-        </div>
-
-        <UserGrowthPanel
-          analytics={userAnalytics}
-          loading={loadingAnalytics}
-          error={analyticsError}
-          onRefresh={() => void loadUserAnalytics()}
-        />
-
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
           {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setQueue(tab.key)}
-              className={`flex min-h-24 flex-col items-start justify-between rounded-2xl border p-4 text-left transition ${
-                queue === tab.key
-                  ? "border-[#C9A84C]/60 bg-[#C9A84C]/10 text-[#E4C977]"
-                  : "border-white/[0.08] bg-white/[0.025] text-white/55 hover:border-white/20 hover:text-white/85"
-              }`}
-              aria-pressed={queue === tab.key}
-            >
-              <span className="flex w-full items-center justify-between">
-                <span className="[&>svg]:h-5 [&>svg]:w-5">{tab.icon}</span>
-                <ChevronRight className={`h-4 w-4 transition ${queue === tab.key ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0"}`} />
-              </span>
-              <span className="text-sm font-bold">{tab.label}</span>
+            <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={`admin-nav-item ${queue === tab.key ? "selected" : ""}`} aria-pressed={queue === tab.key}>
+              <span className="admin-nav-icon">{tab.icon}</span>
+              <span>{tab.label}</span>
+              <ChevronRight className="admin-nav-chevron h-4 w-4" />
             </button>
           ))}
-        </div>
-
-        <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#11161d]/80">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.05] text-[#C9A84C] [&>svg]:h-4 [&>svg]:w-4">
-                {tabs.find((tab) => tab.key === queue)?.icon}
-              </span>
-              <div>
-                <h2 className="font-bold">{tabs.find((tab) => tab.key === queue)?.label}</h2>
-                <p className="text-xs text-white/40">{loadingQueue ? t("admin.loading") : `${items.length}`}</p>
-              </div>
-            </div>
-            <LanguageToggle />
+        </nav>
+        <div className="admin-sidebar-bottom">
+          <div className="admin-secure"><Shield className="h-4 w-4" /><span>Protected admin session</span><i /></div>
+          <div className="admin-user">
+            <div className="admin-avatar">{session?.user.email?.slice(0,1).toUpperCase() || "A"}</div>
+            <div className="min-w-0 flex-1"><strong>Super Admin</strong><span>{session?.user.email}</span></div>
+            <button type="button" onClick={() => void signOut()} aria-label={t("admin.signOut")} title={t("admin.signOut")}><LogOut className="h-4 w-4" /></button>
           </div>
+        </div>
+      </aside>
 
-          {queueError && (
-            <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {queueError}
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <div><span className="admin-topbar-kicker">KINN / OPERATIONS</span><strong>Administration</strong></div>
+          <div className="admin-topbar-actions"><LanguageToggle /><span className="admin-topbar-email">{session?.user.email}</span><button type="button" onClick={() => void signOut()} className="admin-signout"><LogOut className="h-4 w-4" /><span>{t("admin.signOut")}</span></button></div>
+        </header>
+
+        <main className="admin-content">
+          <section className="admin-welcome">
+            <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
+            <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
+          </section>
+
+          <section className="admin-stat-grid" aria-label="Platform overview">
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Total members</span><UsersRound /></div><strong>{userAnalytics ? userAnalytics.totalUsers.toLocaleString() : "—"}</strong><small>Registered KINN accounts</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Pending payments</span><CircleDollarSign /></div><strong>{queue === "payments" ? items.length : "—"}</strong><small>Open payment reviews when selected</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Trust & safety</span><Fingerprint /></div><strong>{queue === "selfies" ? items.length : "—"}</strong><small>Verification reviews in current queue</small></article>
+            <article className="admin-stat-card"><div className="admin-stat-top"><span>Community reports</span><ShieldAlert /></div><strong>{queue === "reports" ? items.length : "—"}</strong><small>Reports in current queue</small></article>
+          </section>
+
+          <UserGrowthPanel analytics={userAnalytics} loading={loadingAnalytics} error={analyticsError} onRefresh={() => void loadUserAnalytics()} />
+
+          <section className="admin-queue-section">
+            <div className="admin-section-heading"><div><div className="admin-eyebrow">REVIEW WORKSPACE</div><h2>Manage the community</h2><p>Review requests carefully and keep KINN safe and trusted.</p></div><span className="admin-live"><i /> SECURE WORKSPACE</span></div>
+            <div className="admin-queue-tabs">
+              {tabs.map((tab) => <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={queue === tab.key ? "active" : ""} aria-pressed={queue === tab.key}><span>{tab.icon}</span>{tab.label}<b>{queue === tab.key ? items.length : ""}</b></button>)}
             </div>
-          )}
-          {loadingQueue ? (
-            <Spinner label={t("admin.loading")} />
-          ) : items.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-white/30">
-                <Check className="h-5 w-5" />
-              </div>
-              <p className="font-semibold text-white/70">{t("admin.empty")}</p>
+            <div className="admin-queue-panel">
+              <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
+              {queueError && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" />{queueError}</div>}
+              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
-          ) : (
-            <div className="divide-y divide-white/[0.07]">
-              {items.map((item) => (
-                <ReviewCard
-                  key={item.id}
-                  item={item}
-                  queue={queue}
-                  busy={workingId === item.id || workingId === item.userId}
-                  onApprovePayment={() => void approvePayment(item)}
-                  onReview={(endpoint, body) => void review(item, endpoint, body)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-        <footer className="mt-6 flex items-center justify-center gap-2 text-xs text-white/30">
-          <Shield className="h-3.5 w-3.5" />
-          {t("admin.protectedSession")}
-        </footer>
-      </main>
+          </section>
+          <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
+        </main>
+      </div>
     </div>
   );
 }
