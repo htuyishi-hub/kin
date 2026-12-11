@@ -80,6 +80,8 @@ export default function DiscoverScreen() {
       query: {
         staleTime: 30_000,
         refetchOnMount: true,
+        refetchInterval: 30_000,
+        refetchOnWindowFocus: true,
       } as any,
     }
   );
