@@ -6,6 +6,12 @@ type BrowserNotificationState = {
   subscription: PushSubscription | null;
 };
 
+function getInitialPermission(): BrowserNotificationState["permission"] {
+  if (typeof window === "undefined" || !("Notification" in window) ||
+      !("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
+  return Notification.permission;
+}
+
 function decodeApplicationServerKey(value: string): Uint8Array {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -13,26 +19,31 @@ function decodeApplicationServerKey(value: string): Uint8Array {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-/**
- * Re-check browser permission and synchronize the Push API subscription
- * whenever the signed-in web app mounts. Permission is requested only after
- * a clear user gesture; browsers remember the decision between visits.
- */
+/** Keeps Chrome permission and the signed-in user's server-side subscription in sync. */
 export function WebNotificationSetup() {
-  const [state, setState] = useState<BrowserNotificationState>({
-    permission: "default",
+  const [state, setState] = useState<BrowserNotificationState>(() => ({
+    permission: getInitialPermission(),
     subscription: null,
-  });
+  }));
   const [requesting, setRequesting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const getRegistration = useCallback(async () => {
+    const basePath = import.meta.env.BASE_URL || "/";
+    await navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath });
+    return navigator.serviceWorker.ready;
+  }, []);
+
   const syncSubscription = useCallback(async (registration: ServiceWorkerRegistration) => {
+    if (!registration.active) throw new Error("KINN's notification service is still starting. Please try again.");
+
     const keyResponse = await apiFetch("/api/notifications/web-push/public-key");
     if (!keyResponse.ok) {
-      throw new Error("Browser push is not configured on the server yet.");
+      const detail = await keyResponse.json().catch(() => ({}));
+      throw new Error(detail.message || "KINN's browser notification service is not configured.");
     }
     const { publicKey } = await keyResponse.json() as { publicKey?: string };
-    if (!publicKey) throw new Error("The browser push public key is missing.");
+    if (!publicKey) throw new Error("KINN's browser notification key is missing.");
 
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
@@ -44,34 +55,47 @@ export function WebNotificationSetup() {
 
     const serialized = subscription.toJSON();
     if (!subscription.endpoint || !serialized.keys?.p256dh || !serialized.keys.auth) {
-      throw new Error("The browser returned an incomplete push subscription.");
+      throw new Error("Chrome returned an incomplete notification subscription.");
     }
     const response = await apiFetch("/api/notifications/web-push/subscription", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        endpoint: subscription.endpoint,
-        keys: serialized.keys,
-      }),
+      body: JSON.stringify({ endpoint: subscription.endpoint, keys: serialized.keys }),
     });
     if (!response.ok) {
-      throw new Error("KINN couldn't save this browser's notification subscription.");
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.message || "KINN couldn't register this browser for notifications.");
     }
+
     setState({ permission: "granted", subscription });
     setMessage(null);
   }, []);
 
   const inspectBrowserState = useCallback(async () => {
-    if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
+    if (typeof window === "undefined" || !("Notification" in window) ||
+        !("serviceWorker" in navigator) || !("PushManager" in window)) {
       setState({ permission: "unsupported", subscription: null });
       return;
     }
 
     const permission = Notification.permission;
-    let subscription: PushSubscription | null = null;
-    if (permission !== "granted") {
-      // If the user revoked permission in browser settings, remove the stale
-      // server association and local subscription for this signed-in account.
+    if (permission === "granted") {
+      try {
+        const registration = await getRegistration();
+        const subscription = await registration.pushManager.getSubscription();
+        setState({ permission, subscription });
+        // A granted permission is persistent; refresh the server registration on
+        // every app visit/focus without prompting again.
+        await syncSubscription(registration);
+      } catch (error) {
+        setState({ permission, subscription: null });
+        setMessage(error instanceof Error ? error.message : "Notification setup couldn't be completed.");
+      }
+      return;
+    }
+
+    if (permission === "denied") {
+      // Remove stale registrations after permission is revoked in Chrome settings.
       try {
         const registration = await navigator.serviceWorker.getRegistration();
         const staleSubscription = await registration?.pushManager.getSubscription();
@@ -84,55 +108,44 @@ export function WebNotificationSetup() {
           await staleSubscription.unsubscribe();
         }
       } catch {
-        // Permission state remains authoritative even if cleanup must retry.
+        // Keep the permission warning visible; cleanup can be retried on next visit.
       }
     }
-    if (permission === "granted") {
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        subscription = await registration.pushManager.getSubscription();
-        setState({ permission, subscription });
-        // Permission is already remembered by the browser. Refresh or create
-        // the subscription on every visit without showing another permission prompt.
-        await syncSubscription(registration);
-        return;
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Notification setup couldn't be completed.");
-      }
-    }
-    setState({ permission, subscription });
-  }, [syncSubscription]);
+    setState({ permission, subscription: null });
+  }, [getRegistration, syncSubscription]);
 
   useEffect(() => {
     void inspectBrowserState();
-
     const handleVisibility = () => {
       if (document.visibilityState === "visible") void inspectBrowserState();
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", inspectBrowserState);
+    window.addEventListener("focus", handleVisibility);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", inspectBrowserState);
+      window.removeEventListener("focus", handleVisibility);
     };
   }, [inspectBrowserState]);
 
-  const requestPermission = async () => {
+  const enableNotifications = async () => {
     if (!("Notification" in window)) return;
     setRequesting(true);
     setMessage(null);
     try {
+      // This call is intentionally inside the click handler: Chrome requires a
+      // user gesture before it will show the native permission prompt.
       const permission = await Notification.requestPermission();
       setState((previous) => ({ ...previous, permission }));
       if (permission === "granted") {
-        await inspectBrowserState();
+        const registration = await getRegistration();
+        await syncSubscription(registration);
       } else if (permission === "denied") {
-        setMessage("Notifications are blocked. Enable them in your browser's site settings for KINN.");
+        setMessage("Chrome is blocking notifications for KINN. Tap the site-controls icon beside the address bar, open Site settings, and change Notifications to Allow. Then return to KINN.");
       } else {
-        setMessage("Notifications are still turned off. You can enable them whenever you're ready.");
+        setMessage("Notifications remain off. You can enable them here whenever you're ready.");
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "We couldn't check notification access.");
+      setMessage(error instanceof Error ? error.message : "We couldn't finish notification setup. Please try again.");
     } finally {
       setRequesting(false);
     }
@@ -140,6 +153,9 @@ export function WebNotificationSetup() {
 
   if (state.permission === "unsupported") return null;
   if (state.permission === "granted" && !message) return null;
+
+  const blocked = state.permission === "denied";
+  const grantedButNotRegistered = state.permission === "granted";
 
   return (
     <section
@@ -149,22 +165,22 @@ export function WebNotificationSetup() {
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-[#F7F5EF]">
-          {state.permission === "denied" ? "Turn on KINN notifications" : "Stay connected on KINN"}
+          {blocked ? "Turn on KINN notifications in Chrome" : grantedButNotRegistered ? "Finish setting up KINN notifications" : "Stay connected on KINN"}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[#C8BEA3]">
-          {message ?? (state.permission === "denied"
-            ? "Your browser is blocking notifications. Open this site's settings and allow notifications."
-            : "Allow notifications so you can see new messages and important activity, even when KINN isn't open.")}
+          {message ?? (blocked
+            ? "Chrome is currently blocking notifications. Open the site controls beside the address bar, choose Site settings, and set Notifications to Allow."
+            : "Enable notifications to receive new messages and important activity, even when KINN isn't open. Chrome will ask for permission when you tap Enable.")}
         </p>
       </div>
-      {state.permission === "default" && (
+      {!blocked && (
         <button
           type="button"
-          onClick={() => void requestPermission()}
+          onClick={() => void enableNotifications()}
           disabled={requesting}
           className="shrink-0 rounded-full bg-[#FFC629] px-4 py-2 text-xs font-bold text-[#101010] disabled:opacity-60"
         >
-          {requesting ? "Checking…" : "Enable notifications"}
+          {requesting ? "Setting up…" : grantedButNotRegistered ? "Retry setup" : "Enable notifications"}
         </button>
       )}
     </section>
