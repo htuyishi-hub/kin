@@ -32,14 +32,15 @@ const queryClient = new QueryClient();
 
 function Router() {
   const [location, setLocation] = useLocation();
-  const hostname = typeof window !== "undefined" ? window.location.hostname : "";
-  const isMarketingHost = hostname === "kinn.ink" || hostname === "www.kinn.ink";
+  const isMarketingHost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "kinn.ink" || window.location.hostname === "www.kinn.ink");
 
   const hasAuthParams =
     typeof window !== "undefined" &&
     (window.location.search.includes("code=") ||
-      window.location.search.includes("error=") ||
-      window.location.hash.includes("access_token="));
+     window.location.search.includes("error=") ||
+     window.location.hash.includes("access_token="));
 
   useEffect(() => {
     if (hasAuthParams && (location === "/" || location === "/welcome")) {
@@ -47,38 +48,17 @@ function Router() {
     }
   }, [hasAuthParams, location, setLocation]);
 
-  // Keep the two public domains strictly separated. Marketing pages belong on
-  // kinn.ink; sign-in, onboarding and the authenticated product belong on
-  // app.kinn.ink. This prevents either host from rendering the other surface.
-  const isMarketingPath =
-    location === "/landing" ||
-    location === "/terms" ||
-    location === "/download" ||
-    location === "/support" ||
-    location === "/features" ||
-    location.startsWith("/features/") ||
-    location === "/group-dating" ||
-    location.startsWith("/invite/");
-
-  const redirectToOtherHost =
-    isMarketingHost && location !== "/" && !isMarketingPath
-      ? `https://app.kinn.ink${location}${window.location.search}${window.location.hash}`
-      : !isMarketingHost && isMarketingPath
-        ? `https://www.kinn.ink${location}${window.location.search}${window.location.hash}`
-        : null;
-
-  useEffect(() => {
-    if (redirectToOtherHost) {
-      window.location.replace(redirectToOtherHost);
-    }
-  }, [redirectToOtherHost]);
-
-  if (redirectToOtherHost) {
-    return <div className="min-h-screen bg-[#0D1117]" aria-label="Opening KINN" />;
-  }
-
   const isMarketingRoute =
-    isMarketingHost && (location === "/" || isMarketingPath);
+    !hasAuthParams &&
+    (location === "/landing" ||
+     location === "/terms" ||
+     location === "/download" ||
+     location === "/support" ||
+     location === "/features" ||
+     location.startsWith("/features/") ||
+     location === "/group-dating" ||
+     location.startsWith("/invite/") ||
+     (isMarketingHost && location === "/"));
 
   if (isMarketingRoute) {
     return (
