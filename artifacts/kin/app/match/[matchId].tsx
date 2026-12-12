@@ -239,6 +239,14 @@ function MatchVoicePlayer({
     }
   }, [status.didJustFinish, player]);
 
+  useEffect(() => {
+    if (status.error) {
+      setPlaybackError(status.error);
+      setPlayWhenReady(false);
+      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
+    }
+  }, [status.error, player]);
+
   const togglePlay = async () => {
     if (isPlaying) {
       player.pause();
