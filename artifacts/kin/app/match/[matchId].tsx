@@ -1464,11 +1464,13 @@ export default function MatchScreen() {
                           ]}
                           numberOfLines={1}
                         >
-                          {item.message.replyTo.mediaType === "voice"
-                            ? "🎤 Voice message"
-                            : item.message.replyTo.id
-                              ? decryptedMap[item.message.replyTo.id] || item.message.replyTo.content || t("chat.deletedMessage")
-                              : item.message.replyTo.content || t("chat.deletedMessage")}
+                          {!item.message.replyTo.content
+                            ? t("chat.deletedMessage")
+                            : item.message.replyTo.mediaType === "voice"
+                              ? "🎤 Voice message"
+                              : item.message.replyTo.id
+                                ? decryptedMap[item.message.replyTo.id] || item.message.replyTo.content
+                                : item.message.replyTo.content}
                         </Text>
                       </View>
                     )}
