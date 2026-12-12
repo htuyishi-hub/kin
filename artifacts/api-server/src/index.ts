@@ -25,6 +25,7 @@ async function ensureDatabaseSchema() {
       ALTER TABLE profiles
         ADD COLUMN IF NOT EXISTS discovery_snoozed_until TIMESTAMPTZ,
         ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en',
+        ADD COLUMN IF NOT EXISTS field_of_study TEXT,
         ADD COLUMN IF NOT EXISTS read_receipts_enabled BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS message_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
         ADD COLUMN IF NOT EXISTS activity_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,

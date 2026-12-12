@@ -45,8 +45,8 @@ export default function ProfilePreviewScreen() {
   const name = profile?.fullName || "KINN member";
   const age = profile?.age ? `, ${profile.age}` : "";
   const tags = Array.isArray((profile as any)?.tags) ? (profile as any).tags : [];
-  const educationField = String((profile as any)?.faculty ?? "");
-  const hasEducationField = educationField && !["student", "employed", "business", "searching"].includes(educationField.toLowerCase());
+  const educationField = String((profile as any)?.fieldOfStudy ?? "");
+  const hasEducationField = Boolean(educationField.trim());
   const educationYear = (profile as any)?.yearOfStudy;
 
   const primary = photos.find((photo) => photo.isPrimary) ?? photos[0];

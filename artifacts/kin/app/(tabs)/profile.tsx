@@ -382,8 +382,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!profile) return;
     setEducationInstitution(String((profile as any).campusName ?? ""));
-    const savedFaculty = String((profile as any).faculty ?? "");
-    setEducationField(["student", "employed", "business", "searching"].includes(savedFaculty.toLowerCase()) ? "" : savedFaculty);
+    setEducationField(String((profile as any).fieldOfStudy ?? ""));
     setEducationYear((profile as any).yearOfStudy == null ? "" : String((profile as any).yearOfStudy));
   }, [profile?.id, (profile as any)?.campusName, (profile as any)?.faculty, (profile as any)?.yearOfStudy]);
 
@@ -405,7 +404,7 @@ export default function ProfileScreen() {
         },
         body: JSON.stringify({
           campusName: educationInstitution.trim() || null,
-          faculty: educationField.trim() || null,
+          fieldOfStudy: educationField.trim() || null,
           yearOfStudy: year,
         }),
       });

@@ -21,6 +21,7 @@ export const profilesTable = pgTable("profiles", {
   // Campus / location
   campusName: text("campus_name"),
   faculty: text("faculty"),
+  fieldOfStudy: text("field_of_study"),
   yearOfStudy: smallint("year_of_study"),
   hostelName: text("hostel_name"),
   city: text("city"),
