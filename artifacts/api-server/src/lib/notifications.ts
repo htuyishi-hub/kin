@@ -158,7 +158,10 @@ export async function sendWebPushNotification({
 }) {
   const publicKey = process.env.WEB_PUSH_VAPID_PUBLIC_KEY;
   const privateKey = process.env.WEB_PUSH_VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return;
+  if (!publicKey || !privateKey) {
+    console.warn("[web-push] Delivery skipped: VAPID keys are not configured.");
+    return;
+  }
 
   const subscriptions = await db.select({
     id: pushSubscriptionsTable.id,
@@ -167,13 +170,19 @@ export async function sendWebPushNotification({
     auth: pushSubscriptionsTable.auth,
   }).from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId));
 
+  if (subscriptions.length === 0) {
+    console.info("[web-push] No registered browser subscriptions for recipient.");
+    return;
+  }
+
   const payload = Buffer.from(JSON.stringify({
     title,
     body,
     url: url.startsWith("/") && !url.startsWith("//") ? url : "/app",
     tag: tag || "kinn-message",
   }));
-  await Promise.allSettled(subscriptions.map(async (subscription) => {
+
+  const results = await Promise.allSettled(subscriptions.map(async (subscription) => {
     try {
       const status = await deliverWebPush(subscription, payload);
       if (status === 404 || status === 410) {
@@ -181,9 +190,26 @@ export async function sendWebPushNotification({
           eq(pushSubscriptionsTable.id, subscription.id),
           eq(pushSubscriptionsTable.userId, userId),
         ));
+        console.info("[web-push] Removed expired browser subscription.");
+      } else if (status < 200 || status >= 300) {
+        console.warn("[web-push] Push provider rejected delivery.", { status });
+      } else {
+        console.info("[web-push] Push provider accepted notification.", { status });
       }
-    } catch {
-      // A failed push must never fail or delay the chat message response.
+      return status;
+    } catch (error) {
+      // Keep message sending independent from push delivery, but never hide
+      // the reason a browser notification failed from server diagnostics.
+      console.error("[web-push] Delivery failed.", error instanceof Error ? error.message : "Unknown delivery error");
+      throw error;
     }
   }));
+
+  const failed = results.filter((result) => result.status === "rejected").length;
+  if (failed > 0) {
+    console.warn("[web-push] One or more browser deliveries failed.", {
+      attempted: subscriptions.length,
+      failed,
+    });
+  }
 }
