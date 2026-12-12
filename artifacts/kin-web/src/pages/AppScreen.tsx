@@ -4186,24 +4186,6 @@ export default function AppScreen() {
                     )}
                     <button
                       type="button"
-                      onClick={() => { setWebCallType("video"); setWebCallOpen(true); }}
-                      title="Start a video call"
-                      aria-label="Start a video call"
-                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
-                    >
-                      <Video className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setWebCallType("audio"); setWebCallOpen(true); }}
-                      title="Start a voice call"
-                      aria-label="Start a voice call"
-                      className="p-2 rounded-full border border-[#FFC629]/40 bg-[#1D1D1D] text-[#FFC629] hover:border-[#FFC629] transition-all cursor-pointer"
-                    >
-                      <Phone className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setChatMenuOpen(true)}
                       title={t('chatMenu.menu')}
                       aria-label={t('chatMenu.menu')}
@@ -4212,6 +4194,28 @@ export default function AppScreen() {
                       <Menu className="w-4 h-4" />
                     </button>
                   </div>
+                </div>
+
+                {/* Prominent LiveKit call actions */}
+                <div className="grid grid-cols-2 gap-2 px-3 py-3 border-b border-[#353535] bg-[#101010] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { setWebCallType("audio"); setWebCallOpen(true); }}
+                    aria-label="Start a voice call"
+                    className="min-h-11 rounded-xl border border-[#FFC629]/50 bg-[#FFC629]/10 px-3 py-2.5 text-[#FFC629] hover:bg-[#FFC629]/20 transition-colors cursor-pointer flex items-center justify-center gap-2 text-sm font-semibold"
+                  >
+                    <Phone className="w-4 h-4" />
+                    <span>Voice call</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setWebCallType("video"); setWebCallOpen(true); }}
+                    aria-label="Start a video call"
+                    className="min-h-11 rounded-xl bg-[#FFC629] px-3 py-2.5 text-[#101010] hover:bg-[#FFD45A] transition-colors cursor-pointer flex items-center justify-center gap-2 text-sm font-bold"
+                  >
+                    <Video className="w-4 h-4" />
+                    <span>Video call</span>
+                  </button>
                 </div>
 
                 {/* Connection Status Line */}
