@@ -239,14 +239,6 @@ function MatchVoicePlayer({
     }
   }, [status.didJustFinish, player]);
 
-  useEffect(() => {
-    if (status.error) {
-      setPlaybackError(status.error);
-      setPlayWhenReady(false);
-      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
-    }
-  }, [status.error, player]);
-
   const togglePlay = async () => {
     if (isPlaying) {
       player.pause();
@@ -259,7 +251,7 @@ function MatchVoicePlayer({
     try {
       await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       let uri = audioUri;
-      if (!uri || status.error || playbackError) uri = await loadVoice(true);
+      if (!uri || playbackError) uri = await loadVoice(true);
       if (!uri) throw new Error("This voice message could not be downloaded. Check the connection and tap to retry.");
 
       if (loadedUriRef.current !== uri) {
@@ -297,7 +289,7 @@ function MatchVoicePlayer({
     >
       {isLoadingAudio || status.isBuffering || playWhenReady
         ? <ActivityIndicator size="small" color={colors.primary} />
-        : <Feather name={playbackError || status.error ? "alert-circle" : isPlaying ? "pause" : "play"} size={13} color={playbackError || status.error ? "#EF4444" : colors.primary} />}
+        : <Feather name={playbackError ? "alert-circle" : isPlaying ? "pause" : "play"} size={13} color={playbackError ? "#EF4444" : colors.primary} />}
       <View style={{ flexDirection: "row", alignItems: "center", height: 24, gap: 2, flex: 1 }}>
         {waveform.map((height, index) => (
           <View
