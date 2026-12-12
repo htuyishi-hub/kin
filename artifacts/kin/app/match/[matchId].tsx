@@ -1717,7 +1717,7 @@ export default function MatchScreen() {
                 {t("chat.replyingTo")}
               </Text>
               <Text style={[styles.inputBannerSubtitle, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {decryptedMap[replyingToMessage.id] || replyingToMessage.content}
+                {replyingToMessage.mediaType === "voice" ? "🎤 Voice message" : decryptedMap[replyingToMessage.id] || replyingToMessage.content}
               </Text>
             </View>
             <TouchableOpacity onPress={() => setReplyingToMessage(null)} style={styles.bannerCloseBtn}>
@@ -2179,7 +2179,7 @@ export default function MatchScreen() {
           <View style={[styles.actionSheetContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {/* Quick Emoji Reaction Bar */}
             <View style={{ flexDirection: "row", justifyContent: "space-around", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              {["❤️", "😂", "🔥", "😮", "👏"].map((emoji) => (
+              {["👍", "❤️", "😂", "😮", "😢", "🔥", "🙌", "👏"].map((emoji) => (
                 <TouchableOpacity
                   key={emoji}
                   onPress={() => {
