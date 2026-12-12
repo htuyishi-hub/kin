@@ -1,0 +1,36 @@
+name: Validate KINN Admin
+
+on:
+  pull_request:
+    paths:
+      - "artifacts/kin-admin/**"
+      - "lib/i18n/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/validate-kin-admin.yml"
+  push:
+    branches: [main]
+    paths:
+      - "artifacts/kin-admin/**"
+      - "lib/i18n/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/validate-kin-admin.yml"
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck admin app
+        run: pnpm --filter @workspace/kin-admin typecheck
+      - name: Build admin app
+        run: pnpm --filter @workspace/kin-admin build
