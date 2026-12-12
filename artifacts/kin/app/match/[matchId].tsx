@@ -62,7 +62,7 @@ type MessageItem = {
   gameData?: { question: string; answers: Record<string, string> } | null;
   readAt?: string | null;
   replyToId?: string | null;
-  replyTo?: { id?: string; senderId?: string; content?: string } | null;
+  replyTo?: { id?: string; senderId?: string; content?: string; mediaType?: string | null } | null;
   editedAt?: string | null;
   deletedAt?: string | null;
   deliveredAt?: string | null;
@@ -400,6 +400,13 @@ function useMatchWebSocket(
                     ? { ...m, readAt: msg.readAt, deliveredAt: m.deliveredAt || msg.readAt }
                     : m
                 )
+            );
+          } else if (msg.type === "message_reaction" && msg.matchId === matchId && msg.messageId) {
+            queryClient.setQueryData<MessageItem[]>(
+              ["getMessages", matchId],
+              (prev) => prev?.map((m) =>
+                m.id === msg.messageId ? { ...m, reactions: msg.reactions || {} } : m
+              )
             );
           } else if (msg.type === "message_edited" && msg.message && msg.message.matchId === matchId) {
             const updated = msg.message;
@@ -835,11 +842,17 @@ export default function MatchScreen() {
       const messageRes = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ content: t("playground.recordVoice"), mediaType: "voice", mediaUrl: path }),
+        body: JSON.stringify({
+          content: t("playground.recordVoice"),
+          mediaType: "voice",
+          mediaUrl: path,
+          replyToId: replyingToMessage?.id ?? null,
+        }),
       });
       if (!messageRes.ok) throw new Error("VOICE_MESSAGE_SEND_FAILED");
       pendingVoicePlayer.pause();
       setPendingVoiceUri(null);
+      setReplyingToMessage(null);
       refetchMessages();
     } catch (error) {
       Alert.alert(t("errors.generic"), error instanceof Error ? error.message : undefined);
@@ -1451,7 +1464,11 @@ export default function MatchScreen() {
                           ]}
                           numberOfLines={1}
                         >
-                          {item.message.replyTo.content || t("chat.deletedMessage")}
+                          {item.message.replyTo.mediaType === "voice"
+                            ? "🎤 Voice message"
+                            : item.message.replyTo.id
+                              ? decryptedMap[item.message.replyTo.id] || item.message.replyTo.content || t("chat.deletedMessage")
+                              : item.message.replyTo.content || t("chat.deletedMessage")}
                         </Text>
                       </View>
                     )}
@@ -1579,6 +1596,39 @@ export default function MatchScreen() {
                     )}
                   </TouchableOpacity>
                   </View>
+
+                  {!isDeleted && !item.message.isSystem && (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 14, alignSelf: isMe ? "flex-end" : "flex-start", marginLeft: isMe ? 0 : 40, marginTop: 3, marginBottom: 2 }}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={t("chat.reply")}
+                        onPress={() => {
+                          setEditingMessage(null);
+                          setReplyingToMessage(item.message);
+                          inputRef.current?.focus();
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 5 }}
+                      >
+                        <Feather name="corner-up-left" size={13} color={colors.mutedForeground} />
+                        <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
+                          {t("chat.reply")}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Add emoji reaction"
+                        onPress={() => setActionTargetMessage(item.message)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 5 }}
+                      >
+                        <Feather name="smile" size={14} color={colors.mutedForeground} />
+                        <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
+                          React
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
 
                   {item.message.reactions && Object.keys(item.message.reactions).length > 0 && (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 4, alignSelf: isMe ? "flex-end" : "flex-start", marginLeft: isMe ? 0 : 40 }}>
