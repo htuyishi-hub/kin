@@ -24,6 +24,7 @@ interface ReplyPreview {
   id: string;
   senderId: string;
   content: string;
+  mediaType?: string | null;
 }
 
 function mapMessage(
@@ -144,6 +145,7 @@ router.get("/matches/:matchId/messages", requireAuth, async (req, res) => {
         senderId: messagesTable.senderId,
         content: messagesTable.content,
         deletedAt: messagesTable.deletedAt,
+        mediaType: messagesTable.mediaType,
       })
       .from(messagesTable)
       .where(inArray(messagesTable.id, replyToIds));
@@ -153,6 +155,7 @@ router.get("/matches/:matchId/messages", requireAuth, async (req, res) => {
         id: pm.id,
         senderId: pm.senderId,
         content: pm.deletedAt ? "" : pm.content,
+        mediaType: pm.mediaType ?? "text",
       });
     }
   }
@@ -253,6 +256,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
         senderId: messagesTable.senderId,
         content: messagesTable.content,
         deletedAt: messagesTable.deletedAt,
+        mediaType: messagesTable.mediaType,
       })
       .from(messagesTable)
       .where(and(eq(messagesTable.id, replyToId), eq(messagesTable.matchId, String(matchId))))
@@ -263,6 +267,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
         id: parent.id,
         senderId: parent.senderId,
         content: parent.deletedAt ? "" : parent.content,
+        mediaType: parent.mediaType ?? "text",
       };
     }
   }
