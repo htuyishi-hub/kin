@@ -173,39 +173,79 @@ function MatchVoicePlayer({
   colors: any;
   token: string | null;
 }) {
-  const { t } = useTranslation();
   const [audioUri, setAudioUri] = useState<string | null>(() => {
     if (path.startsWith("http://") || path.startsWith("https://")) return path;
     return null;
   });
-
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const [playWhenReady, setPlayWhenReady] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const loadedUriRef = useRef<string | null>(null);
-  const loadVoice = async (forceRefresh = false): Promise<string | null> => {
+
+  const player = useAudioPlayer(null, { updateInterval: 100 });
+  const status = useAudioPlayerStatus(player);
+  const isPlaying = status.playing;
+  const waveform = useMemo(() => makeVoiceWaveform(path), [path]);
+  const totalDuration = status.duration > 0 ? status.duration : (durationMs || 0) / 1000;
+  const playbackProgress = totalDuration > 0
+    ? Math.min(1, Math.max(0, status.currentTime / totalDuration))
+    : 0;
+
+  const loadVoice = useCallback(async (forceRefresh = false): Promise<string | null> => {
     if (path.startsWith("http://") || path.startsWith("https://")) {
       setAudioUri(path);
       return path;
     }
     const signed = await getChatVoiceSignedUrl(path, token, forceRefresh);
-    if (signed) setAudioUri(signed);
-    return signed;
-  };
-
-  const player = useAudioPlayer(null);
-  const status = useAudioPlayerStatus(player);
-  const isPlaying = status.playing;
-  const waveform = useMemo(() => makeVoiceWaveform(path), [path]);
-  const playbackProgress = status.duration > 0 ? Math.min(1, status.currentTime / status.duration) : 0;
+    if (signed) {
+      setAudioUri(signed);
+      return signed;
+    }
+    return null;
+  }, [path, token]);
 
   useEffect(() => {
     let active = true;
+    setPlaybackError(null);
     loadVoice().then((uri) => {
-      if (!active || !uri || loadedUriRef.current === uri) return;
-      player.replace({ uri });
-      loadedUriRef.current = uri;
-    }).catch(() => {});
+      if (!active) return;
+      if (!uri) {
+        setPlaybackError("This voice message could not be loaded. Tap to retry.");
+        return;
+      }
+      if (loadedUriRef.current !== uri) {
+        player.replace({ uri });
+        loadedUriRef.current = uri;
+      }
+    }).catch((error) => {
+      if (active) setPlaybackError(error instanceof Error ? error.message : "Unable to load voice message.");
+    });
     return () => { active = false; };
-  }, [path, player, token]);
+  }, [loadVoice, player]);
+
+  useEffect(() => {
+    if (!playWhenReady || !status.isLoaded) return;
+    if (activeMatchVoicePlayer && activeMatchVoicePlayer !== player) {
+      activeMatchVoicePlayer.pause();
+    }
+    activeMatchVoicePlayer = player;
+    player.play();
+    setPlayWhenReady(false);
+  }, [playWhenReady, status.isLoaded, player]);
+
+  useEffect(() => {
+    if (status.didJustFinish && activeMatchVoicePlayer === player) {
+      activeMatchVoicePlayer = null;
+    }
+  }, [status.didJustFinish, player]);
+
+  useEffect(() => {
+    if (status.error) {
+      setPlaybackError(status.error);
+      setPlayWhenReady(false);
+      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
+    }
+  }, [status.error, player]);
 
   const togglePlay = async () => {
     if (isPlaying) {
@@ -213,21 +253,35 @@ function MatchVoicePlayer({
       if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
       return;
     }
+
     setIsLoadingAudio(true);
+    setPlaybackError(null);
     try {
       await AudioModule.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       let uri = audioUri;
-      if (!uri) uri = await loadVoice(true);
-      if (!uri) return;
+      if (!uri || status.error || playbackError) uri = await loadVoice(true);
+      if (!uri) throw new Error("This voice message could not be downloaded. Check the connection and tap to retry.");
+
       if (loadedUriRef.current !== uri) {
-        await player.replace({ uri });
+        player.replace({ uri });
         loadedUriRef.current = uri;
+        setPlayWhenReady(true);
+        return;
       }
+
+      if (!status.isLoaded) {
+        setPlayWhenReady(true);
+        return;
+      }
+
       if (activeMatchVoicePlayer && activeMatchVoicePlayer !== player) {
         activeMatchVoicePlayer.pause();
       }
       activeMatchVoicePlayer = player;
       player.play();
+    } catch (error) {
+      setPlaybackError(error instanceof Error ? error.message : "Unable to play this voice message.");
+      if (activeMatchVoicePlayer === player) activeMatchVoicePlayer = null;
     } finally {
       setIsLoadingAudio(false);
     }
@@ -238,15 +292,28 @@ function MatchVoicePlayer({
       style={[styles.voiceHeaderPill, { backgroundColor: colors.secondary, borderColor: colors.border }]}
       onPress={togglePlay}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={playbackError ? "Retry voice message" : isPlaying ? "Pause voice message" : "Play voice message"}
     >
-      {isLoadingAudio ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name={isPlaying ? "pause" : "play"} size={13} color={colors.primary} />}
+      {isLoadingAudio || status.isBuffering || playWhenReady
+        ? <ActivityIndicator size="small" color={colors.primary} />
+        : <Feather name={playbackError || status.error ? "alert-circle" : isPlaying ? "pause" : "play"} size={13} color={playbackError || status.error ? "#EF4444" : colors.primary} />}
       <View style={{ flexDirection: "row", alignItems: "center", height: 24, gap: 2, flex: 1 }}>
         {waveform.map((height, index) => (
-          <View key={index} style={{ width: 2, height, borderRadius: 2, backgroundColor: index / waveform.length <= playbackProgress ? colors.primary : colors.mutedForeground, opacity: index / waveform.length <= playbackProgress ? 1 : 0.65 }} />
+          <View
+            key={index}
+            style={{
+              width: 2,
+              height,
+              borderRadius: 2,
+              backgroundColor: index / waveform.length <= playbackProgress ? colors.primary : colors.mutedForeground,
+              opacity: index / waveform.length <= playbackProgress ? 1 : 0.65,
+            }}
+          />
         ))}
       </View>
       <Text style={[styles.voiceHeaderText, { color: colors.foreground }]}>
-        {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime((status.duration || (durationMs || 5000) / 1000) * 1000)}
+        {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime(totalDuration * 1000)}
       </Text>
     </TouchableOpacity>
   );
