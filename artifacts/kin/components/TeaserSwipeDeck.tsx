@@ -310,6 +310,7 @@ export function TeaserSwipeDeck({
       return;
     }
     let active = true;
+    setPreviewCandidates([]);
     fetch(`${apiBaseUrl}/api/likes/discover-previews`, {
       headers: { Authorization: `Bearer ${token}` },
     })
