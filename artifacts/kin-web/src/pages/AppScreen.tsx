@@ -3032,6 +3032,7 @@ export default function AppScreen() {
   const swipeableProfiles = deckProfiles.filter((profile) => !profile.previewOnly);
   const allDeckProfilesActed = swipeableProfiles.length > 0 && swipeableProfiles.every((profile) => actedProfileIds.has(profile.id));
   const currentProfileIsPreviewOnly = Boolean(currentProfile.previewOnly);
+  const isBrowseOnly = swipesRemaining <= 0 || allDeckProfilesActed || currentProfileIsPreviewOnly;
 
   useEffect(() => {
     setCardPhotoIndex(0);
@@ -3685,7 +3686,7 @@ export default function AppScreen() {
                 ) : (
                   <button type="button" aria-label="Show swipe controls" onClick={() => setSwipeChromeVisible(true)} className="absolute inset-x-0 top-0 z-40 h-16 bg-transparent" />
                 )}
-                {allDeckProfilesActed && deckProfiles.length > 0 && <div className="absolute top-16 left-4 right-4 z-30 rounded-xl bg-black/65 px-3 py-2 text-center text-xs text-white/85 pointer-events-none">You’ve browsed everyone currently available. You can keep viewing their photos.</div>}
+                {isBrowseOnly && deckProfiles.length > 0 && <div className="absolute top-16 left-4 right-4 z-30 rounded-xl bg-black/65 px-3 py-2 text-center text-xs text-white/85 pointer-events-none">{swipesRemaining <= 0 ? "Today's actions are used. You can still browse profile photos." : "You’ve reached the end of the swipe queue. Keep browsing available photos."}</div>}
                 {/* Match Toast Notification */}
                 {matchAlert && (
                   <div className="absolute top-4 left-4 right-4 z-30 p-3 bg-[#3FB950] text-[#101010] rounded-xl font-bold text-center text-xs shadow-xl animate-bounce">
@@ -3996,7 +3997,7 @@ export default function AppScreen() {
                 })()}
 
                 {/* Primary profile actions */}
-                {swipeChromeVisible && deckProfiles.length > 0 && !allDeckProfilesActed && !currentProfileIsPreviewOnly && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
+                {swipeChromeVisible && deckProfiles.length > 0 && !isBrowseOnly && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
                   <button
                     type="button"
                     onClick={handleRewind}
@@ -4047,6 +4048,10 @@ export default function AppScreen() {
                   >
                     <Star className="w-4 h-4 fill-current" />
                   </button>
+                </div>}
+                {swipeChromeVisible && deckProfiles.length > 0 && isBrowseOnly && <div className="shrink-0 flex items-center justify-center gap-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
+                  <button type="button" onClick={() => setProfileIndex((prev) => (prev - 1 + deckProfiles.length) % deckProfiles.length)} className="rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold text-white">← Previous</button>
+                  <button type="button" onClick={() => setProfileIndex((prev) => (prev + 1) % deckProfiles.length)} className="rounded-full border border-[#FFC629]/60 px-5 py-2.5 text-sm font-semibold text-[#FFC629]">Next →</button>
                 </div>}
 
                 {/* Full Profile Details Slide-Up Modal */}
