@@ -77,6 +77,7 @@ export type TeaserCandidate = {
   voiceIntroDurationMs?: number | null;
   prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
   badges?: Array<{ key: string; label: string }>;
+  previewOnly?: boolean;
 };
 
 type ReactionType = "campus" | "coffee" | "serious";
@@ -91,6 +92,8 @@ interface TeaserSwipeDeckProps {
   onRefresh?: () => void;
   immersive?: boolean;
   bottomInset?: number;
+  showControls?: boolean;
+  browseOnly?: boolean;
 }
 
 function TeaserCardImage({
@@ -224,12 +227,14 @@ export function TeaserSwipeDeck({
   onRefresh,
   immersive = false,
   bottomInset = 0,
+  showControls = false,
+  browseOnly = false,
 }: TeaserSwipeDeckProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [retainedCandidates, setRetainedCandidates] = useState<TeaserCandidate[]>([]);
+  const [previewCandidates, setPreviewCandidates] = useState<TeaserCandidate[]>([]);
   const [likeModalVisible, setLikeModalVisible] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
   const [complimentModalVisible, setComplimentModalVisible] = useState(false);
@@ -297,25 +302,49 @@ export function TeaserSwipeDeck({
     translationY.value = 0;
   }, [candidateIdsKey, translationX, translationY]);
 
-  // Keep a small, refreshed pool of real KINN profiles so the deck never goes
-  // blank after a match or when the live queue is temporarily exhausted.
+  // Already-liked and matched members remain available as photo-only previews.
+  // The API applies profile visibility, blocking, reporting, and privacy rules.
   useEffect(() => {
-    if (candidates.length === 0) return;
-    setRetainedCandidates((previous) => {
-      const merged = new Map(previous.map((candidate) => [candidate.id, candidate]));
-      for (const candidate of candidates) {
-        if (merged.has(candidate.id) || merged.size < 4) merged.set(candidate.id, candidate);
-      }
-      return Array.from(merged.values()).slice(0, 4);
-    });
-  }, [candidateIdsKey]);
+    if (!token) {
+      setPreviewCandidates([]);
+      return;
+    }
+    let active = true;
+    fetch(`${apiBaseUrl}/api/likes/discover-previews`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!active) return;
+        const mapped: TeaserCandidate[] = (Array.isArray(data?.previews) ? data.previews : [])
+          .filter((preview: any) => preview?.id && preview?.photoUrl)
+          .map((preview: any) => {
+            const photos = Array.isArray(preview.photos) && preview.photos.length
+              ? preview.photos.filter((photo: unknown) => typeof photo === "string")
+              : [preview.photoUrl];
+            return {
+              id: preview.id,
+              firstName: preview.displayName || "KINN member",
+              age: typeof preview.age === "number" ? preview.age : null,
+              location: preview.relationship === "connected" ? "Connected" : "Previously liked",
+              photos,
+              primaryPhotoPath: photos[0] ?? preview.photoUrl,
+              previewOnly: true,
+            };
+          });
+        setPreviewCandidates(mapped);
+      })
+      .catch(() => { if (active) setPreviewCandidates([]); });
+    return () => { active = false; };
+  }, [token, apiBaseUrl, candidateIdsKey]);
 
   const deckCandidates = [
     ...candidates,
-    ...retainedCandidates.filter((retained) => !candidates.some((candidate) => candidate.id === retained.id)),
+    ...previewCandidates.filter((preview) => !candidates.some((candidate) => candidate.id === preview.id)),
   ];
   const currentCandidate = deckCandidates.length > 0 ? deckCandidates[currentIndex % deckCandidates.length] : undefined;
-  const nextCandidate = deckCandidates.length > 0 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
+  const nextCandidate = deckCandidates.length > 1 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
+  const isBrowseOnly = browseOnly || Boolean(currentCandidate?.previewOnly);
 
   async function playCandidateVideo(video: { id: string; url: string | null }) {
     if (!token) return;
@@ -383,6 +412,7 @@ export function TeaserSwipeDeck({
   };
 
   const handleHardReject = async (candidate: TeaserCandidate) => {
+    if (isBrowseOnly || candidate.previewOnly) return;
     const saved = await onSwipeLeft(candidate);
     if (!saved) {
       resetPosition();
@@ -393,6 +423,7 @@ export function TeaserSwipeDeck({
   };
 
   const handleSoftPass = async (candidate: TeaserCandidate) => {
+    if (isBrowseOnly || candidate.previewOnly) return;
     const saved = await onSwipeDown(candidate);
     if (!saved) {
       resetPosition();
@@ -403,7 +434,7 @@ export function TeaserSwipeDeck({
   };
 
   const confirmLikeReaction = async (reaction: ReactionType) => {
-    if (!pendingCandidate) return;
+    if (!pendingCandidate || isBrowseOnly || pendingCandidate.previewOnly) return;
     const saved = await onSwipeRight(pendingCandidate, reaction, useGoldenBid);
     if (!saved) return;
     setLikeModalVisible(false);
@@ -420,7 +451,10 @@ export function TeaserSwipeDeck({
       translationY.value = event.translationY;
     })
     .onEnd((event) => {
-      if (!currentCandidate) return;
+      if (!currentCandidate || isBrowseOnly) {
+        resetPosition();
+        return;
+      }
 
       // 1. Swipe Right = Like (Open Categorized Vibe Menu)
       if (event.translationX > SWIPE_THRESHOLD) {
@@ -716,7 +750,7 @@ export function TeaserSwipeDeck({
           </View>
 
           {/* Profile details */}
-          <TouchableOpacity
+          {showControls && !currentCandidate.previewOnly && <TouchableOpacity
             onPress={() => setInfoModalVisible(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -737,12 +771,12 @@ export function TeaserSwipeDeck({
             }}
           >
             <Feather name="info" size={17} color={Colors.bone} />
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </Animated.View>
       </GestureDetector>
 
       {/* Primary profile actions */}
-      <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
+      {showControls && !isBrowseOnly && <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
         <TouchableOpacity
           style={[styles.actionBtn, styles.softPassBtn, { width: 42, height: 42, borderRadius: 21, opacity: currentIndex > 0 ? 1 : 0.35 }]}
           onPress={handleRewindLast}
@@ -800,7 +834,11 @@ export function TeaserSwipeDeck({
         >
           <Feather name="star" size={18} color={Colors.gold} />
         </TouchableOpacity>
-      </View>
+      </View>}
+      {showControls && isBrowseOnly && <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
+        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev - 1 + deckCandidates.length) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Previous profile"><Feather name="chevron-left" size={22} color={Colors.bone} /><Text style={{ color: Colors.bone, fontSize: 11 }}>Previous</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev + 1) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Next profile"><Text style={{ color: Colors.bone, fontSize: 11 }}>Next</Text><Feather name="chevron-right" size={22} color={Colors.bone} /></TouchableOpacity>
+      </View>}
 
       {/* Free photo compliment modal */}
       <Modal
