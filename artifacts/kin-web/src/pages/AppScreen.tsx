@@ -2982,7 +2982,14 @@ export default function AppScreen() {
               badges: Array.isArray(c.badges) ? c.badges : [],
             };
           });
-          setDeckProfiles((prev) => [...mapped, ...prev.filter((profile) => profile.previewOnly)]);
+          setDeckProfiles((prev) => {
+            const previewsById = new Map(prev.filter((profile) => profile.previewOnly).map((profile) => [profile.id, profile]));
+            const mappedIds = new Set(mapped.map((profile) => profile.id));
+            // A relationship preview always wins over an actionable deck entry.
+            const active = mapped.map((profile) => previewsById.get(profile.id) ?? profile);
+            const remainingPreviews = [...previewsById.values()].filter((profile) => !mappedIds.has(profile.id));
+            return [...active, ...remainingPreviews];
+          });
           setActedProfileIds(new Set());
           setProfileIndex(0);
           setCardPhotoIndex(0);
@@ -3016,8 +3023,12 @@ export default function AppScreen() {
             previewOnly: true,
           }));
         if (previews.length) setDeckProfiles((prev) => {
-          const known = new Set(prev.map((profile) => profile.id));
-          return [...prev, ...previews.filter((profile) => !known.has(profile.id))];
+          const previewsById = new Map(previews.map((profile) => [profile.id, profile]));
+          const existingIds = new Set(prev.map((profile) => profile.id));
+          // Replace any actionable copy with its relationship-safe, browse-only version.
+          const merged = prev.map((profile) => previewsById.get(profile.id) ?? profile);
+          const newPreviews = previews.filter((profile) => !existingIds.has(profile.id));
+          return [...merged, ...newPreviews];
         });
       })
       .catch(() => {});
