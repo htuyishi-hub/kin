@@ -3689,7 +3689,7 @@ export default function AppScreen() {
                 {swipeChromeVisible ? (
                   <div className="shrink-0 h-14 px-4 flex items-center justify-between bg-[#101010]/95 border-b border-white/10">
                     <button type="button" onClick={() => { setSwipeChromeVisible(false); setDiscoverSegment('forYou'); }} aria-label="Exit immersive swipe" className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center"><X className="w-5 h-5" /></button>
-                    <span className="text-xs font-semibold tracking-wide text-white/70">KINN</span>
+                    <button type="button" onClick={() => setSwipeChromeVisible(false)} aria-label="Hide swipe controls" className="text-xs font-semibold tracking-wide text-white/70">KINN</button>
                     <button type="button" onClick={() => setWebFiltersOpen(true)} aria-label="Open filters" className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center"><SlidersHorizontal className="w-4 h-4" /></button>
                   </div>
                 ) : (
