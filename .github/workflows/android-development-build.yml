@@ -1,0 +1,84 @@
+name: KINN Android Development Build
+
+on:
+  push:
+    branches:
+      - feat/android-development-build
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kinn-android-development-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  development-apk:
+    name: Compile Expo development client (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Add Expo development client (SDK-compatible)
+        working-directory: artifacts/kin
+        run: pnpm exec expo install expo-dev-client
+
+      - name: Persist development-client dependency and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/kin/package.json pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(android): add Expo development client [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          else
+            echo "Expo development client and lockfile are already up to date."
+          fi
+
+      - name: Verify Expo configuration
+        working-directory: artifacts/kin
+        run: pnpm exec expo config --type public
+
+      - name: Generate clean native Android project
+        working-directory: artifacts/kin
+        run: pnpm exec expo prebuild --platform android --clean
+
+      - name: Compile development APK
+        working-directory: artifacts/kin/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload installable development APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kinn-android-development-apk
+          path: artifacts/kin/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
