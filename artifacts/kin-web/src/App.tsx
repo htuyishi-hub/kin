@@ -3,7 +3,7 @@ import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -27,6 +27,18 @@ const InviteLinkPage = lazy(() => import("@/pages/InviteLinkPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
+
+// Keep the deployed app as the signed-in experience. Visitors without a
+// session go to the existing sign-in screen; no replacement Welcome screen.
+function RootRoute() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center bg-[#0D1117] text-[#8B949E]">Loading KINN…</div>;
+  }
+
+  return user ? <AppScreen /> : <SignInScreen />;
+}
 
 function Router() {
   const [location, setLocation] = useLocation();
@@ -83,7 +95,7 @@ function Router() {
   return (
     <MobileShell>
       <Switch>
-        <Route path="/" component={AppScreen} />
+        <Route path="/" component={RootRoute} />
         <Route path="/auth/callback" component={AuthCallback} />
         <Route path="/callback" component={AuthCallback} />
         <Route path="/signup" component={EmailScreen} />
