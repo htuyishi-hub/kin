@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { fetchProfileRouting } from "@/lib/authService";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -28,16 +29,34 @@ const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
 
-// Keep the deployed app as the signed-in experience. Visitors without a
-// session go to the existing sign-in screen; no replacement Welcome screen.
+// Preserve the existing post-auth routing without restoring the removed
+// Welcome screen: signed-out visitors use sign-in; signed-in users continue
+// to the app or the onboarding step their profile still needs.
 function RootRoute() {
   const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
 
-  if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#0D1117] text-[#8B949E]">Loading KINN…</div>;
-  }
+  useEffect(() => {
+    if (isLoading) return;
 
-  return user ? <AppScreen /> : <SignInScreen />;
+    let active = true;
+    if (!user) {
+      setLocation("/signin");
+      return () => { active = false; };
+    }
+
+    fetchProfileRouting(user.id)
+      .then((routing) => {
+        if (active) setLocation(routing.nextRoute);
+      })
+      .catch(() => {
+        if (active) setLocation("/onboarding/personal");
+      });
+
+    return () => { active = false; };
+  }, [user, isLoading, setLocation]);
+
+  return <div className="min-h-screen flex items-center justify-center bg-[#0D1117] text-[#8B949E]">Loading KINN…</div>;
 }
 
 function Router() {
