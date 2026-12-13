@@ -84,7 +84,6 @@ function Router() {
     <MobileShell>
       <Switch>
         <Route path="/" component={AppScreen} />
-        <Route path="/welcome" component={SignInScreen} />
         <Route path="/auth/callback" component={AuthCallback} />
         <Route path="/callback" component={AuthCallback} />
         <Route path="/signup" component={EmailScreen} />
