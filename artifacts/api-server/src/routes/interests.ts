@@ -39,7 +39,7 @@ async function notifyInterestUser(
         ? (language === "rw" ? `${senderName} yakohereje icyifuzo cyihariye kuri KINN.` : `${senderName} sent you a priority like on KINN.`)
         : (language === "rw" ? `${senderName} yakugaragarije ko agushaka kuri KINN.` : `${senderName} sent you a like on KINN.`);
     const data = { type: kind, fromUserId: senderId, screen: kind === "match" ? "matches" : "likes" };
-    await Promise.allSettled([
+    const deliveries = await Promise.allSettled([
       target.pushNotificationToken
         ? sendPushNotification({ to: target.pushNotificationToken, title, body, data })
         : Promise.resolve(),
@@ -51,6 +51,11 @@ async function notifyInterestUser(
         tag: `kinn-${kind}-${senderId}`,
       }),
     ]);
+    for (const delivery of deliveries) {
+      if (delivery.status === "rejected") {
+        console.warn("[notifications] Activity push delivery failed.", delivery.reason instanceof Error ? delivery.reason.message : "Unknown error");
+      }
+    }
   } catch (error) {
     console.warn("[notifications] Interest alert failed.", error instanceof Error ? error.message : "Unknown error");
   }
