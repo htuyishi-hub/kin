@@ -292,7 +292,6 @@ router.get("/likes/discover-previews", requireAuth, async (req, res) => {
   const photoMap = new Map<string, string[]>();
   const storage = getStorageAdmin();
   for (const photo of photoRows) {
-    if (photoMap.has(photo.userId)) continue;
     let url: string | null = null;
     if (storage && photo.storagePath) {
       const { data } = await storage.storage.from("profile-photos").createSignedUrl(photo.storagePath, 3600);
