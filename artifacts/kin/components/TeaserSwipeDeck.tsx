@@ -658,7 +658,7 @@ export function TeaserSwipeDeck({
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
-          <View style={[styles.cardOverlay, immersive && { paddingBottom: 96 + bottomInset }]}>
+          <View style={[styles.cardOverlay, immersive && { paddingBottom: (showControls ? 96 : 20) + bottomInset }]}>
             <View style={[styles.nameRow, { justifyContent: "space-between", alignItems: "flex-end" }]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -727,7 +727,7 @@ export function TeaserSwipeDeck({
                   ))}
                 </View>
               )}
-              {!!currentCandidate.voiceIntroPath && (
+              {showControls && !!currentCandidate.voiceIntroPath && (
                 <CandidateVoicePlayer
                   key={currentCandidate.id + "_" + currentCandidate.voiceIntroPath}
                   candidateId={currentCandidate.id}
