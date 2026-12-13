@@ -135,8 +135,10 @@ function PushRegistrar() {
       const data = response?.notification?.request?.content?.data ?? {};
       if (data.type === "incoming_call" && typeof data.matchId === "string") {
         router.push({ pathname: "/call/[matchId]", params: { matchId: data.matchId, callType: data.callType === "audio" ? "audio" : "video" } } as any);
-      } else if (data.type === "golden_bid") {
+      } else if (data.type === "golden_bid" || data.screen === "likes" || data.screen === "admirers") {
         router.push("/(tabs)/admirers" as any);
+      } else if (data.screen === "matches") {
+        router.push("/(tabs)/matches" as any);
       } else if (data.screen === "group_chat" && typeof data.groupMatchId === "string") {
         router.push({ pathname: "/group-dating", params: { matchId: data.groupMatchId } } as any);
       } else if (data.screen === "chat" && typeof data.matchId === "string") {
