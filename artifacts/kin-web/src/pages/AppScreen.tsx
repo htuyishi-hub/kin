@@ -239,6 +239,12 @@ export default function AppScreen() {
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
 
   const [activeTab, setActiveTab] = useState<'discover' | 'social' | 'admirers' | 'matches' | 'serious' | 'profile'>('discover');
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (requestedTab === "matches") setActiveTab("matches");
+    else if (requestedTab === "likes" || requestedTab === "admirers") setActiveTab("admirers");
+  }, []);
   const [socialSegment, setSocialSegment] = useState<'feed' | 'trending'>('feed');
   const [rushModalOpen, setRushModalOpen] = useState(false);
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
