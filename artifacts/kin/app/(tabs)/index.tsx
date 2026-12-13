@@ -491,6 +491,8 @@ export default function DiscoverScreen() {
           <TeaserSwipeDeck
             candidates={candidates}
             immersive={!chromeVisible}
+            showControls={chromeVisible}
+            browseOnly={swipesRemaining <= 0}
             bottomInset={insets.bottom}
             onSwipeRight={handleSwipeRight}
             onSwipeLeft={handleSwipeLeft}
