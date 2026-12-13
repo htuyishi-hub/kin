@@ -308,7 +308,7 @@ export function TeaserSwipeDeck({
       }
       return Array.from(merged.values()).slice(0, 4);
     });
-  }, [candidates]);
+  }, [candidateIdsKey]);
 
   const deckCandidates = [
     ...candidates,
