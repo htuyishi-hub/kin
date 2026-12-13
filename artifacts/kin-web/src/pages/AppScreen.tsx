@@ -2988,7 +2988,10 @@ export default function AppScreen() {
             // A relationship preview always wins over an actionable deck entry.
             const active = mapped.map((profile) => previewsById.get(profile.id) ?? profile);
             const remainingPreviews = [...previewsById.values()].filter((profile) => !mappedIds.has(profile.id));
-            return [...active, ...remainingPreviews];
+            const extras = remainingPreviews;
+            return active.length > 1
+              ? [active[0]!, ...extras, ...active.slice(1)]
+              : [...active, ...extras];
           });
           setActedProfileIds(new Set());
           setProfileIndex(0);
@@ -3028,7 +3031,9 @@ export default function AppScreen() {
           // Replace any actionable copy with its relationship-safe, browse-only version.
           const merged = prev.map((profile) => previewsById.get(profile.id) ?? profile);
           const newPreviews = previews.filter((profile) => !existingIds.has(profile.id));
-          return [...merged, ...newPreviews];
+          return merged.length > 1
+            ? [merged[0]!, ...newPreviews, ...merged.slice(1)]
+            : [...merged, ...newPreviews];
         });
       })
       .catch(() => {});
