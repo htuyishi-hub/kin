@@ -173,6 +173,7 @@ interface Candidate {
   voiceIntroDurationMs?: number | null;
   prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
   badges?: Array<{ key: string; label: string }>;
+  previewOnly?: boolean;
 }
 
 const ALL_TAGS = [
@@ -2972,7 +2973,7 @@ export default function AppScreen() {
               badges: Array.isArray(c.badges) ? c.badges : [],
             };
           });
-          setDeckProfiles(mapped);
+          setDeckProfiles((prev) => [...mapped, ...prev.filter((profile) => profile.previewOnly)]);
           setActedProfileIds(new Set());
           setProfileIndex(0);
           setCardPhotoIndex(0);
@@ -2984,6 +2985,33 @@ export default function AppScreen() {
         }
       })
       .catch(() => setDeckLoaded(true));
+
+    // Keep already-liked and matched members available as photo-only previews.
+    // The API applies profile visibility, blocking, reporting, and privacy rules.
+    apiFetch('/api/likes/discover-previews', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const previews: Candidate[] = (Array.isArray(data?.previews) ? data.previews : [])
+          .filter((preview: any) => preview?.id && preview?.photoUrl)
+          .map((preview: any) => ({
+            id: preview.id,
+            name: preview.displayName || 'KINN member',
+            age: typeof preview.age === 'number' ? preview.age : 24,
+            location: preview.relationship === 'connected' ? 'Connected' : 'Previously liked',
+            occupation: '',
+            intent: 'Photo preview',
+            photoUrl: preview.photoUrl,
+            photos: [preview.photoUrl],
+            previewOnly: true,
+          }));
+        if (previews.length) setDeckProfiles((prev) => {
+          const known = new Set(prev.map((profile) => profile.id));
+          return [...prev, ...previews.filter((profile) => !known.has(profile.id))];
+        });
+      })
+      .catch(() => {});
 
     apiFetch('/api/swipes/status', {
       headers: { Authorization: `Bearer ${token}` },
@@ -3001,7 +3029,9 @@ export default function AppScreen() {
   }, [token, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
-  const allDeckProfilesActed = deckProfiles.length > 0 && deckProfiles.every((profile) => actedProfileIds.has(profile.id));
+  const swipeableProfiles = deckProfiles.filter((profile) => !profile.previewOnly);
+  const allDeckProfilesActed = swipeableProfiles.length > 0 && swipeableProfiles.every((profile) => actedProfileIds.has(profile.id));
+  const currentProfileIsPreviewOnly = Boolean(currentProfile.previewOnly);
 
   useEffect(() => {
     setCardPhotoIndex(0);
@@ -3040,7 +3070,7 @@ export default function AppScreen() {
   }
 
   async function handleSwipe(action: 'pass' | 'like' | 'bid') {
-    if (allDeckProfilesActed || actedProfileIds.has(currentProfile.id)) return;
+    if (allDeckProfilesActed || currentProfileIsPreviewOnly || actedProfileIds.has(currentProfile.id)) return;
     if (swipesRemaining <= 0) {
       setOutOfSwipesOpen(true);
       return;
@@ -3784,6 +3814,7 @@ export default function AppScreen() {
 
                 {/* Profile Card */}
                 {(() => {
+                  if (deckProfiles.length === 0) return <div className="flex-1 min-h-0 flex items-center justify-center px-8 text-center text-sm text-white/65">No member photos are available to browse right now.</div>;
                   const photos = currentProfile.photos?.length ? currentProfile.photos : [currentProfile.photoUrl];
                   const activePhoto = photos[cardPhotoIndex] || currentProfile.photoUrl;
                   return (
@@ -3965,7 +3996,7 @@ export default function AppScreen() {
                 })()}
 
                 {/* Primary profile actions */}
-                {swipeChromeVisible && !allDeckProfilesActed && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
+                {swipeChromeVisible && !allDeckProfilesActed && !currentProfileIsPreviewOnly && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
                   <button
                     type="button"
                     onClick={handleRewind}
