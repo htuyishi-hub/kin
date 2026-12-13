@@ -198,7 +198,43 @@ router.post("/interests", requireAuth, async (req, res) => {
   }
 
   const requestedGoldenBid = isGoldenBid === true;
-  // Check for mutual interest
+  // Persist the interest before checking for a mutual match. Golden Bids must
+  // atomically consume one available bid and create the interest record.
+  if (requestedGoldenBid) {
+    const bidRecorded = await db.transaction(async (tx) => {
+      const [updatedProfile] = await tx
+        .update(profilesTable)
+        .set({
+          goldenBidsRemaining: sql`COALESCE(${profilesTable.goldenBidsRemaining}, 0) - 1`,
+        })
+        .where(and(eq(profilesTable.id, userId), gt(profilesTable.goldenBidsRemaining, 0)))
+        .returning({ id: profilesTable.id });
+      if (!updatedProfile) return false;
+
+      await tx.insert(interestsTable).values({
+        fromUser: userId,
+        toUser: toUserId,
+        reactionType: selectedReaction,
+        isGoldenBid: true,
+        introduction: cleanIntroduction || null,
+      });
+      return true;
+    });
+    if (!bidRecorded) {
+      res.status(409).json({ error: "golden_bid_unavailable", code: "NO_GOLDEN_BIDS" });
+      return;
+    }
+  } else {
+    await db.insert(interestsTable).values({
+      fromUser: userId,
+      toUser: toUserId,
+      reactionType: selectedReaction,
+      isGoldenBid: false,
+      introduction: cleanIntroduction || null,
+    });
+  }
+
+  // Check for mutual interest only after the new interest is safely recorded.
   const mutual = await db
     .select()
     .from(interestsTable)
