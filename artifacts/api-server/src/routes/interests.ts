@@ -4,9 +4,57 @@ import { db, interestsTable, matchesTable, passesTable, profilePhotosTable, prof
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getSwipeStatus } from "../lib/swipes.js";
 import { containsExternalLink } from "../lib/contentPolicy.js";
-import { sendPushNotification } from "../lib/notifications.js";
+import { sendPushNotification, sendWebPushNotification } from "../lib/notifications.js";
 
 const router = Router();
+
+async function notifyInterestUser(
+  recipientId: string,
+  senderId: string,
+  kind: "interest" | "golden_bid" | "match",
+) {
+  try {
+    const [recipient, sender] = await Promise.all([
+      db.select({
+        pushNotificationToken: profilesTable.pushNotificationToken,
+        language: profilesTable.language,
+        pushNotificationsEnabled: profilesTable.pushNotificationsEnabled,
+        activityNotificationsEnabled: profilesTable.activityNotificationsEnabled,
+      }).from(profilesTable).where(eq(profilesTable.id, recipientId)).limit(1),
+      db.select({ fullName: profilesTable.fullName }).from(profilesTable).where(eq(profilesTable.id, senderId)).limit(1),
+    ]);
+    const target = recipient[0];
+    if (!target || target.pushNotificationsEnabled === false || target.activityNotificationsEnabled === false) return;
+
+    const language = target.language ?? "en";
+    const senderName = sender[0]?.fullName?.trim().split(/\s+/)[0] || (language === "rw" ? "Umuntu" : "Someone");
+    const title = kind === "match"
+      ? (language === "rw" ? "Mwahuye!" : "It's a match!")
+      : kind === "golden_bid"
+        ? (language === "rw" ? "Wakiriye Golden Bid" : "You received a Golden Bid")
+        : (language === "rw" ? "Hari umuntu wakugaragarije ko agushaka" : "Someone is interested in you");
+    const body = kind === "match"
+      ? (language === "rw" ? `Wowe na ${senderName} mwahujwe kuri KINN.` : `${senderName} and you connected on KINN.`)
+      : kind === "golden_bid"
+        ? (language === "rw" ? `${senderName} yakohereje icyifuzo cyihariye kuri KINN.` : `${senderName} sent you a priority like on KINN.`)
+        : (language === "rw" ? `${senderName} yakugaragarije ko agushaka kuri KINN.` : `${senderName} sent you a like on KINN.`);
+    const data = { type: kind, fromUserId: senderId, screen: kind === "match" ? "matches" : "likes" };
+    await Promise.allSettled([
+      target.pushNotificationToken
+        ? sendPushNotification({ to: target.pushNotificationToken, title, body, data })
+        : Promise.resolve(),
+      sendWebPushNotification({
+        userId: recipientId,
+        title,
+        body,
+        url: kind === "match" ? "/app?tab=matches" : "/app?tab=likes",
+        tag: `kinn-${kind}-${senderId}`,
+      }),
+    ]);
+  } catch (error) {
+    console.warn("[notifications] Interest alert failed.", error instanceof Error ? error.message : "Unknown error");
+  }
+}
 
 const VALID_REACTIONS = ["campus", "coffee", "serious"] as const;
 type ReactionType = typeof VALID_REACTIONS[number];
@@ -145,54 +193,6 @@ router.post("/interests", requireAuth, async (req, res) => {
   }
 
   const requestedGoldenBid = isGoldenBid === true;
-  if (requestedGoldenBid) {
-    const bidRecorded = await db.transaction(async (tx) => {
-      const [updatedProfile] = await tx
-        .update(profilesTable)
-        .set({
-          goldenBidsRemaining: sql`COALESCE(${profilesTable.goldenBidsRemaining}, 0) - 1`,
-        })
-        .where(and(eq(profilesTable.id, userId), gt(profilesTable.goldenBidsRemaining, 0)))
-        .returning({ id: profilesTable.id });
-      if (!updatedProfile) return false;
-
-      await tx.insert(interestsTable).values({
-        fromUser: userId,
-        toUser: toUserId,
-        reactionType: selectedReaction,
-        isGoldenBid: true,
-        introduction: cleanIntroduction || null,
-      });
-      return true;
-    });
-    if (!bidRecorded) {
-      res.status(409).json({ error: "golden_bid_unavailable", code: "NO_GOLDEN_BIDS" });
-      return;
-    }
-  } else {
-    await db.insert(interestsTable).values({
-      fromUser: userId,
-      toUser: toUserId,
-      reactionType: selectedReaction,
-      isGoldenBid: requestedGoldenBid,
-      introduction: cleanIntroduction || null,
-    });
-  }
-
-  if (requestedGoldenBid) {
-    const [recipient, sender] = await Promise.all([
-      db.select({ pushNotificationToken: profilesTable.pushNotificationToken }).from(profilesTable).where(eq(profilesTable.id, toUserId)).limit(1),
-      db.select({ fullName: profilesTable.fullName }).from(profilesTable).where(eq(profilesTable.id, userId)).limit(1),
-    ]);
-    const senderName = sender[0]?.fullName?.trim().split(/\s+/)[0] ?? "Someone";
-    void sendPushNotification({
-      to: recipient[0]?.pushNotificationToken,
-      title: "You received a Golden Bid",
-      body: `${senderName} sent you a priority like on KINN.`,
-      data: { type: "golden_bid", fromUserId: userId },
-    });
-  }
-
   // Check for mutual interest
   const mutual = await db
     .select()
@@ -201,6 +201,7 @@ router.post("/interests", requireAuth, async (req, res) => {
     .limit(1);
 
   if (mutual.length === 0) {
+    void notifyInterestUser(toUserId, userId, requestedGoldenBid ? "golden_bid" : "interest");
     res.json({
       recorded: true,
       matchCreated: false,
@@ -246,6 +247,9 @@ router.post("/interests", requireAuth, async (req, res) => {
       expiresAt,
     })
     .returning();
+
+  void notifyInterestUser(userId, toUserId, "match");
+  void notifyInterestUser(toUserId, userId, "match");
 
   res.json({
     recorded: true,
