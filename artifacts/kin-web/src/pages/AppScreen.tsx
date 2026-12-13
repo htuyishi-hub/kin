@@ -3099,6 +3099,7 @@ export default function AppScreen() {
     const last = swipeHistory[swipeHistory.length - 1];
     setSwipeHistory((prev) => prev.slice(0, -1));
     setProfileIndex(last.index);
+    setActedProfileIds((prev) => { const next = new Set(prev); next.delete(last.candidateId); return next; });
     setCardPhotoIndex(0);
     setMatchAlert(null);
 
@@ -3766,7 +3767,7 @@ export default function AppScreen() {
                 <p className="text-sm font-semibold text-[#B7B4AC]">{t('requests.emptyTitle')}</p>
                 <button
                   type="button"
-                  onClick={() => setDiscoverSegment('swipe')}
+                  onClick={() => { setSwipeChromeVisible(false); setDiscoverSegment('swipe'); }}
                   className="px-4 py-2 rounded-full bg-[#1D1D1D] border border-[#FFC629]/50 text-xs font-bold text-[#FFC629] cursor-pointer"
                 >
                   {t('discover.swipeTab')}
@@ -3830,7 +3831,7 @@ export default function AppScreen() {
                         </div>
 
                         {/* Top Badges */}
-                        <div className="absolute top-6 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+                        <div className={`absolute top-6 left-3 right-3 z-20 flex items-center justify-between pointer-events-none transition-opacity ${swipeChromeVisible ? 'opacity-100' : 'opacity-0'}`}>
                           <div className="flex flex-wrap gap-1.5">
                           </div>
                           <div className="flex items-center gap-1.5 pointer-events-auto">
@@ -3978,6 +3979,7 @@ export default function AppScreen() {
                   <button
                     type="button"
                     onClick={() => handleSwipe('pass')}
+                    disabled={actedProfileIds.has(currentProfile.id) || allDeckProfilesActed}
                     title={t('discover.pass')}
                     aria-label={t('discover.pass')}
                     className="w-12 h-12 rounded-full bg-[#1D1D1D] border border-[#353535] text-[#FF6B6B] flex items-center justify-center hover:border-[#FF6B6B] active:scale-95 transition-all shadow-md cursor-pointer"
@@ -3987,6 +3989,7 @@ export default function AppScreen() {
                   <button
                     type="button"
                     onClick={() => setComplimentModalOpen(true)}
+                    disabled={actedProfileIds.has(currentProfile.id) || allDeckProfilesActed}
                     title={t('compliment.title')}
                     aria-label={t('compliment.title')}
                     className="w-10 h-10 rounded-full bg-[#1D1D1D] border border-[#FFC629]/60 text-[#FFC629] flex items-center justify-center hover:border-[#FFC629] active:scale-95 transition-all shadow-md cursor-pointer"
@@ -3996,6 +3999,7 @@ export default function AppScreen() {
                   <button
                     type="button"
                     onClick={() => handleSwipe('like')}
+                    disabled={actedProfileIds.has(currentProfile.id) || allDeckProfilesActed}
                     title={t('discover.like')}
                     aria-label={t('discover.like')}
                     className="w-14 h-14 rounded-full bg-[#FFC629] text-[#101010] flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-lg cursor-pointer"
@@ -4005,7 +4009,7 @@ export default function AppScreen() {
                   <button
                     type="button"
                     onClick={() => handleSwipe('bid')}
-                    disabled={goldenBids <= 0}
+                    disabled={goldenBids <= 0 || actedProfileIds.has(currentProfile.id) || allDeckProfilesActed}
                     title={t('discover.superLike')}
                     aria-label={t('discover.superLike')}
                     className="w-10 h-10 rounded-full bg-[#1D1D1D] border border-[#FFC629]/60 text-[#FFC629] flex items-center justify-center hover:border-[#FFC629] active:scale-95 transition-all shadow-md disabled:opacity-40 cursor-pointer"
