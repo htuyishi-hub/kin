@@ -3070,7 +3070,7 @@ export default function AppScreen() {
   }
 
   async function handleSwipe(action: 'pass' | 'like' | 'bid') {
-    if (allDeckProfilesActed || currentProfileIsPreviewOnly || actedProfileIds.has(currentProfile.id)) return;
+    if (deckProfiles.length === 0 || allDeckProfilesActed || currentProfileIsPreviewOnly || actedProfileIds.has(currentProfile.id)) return;
     if (swipesRemaining <= 0) {
       setOutOfSwipesOpen(true);
       return;
@@ -3996,7 +3996,7 @@ export default function AppScreen() {
                 })()}
 
                 {/* Primary profile actions */}
-                {swipeChromeVisible && !allDeckProfilesActed && !currentProfileIsPreviewOnly && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
+                {swipeChromeVisible && deckProfiles.length > 0 && !allDeckProfilesActed && !currentProfileIsPreviewOnly && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
                   <button
                     type="button"
                     onClick={handleRewind}
