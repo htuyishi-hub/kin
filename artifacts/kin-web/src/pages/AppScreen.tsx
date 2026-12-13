@@ -526,6 +526,9 @@ export default function AppScreen() {
   const [discoverSegment, setDiscoverSegment] = useState<
     'requests' | 'forYou' | 'swipe' | 'deck' | 'feed' | 'posts' | 'people'
   >('swipe');
+  useEffect(() => {
+    if (activeTab === "discover" && discoverSegment === "swipe") setSwipeChromeVisible(false);
+  }, [activeTab, discoverSegment]);
   const [posts, setPosts] = useState<WebPostItem[]>([]);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [, setPostsCursor] = useState<string | null>(null);
