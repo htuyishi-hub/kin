@@ -3003,7 +3003,7 @@ export default function AppScreen() {
             occupation: '',
             intent: 'Photo preview',
             photoUrl: preview.photoUrl,
-            photos: [preview.photoUrl],
+            photos: Array.isArray(preview.photos) && preview.photos.length ? preview.photos : [preview.photoUrl],
             previewOnly: true,
           }));
         if (previews.length) setDeckProfiles((prev) => {
