@@ -76,44 +76,21 @@ export default function WelcomeScreen() {
       {/* Flexible Spacer keeping upper area dedicated to raised kn logo and tagline */}
       <div className="flex-1 min-h-[380px]" />
 
-      {/* Bottom Action Buttons */}
+      {/* Single, unified account creation entry point */}
       <div className="flex flex-col items-center gap-3 w-full relative z-10 pb-4">
-        {/* Button 1: University Student Sign Up */}
         <button
-          onClick={() => setLocation('/signup?role=student')}
+          onClick={() => setLocation('/signup')}
           className="w-full h-14 bg-[#F0EDE6] text-[#0D1117] rounded-full flex items-center justify-center gap-2.5 font-semibold text-[15px] hover:bg-white active:scale-[0.98] transition-all shadow-md cursor-pointer"
         >
-          <span className="bg-[#2563EB] text-[#F0EDE6] text-[10px] font-bold px-2 py-0.5 rounded tracking-wider">
-            UR
-          </span>
-          <span>{t('welcome.studentSignUp')}</span>
+          <span>{t('auth.email.createAccount')}</span>
         </button>
 
-        {/* Divider */}
-        <div className="flex items-center gap-3 w-full px-2 my-1">
-          <div className="flex-1 h-px bg-[#21262D]" />
-          <span className="text-xs text-[#A8A49E] font-medium">{t('welcome.orDivider')}</span>
-          <div className="flex-1 h-px bg-[#21262D]" />
-        </div>
-
-        {/* Button 2: Personal Account */}
-        <button
-          onClick={() => setLocation('/signup?role=personal')}
-          className="w-full h-13.5 border-1.5 border-[#21262D] bg-[#1A1A2E]/50 text-[#F0EDE6] rounded-full flex items-center justify-center gap-2.5 font-semibold text-sm hover:border-[#A8A49E]/40 active:scale-[0.98] transition-all cursor-pointer"
-        >
-          <span className="bg-[#242438] text-[#C9A84C] text-[9px] font-bold px-1.5 py-0.5 rounded tracking-wider">
-            INVITE
-          </span>
-          <span>{t('welcome.personalSignUp')}</span>
-        </button>
-
-        {/* Sign In Link */}
         <button
           onClick={() => setLocation('/signin')}
           className="flex items-center gap-1.5 py-2 mt-1 text-sm cursor-pointer hover:opacity-90 transition-opacity"
         >
           <span className="text-[#A8A49E]">{t('welcome.alreadyHaveAccount')}</span>
-          <span className="font-semibold text-[#2563EB]">{t('welcome.signInAction')}</span>
+          <span className="font-semibold text-[#2563EB]"> {t('welcome.signInAction')}</span>
         </button>
       </div>
     </div>
