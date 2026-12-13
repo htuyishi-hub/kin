@@ -339,10 +339,13 @@ export function TeaserSwipeDeck({
     return () => { active = false; };
   }, [token, apiBaseUrl, candidateIdsKey]);
 
-  const deckCandidates = [
-    ...candidates,
-    ...previewCandidates.filter((preview) => !candidates.some((candidate) => candidate.id === preview.id)),
-  ];
+  const previewById = new Map(previewCandidates.map((preview) => [preview.id, preview]));
+  const relationshipSafeCandidates = candidates.map((candidate) => previewById.get(candidate.id) ?? candidate);
+  const extraPreviews = previewCandidates.filter((preview) => !candidates.some((candidate) => candidate.id === preview.id));
+  // Keep relationship previews close to the front so existing matches are immediately discoverable.
+  const deckCandidates = relationshipSafeCandidates.length > 1
+    ? [relationshipSafeCandidates[0]!, ...extraPreviews, ...relationshipSafeCandidates.slice(1)]
+    : [...relationshipSafeCandidates, ...extraPreviews];
   const currentCandidate = deckCandidates.length > 0 ? deckCandidates[currentIndex % deckCandidates.length] : undefined;
   const nextCandidate = deckCandidates.length > 1 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
   const isBrowseOnly = browseOnly || Boolean(currentCandidate?.previewOnly);
@@ -452,8 +455,19 @@ export function TeaserSwipeDeck({
       translationY.value = event.translationY;
     })
     .onEnd((event) => {
-      if (!currentCandidate || isBrowseOnly) {
+      if (!currentCandidate) {
         resetPosition();
+        return;
+      }
+
+      // Existing matches, already-liked members, and exhausted-allowance cards
+      // remain swipe-navigable, but these gestures never create a new action.
+      if (isBrowseOnly || currentCandidate.previewOnly) {
+        if (Math.abs(event.translationX) > SWIPE_THRESHOLD || Math.abs(event.translationY) > SWIPE_THRESHOLD) {
+          runOnJS(advanceNextCard)();
+        } else {
+          resetPosition();
+        }
         return;
       }
 
