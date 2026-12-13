@@ -89,6 +89,8 @@ interface TeaserSwipeDeckProps {
   onRewind?: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
   goldenBidsRemaining?: number;
   onRefresh?: () => void;
+  immersive?: boolean;
+  bottomInset?: number;
 }
 
 function TeaserCardImage({
@@ -220,11 +222,14 @@ export function TeaserSwipeDeck({
   onRewind,
   goldenBidsRemaining = 3,
   onRefresh,
+  immersive = false,
+  bottomInset = 0,
 }: TeaserSwipeDeckProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [retainedCandidates, setRetainedCandidates] = useState<TeaserCandidate[]>([]);
   const [likeModalVisible, setLikeModalVisible] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
   const [complimentModalVisible, setComplimentModalVisible] = useState(false);
@@ -292,8 +297,25 @@ export function TeaserSwipeDeck({
     translationY.value = 0;
   }, [candidateIdsKey, translationX, translationY]);
 
-  const currentCandidate = candidates[currentIndex];
-  const nextCandidate = candidates[currentIndex + 1];
+  // Keep a small, refreshed pool of real KINN profiles so the deck never goes
+  // blank after a match or when the live queue is temporarily exhausted.
+  useEffect(() => {
+    if (candidates.length === 0) return;
+    setRetainedCandidates((previous) => {
+      const merged = new Map(previous.map((candidate) => [candidate.id, candidate]));
+      for (const candidate of candidates) {
+        if (merged.has(candidate.id) || merged.size < 4) merged.set(candidate.id, candidate);
+      }
+      return Array.from(merged.values()).slice(0, 4);
+    });
+  }, [candidates]);
+
+  const deckCandidates = [
+    ...candidates,
+    ...retainedCandidates.filter((retained) => !candidates.some((candidate) => candidate.id === retained.id)),
+  ];
+  const currentCandidate = deckCandidates.length > 0 ? deckCandidates[currentIndex % deckCandidates.length] : undefined;
+  const nextCandidate = deckCandidates.length > 0 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
 
   async function playCandidateVideo(video: { id: string; url: string | null }) {
     if (!token) return;
@@ -344,7 +366,7 @@ export function TeaserSwipeDeck({
   const handleRewindLast = async () => {
     if (currentIndex <= 0 || !onRewind) return;
     const prevIdx = currentIndex - 1;
-    const prevCandidate = candidates[prevIdx];
+    const prevCandidate = deckCandidates[((prevIdx % deckCandidates.length) + deckCandidates.length) % deckCandidates.length];
     if (!prevCandidate) return;
     const rewound = await onRewind(prevCandidate);
     if (!rewound) return;
@@ -487,7 +509,7 @@ export function TeaserSwipeDeck({
       : t("intent.serious");
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, immersive && styles.immersiveContainer]}>
       {/* Background card preview */}
       {nextCandidate && (
         <View style={[styles.card, styles.nextCard]}>
@@ -509,6 +531,7 @@ export function TeaserSwipeDeck({
         <Animated.View
           style={[
             styles.card,
+            immersive && styles.immersiveCard,
             isGoldenBid ? styles.goldenBidCard : null,
             cardAnimatedStyle,
           ]}
@@ -601,7 +624,7 @@ export function TeaserSwipeDeck({
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
-          <View style={styles.cardOverlay}>
+          <View style={[styles.cardOverlay, immersive && { paddingBottom: 96 + bottomInset }]}>
             <View style={[styles.nameRow, { justifyContent: "space-between", alignItems: "flex-end" }]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -719,7 +742,7 @@ export function TeaserSwipeDeck({
       </GestureDetector>
 
       {/* Primary profile actions */}
-      <View style={styles.actionButtonsRow}>
+      <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
         <TouchableOpacity
           style={[styles.actionBtn, styles.softPassBtn, { width: 42, height: 42, borderRadius: 21, opacity: currentIndex > 0 ? 1 : 0.35 }]}
           onPress={handleRewindLast}
@@ -1037,6 +1060,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 16,
   },
+  immersiveContainer: {
+    paddingHorizontal: 0,
+    justifyContent: "flex-start",
+  },
   card: {
     width: SCREEN_WIDTH - 32,
     height: SCREEN_HEIGHT * 0.65,
@@ -1046,6 +1073,12 @@ const styles = StyleSheet.create({
     position: "relative",
     borderWidth: 1,
     borderColor: Colors.divider,
+  },
+  immersiveCard: {
+    width: SCREEN_WIDTH,
+    height: "100%",
+    borderRadius: 0,
+    borderWidth: 0,
   },
   nextCard: {
     position: "absolute",
