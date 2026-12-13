@@ -259,6 +259,8 @@ export default function AppScreen() {
   const [webLanguageFilter, setWebLanguageFilter] = useState('');
   const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
+  const [swipeChromeVisible, setSwipeChromeVisible] = useState(false);
+  const [actedProfileIds, setActedProfileIds] = useState<Set<string>>(new Set());
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
   const [currentProfileVideos, setCurrentProfileVideos] = useState<any[]>([]);
@@ -2971,11 +2973,13 @@ export default function AppScreen() {
             };
           });
           setDeckProfiles(mapped);
+          setActedProfileIds(new Set());
           setProfileIndex(0);
           setCardPhotoIndex(0);
           setDeckLoaded(true);
         } else {
           setDeckProfiles([]);
+          setActedProfileIds(new Set());
           setDeckLoaded(true);
         }
       })
@@ -2997,6 +3001,7 @@ export default function AppScreen() {
   }, [token, webLanguageFilter, webInterestFilter]);
 
   const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
+  const allDeckProfilesActed = deckProfiles.length > 0 && deckProfiles.every((profile) => actedProfileIds.has(profile.id));
 
   useEffect(() => {
     setCardPhotoIndex(0);
@@ -3035,6 +3040,7 @@ export default function AppScreen() {
   }
 
   async function handleSwipe(action: 'pass' | 'like' | 'bid') {
+    if (allDeckProfilesActed || actedProfileIds.has(currentProfile.id)) return;
     if (swipesRemaining <= 0) {
       setOutOfSwipesOpen(true);
       return;
@@ -3072,6 +3078,7 @@ export default function AppScreen() {
     }
 
     setSwipesRemaining((prev) => Math.max(0, prev - 1));
+    setActedProfileIds((prev) => new Set(prev).add(currentProfile.id));
     setSwipeHistory((prev) => [...prev.slice(-9), { index: profileIndex, candidateId: currentProfile.id }]);
 
     if (action === 'bid') {
@@ -3637,7 +3644,17 @@ export default function AppScreen() {
                 </div>
               </div>
             ) : discoverSegment === 'requests' && isRequestsEnabled && pendingRequests.length > 0 ? (
-              <div className="flex-1 flex flex-col px-4 py-3 justify-between relative">
+              <div className="fixed inset-0 z-[100] bg-[#101010] flex flex-col overflow-hidden">
+                {swipeChromeVisible ? (
+                  <div className="shrink-0 h-14 px-4 flex items-center justify-between bg-[#101010]/95 border-b border-white/10">
+                    <button type="button" onClick={() => { setSwipeChromeVisible(false); setDiscoverSegment('forYou'); }} aria-label="Exit immersive swipe" className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center"><X className="w-5 h-5" /></button>
+                    <span className="text-xs font-semibold tracking-wide text-white/70">KINN</span>
+                    <button type="button" onClick={() => setWebFiltersOpen(true)} aria-label="Open filters" className="w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center"><SlidersHorizontal className="w-4 h-4" /></button>
+                  </div>
+                ) : (
+                  <button type="button" aria-label="Show swipe controls" onClick={() => setSwipeChromeVisible(true)} className="absolute inset-x-0 top-0 z-40 h-16 bg-transparent" />
+                )}
+                {allDeckProfilesActed && deckProfiles.length > 0 && <div className="absolute top-16 left-4 right-4 z-30 rounded-xl bg-black/65 px-3 py-2 text-center text-xs text-white/85 pointer-events-none">You’ve browsed everyone currently available. You can keep viewing their photos.</div>}
                 {/* Match Toast Notification */}
                 {matchAlert && (
                   <div className="absolute top-4 left-4 right-4 z-30 p-3 bg-[#3FB950] text-[#101010] rounded-xl font-bold text-center text-xs shadow-xl animate-bounce">
@@ -3769,7 +3786,7 @@ export default function AppScreen() {
                   const photos = currentProfile.photos?.length ? currentProfile.photos : [currentProfile.photoUrl];
                   const activePhoto = photos[cardPhotoIndex] || currentProfile.photoUrl;
                   return (
-                    <div className="w-full flex-1 rounded-3xl bg-[#1D1D1D] border border-[#353535] overflow-hidden flex flex-col relative shadow-2xl min-h-[400px]">
+                    <div className="w-full flex-1 rounded-none bg-[#1D1D1D] border-0 overflow-hidden flex flex-col relative shadow-none min-h-0">
                       {/* Full-bleed Photo Area with Story Tapping */}
                       <div className="relative flex-1 w-full bg-[#292929] overflow-hidden">
                         <img
@@ -3947,7 +3964,7 @@ export default function AppScreen() {
                 })()}
 
                 {/* Primary profile actions */}
-                <div className="flex items-center justify-center gap-2.5 py-3">
+                {swipeChromeVisible && !allDeckProfilesActed && <div className="shrink-0 flex items-center justify-center gap-2.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#101010]">
                   <button
                     type="button"
                     onClick={handleRewind}
@@ -3995,7 +4012,7 @@ export default function AppScreen() {
                   >
                     <Star className="w-4 h-4 fill-current" />
                   </button>
-                </div>
+                </div>}
 
                 {/* Full Profile Details Slide-Up Modal */}
                 {showProfileDetail && (
