@@ -3960,7 +3960,7 @@ export default function AppScreen() {
                           )}
 
                           {/* Voice Intro Pill */}
-                          {currentProfile.voiceIntroPath && (
+                          {swipeChromeVisible && currentProfile.voiceIntroPath && (
                             <button
                               type="button"
                               onClick={() => toggleCandidateVoice(currentProfile.voiceIntroPath!)}
