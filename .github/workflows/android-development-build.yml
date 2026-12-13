@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - feat/android-development-build
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'artifacts/kin/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/android-development-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +29,7 @@ jobs:
       - name: Checkout branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.head_ref || github.ref_name }}
           persist-credentials: true
 
       - name: Set up pnpm
@@ -50,13 +57,14 @@ jobs:
         run: pnpm exec expo install expo-dev-client
 
       - name: Persist development-client dependency and lockfile
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add artifacts/kin/package.json pnpm-lock.yaml
           if ! git diff --cached --quiet; then
             git commit -m "chore(android): add Expo development client [skip ci]"
-            git push origin HEAD:${{ github.ref_name }}
+            git push origin HEAD:${{ github.head_ref || github.ref_name }}
           else
             echo "Expo development client and lockfile are already up to date."
           fi
