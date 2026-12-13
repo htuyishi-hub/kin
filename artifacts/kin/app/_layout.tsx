@@ -20,6 +20,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Localization from "expo-localization";
+import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { initI18n, changeLanguage, type SupportedLanguage } from "@workspace/i18n";
 
@@ -76,6 +77,15 @@ const queryClient = new QueryClient({
 async function registerPushToken(token: string | null) {
   if (Platform.OS === "web" || !token || !Notifications) return;
   try {
+    // Android requires a notification channel before the permission prompt.
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "KINN notifications",
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+      });
+    }
+
     const { status: existing } = await Notifications.getPermissionsAsync();
     let finalStatus = existing;
     if (existing !== "granted") {
@@ -84,10 +94,19 @@ async function registerPushToken(token: string | null) {
     }
     if (finalStatus !== "granted") return;
 
-    const projectId = process.env.EXPO_PUBLIC_REPL_ID ?? "";
-    const pushToken = await Notifications.getExpoPushTokenAsync({ projectId });
+    // A Replit deployment ID is not an Expo/EAS project ID. Resolve the actual
+    // EAS ID from build metadata or an explicit public build variable instead.
+    const projectId =
+      Constants.easConfig?.projectId ??
+      Constants.expoConfig?.extra?.eas?.projectId ??
+      process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+    if (!projectId) {
+      console.warn("[push] Expo project ID is missing; this device cannot receive Expo push notifications yet.");
+      return;
+    }
 
-    await fetch(`${apiBaseUrl}/api/me/push-token`, {
+    const pushToken = await Notifications.getExpoPushTokenAsync({ projectId });
+    const response = await fetch(`${apiBaseUrl}/api/me/push-token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -95,16 +114,11 @@ async function registerPushToken(token: string | null) {
       },
       body: JSON.stringify({ token: pushToken.data }),
     });
-
-    if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync("default", {
-        name: "default",
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-      });
+    if (!response.ok) {
+      throw new Error(`Push token registration failed (${response.status}).`);
     }
-  } catch {
-    // non-fatal — app works fine without push
+  } catch (error) {
+    console.warn("[push] Device registration did not complete.", error);
   }
 }
 
@@ -114,6 +128,9 @@ function PushRegistrar() {
   useEffect(() => {
     if (Platform.OS === "web" || !Notifications) return;
     if (!isLoading && token) registerPushToken(token);
+    const tokenSubscription = Notifications.addPushTokenListener(() => {
+      if (!isLoading && token) void registerPushToken(token);
+    });
     const responseSubscription = Notifications.addNotificationResponseReceivedListener((response: any) => {
       const data = response?.notification?.request?.content?.data ?? {};
       if (data.type === "incoming_call" && typeof data.matchId === "string") {
@@ -128,7 +145,10 @@ function PushRegistrar() {
         router.push("/group-dating" as any);
       }
     });
-    return () => responseSubscription?.remove?.();
+    return () => {
+      responseSubscription?.remove?.();
+      tokenSubscription?.remove?.();
+    };
   }, [token, isLoading]);
 
   return null;
