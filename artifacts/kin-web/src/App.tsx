@@ -3,12 +3,13 @@ import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { fetchProfileRouting } from "@/lib/authService";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
+// Mobile Screen Replicas (Code-split)
+const WelcomeScreen = lazy(() => import("@/pages/WelcomeScreen"));
 const EmailScreen = lazy(() => import("@/pages/EmailScreen"));
 const SignInScreen = lazy(() => import("@/pages/SignInScreen"));
 const ForgotAccountScreen = lazy(() => import("@/pages/ForgotAccountScreen"));
@@ -28,36 +29,6 @@ const InviteLinkPage = lazy(() => import("@/pages/InviteLinkPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
-
-// Preserve the existing post-auth routing without restoring the removed
-// Welcome screen: signed-out visitors use sign-in; signed-in users continue
-// to the app or the onboarding step their profile still needs.
-function RootRoute() {
-  const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-
-  useEffect(() => {
-    if (isLoading) return;
-
-    let active = true;
-    if (!user) {
-      setLocation("/signin");
-      return () => { active = false; };
-    }
-
-    fetchProfileRouting(user.id)
-      .then((routing) => {
-        if (active) setLocation(routing.nextRoute);
-      })
-      .catch(() => {
-        if (active) setLocation("/onboarding/personal");
-      });
-
-    return () => { active = false; };
-  }, [user, isLoading, setLocation]);
-
-  return <div className="min-h-screen flex items-center justify-center bg-[#0D1117] text-[#8B949E]">Loading KINN…</div>;
-}
 
 function Router() {
   const [location, setLocation] = useLocation();
@@ -114,7 +85,8 @@ function Router() {
   return (
     <MobileShell>
       <Switch>
-        <Route path="/" component={RootRoute} />
+        <Route path="/" component={WelcomeScreen} />
+        <Route path="/welcome" component={WelcomeScreen} />
         <Route path="/auth/callback" component={AuthCallback} />
         <Route path="/callback" component={AuthCallback} />
         <Route path="/signup" component={EmailScreen} />
