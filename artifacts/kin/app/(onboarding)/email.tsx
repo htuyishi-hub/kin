@@ -227,7 +227,7 @@ export default function EmailScreen() {
               accessibilityRole="button"
             >
               {isPending ? (
-                <ActivityIndicator color={Colors.bone} />
+                <ActivityIndicator color={Colors.night} />
               ) : (
                 <Text style={styles.primaryButtonText}>{t("auth.email.createAccount")}</Text>
               )}
@@ -300,11 +300,11 @@ const styles = StyleSheet.create({
   backButtonText: {
     fontFamily: "Inter_500Medium",
     fontSize: 14,
-    color: Colors.coral,
+    color: Colors.trust,
   },
   title: {
     fontFamily: "Fraunces_700Bold",
-    fontSize: 26,
+    fontSize: 29,
     color: Colors.bone,
     letterSpacing: -0.5,
     lineHeight: 32,
@@ -351,16 +351,16 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: Colors.trust,
-    height: 52,
+    height: 56,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
+    marginTop: 6,
   },
   primaryButtonText: {
     fontFamily: "Inter_700Bold",
     fontSize: 15,
-    color: Colors.bone,
+    color: Colors.night,
   },
   dividerRow: {
     flexDirection: "row",
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
     backgroundColor: "#FFFFFF",
-    height: 52,
+    height: 56,
     borderRadius: Radius.full,
   },
   googleButtonText: {
