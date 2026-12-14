@@ -376,7 +376,7 @@ export default function AppScreen() {
   const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && !token) setLocation('/signin');
+    if (!authLoading && !token) setLocation('/welcome');
   }, [authLoading, token, setLocation]);
 
   const refreshMarriageProfile = useCallback(async () => {
