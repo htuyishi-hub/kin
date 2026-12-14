@@ -193,7 +193,24 @@ router.post("/interests", requireAuth, async (req, res) => {
     .limit(1);
 
   if (existing.length > 0) {
-    res.status(400).json({ error: "duplicate", message: "Already expressed interest in this person" });
+    // A member can remain visible in Discover after liking or matching.
+    // Repeated swipes must not create another interest or duplicate match.
+    const existingMatch = await db
+      .select({ id: matchesTable.id })
+      .from(matchesTable)
+      .where(or(
+        and(eq(matchesTable.userA, userId), eq(matchesTable.userB, toUserId)),
+        and(eq(matchesTable.userA, toUserId), eq(matchesTable.userB, userId)),
+      ))
+      .limit(1);
+    res.json({
+      recorded: true,
+      alreadyRecorded: true,
+      matchCreated: false,
+      matchId: existingMatch[0]?.id ?? null,
+      reactionType: existing[0]?.reactionType ?? selectedReaction,
+      isGoldenBid: existing[0]?.isGoldenBid ?? false,
+    });
     return;
   }
 
