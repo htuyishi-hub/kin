@@ -183,7 +183,14 @@ export default function DiscoverScreen() {
     : Array.isArray(queueResponse?.matches)
       ? queueResponse.matches
       : [];
-  const candidates: TeaserCandidate[] = queueItems.map((item: any) => ({
+  const candidates: TeaserCandidate[] = queueItems
+    // Discover only shows members who have uploaded at least one real photo.
+    .filter((item: any) => {
+      const photos = Array.isArray(item.photos) ? item.photos : [];
+      return photos.some((photo: unknown) => typeof photo === "string" && photo.trim().length > 0) ||
+        (typeof item.primaryPhotoPath === "string" && item.primaryPhotoPath.trim().length > 0);
+    })
+    .map((item: any) => ({
     id: item.id,
     firstName: item.firstName ?? item.fullName?.split(" ")[0] ?? "Member",
     fullName: item.fullName,
@@ -205,6 +212,12 @@ export default function DiscoverScreen() {
     prompts: Array.isArray(item.prompts) ? item.prompts : [],
     badges: Array.isArray(item.badges) ? item.badges : [],
   }));
+
+  // An empty Discover queue must reveal navigation and a useful empty state.
+  // When real photo profiles arrive, return to immersive browsing.
+  useEffect(() => {
+    setChromeVisible(candidates.length === 0);
+  }, [candidates.length]);
 
   const goldenBidsRemaining = (myProfile as any)?.goldenBidsRemaining ?? (myProfile as any)?.golden_bids_remaining ?? 3;
   const myInviteCode = (myProfile as any)?.inviteCode ?? (myProfile as any)?.invite_code ?? "KINN";
