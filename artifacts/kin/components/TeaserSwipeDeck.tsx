@@ -596,6 +596,7 @@ export function TeaserSwipeDeck({
           ]}
         >
           <ScrollView
+            key={currentCandidate.id}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: 28 }}
             showsVerticalScrollIndicator={false}
@@ -607,17 +608,15 @@ export function TeaserSwipeDeck({
               setPhotoIndex(Math.min(photos.length - 1, Math.max(0, Math.floor(event.nativeEvent.contentOffset.y / photoHeight))));
             }}
           >
-            <View style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
-              {photos.map((photo, index) => (
-                <View key={currentCandidate.id + "-photo-" + index} style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
-                  <TeaserCardImage
-                    photoRef={photo}
-                    photoId={currentCandidate.photoIds?.[index] ?? null}
-                    style={styles.cardImage}
-                  />
-                </View>
-              ))}
-            </View>
+            {photos.map((photo, index) => (
+              <View key={currentCandidate.id + "-photo-" + index} style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
+                <TeaserCardImage
+                  photoRef={photo}
+                  photoId={currentCandidate.photoIds?.[index] ?? null}
+                  style={styles.cardImage}
+                />
+              </View>
+            ))}
             <View style={{ backgroundColor: Colors.ink, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 30, gap: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 26, flex: 1 }}>
