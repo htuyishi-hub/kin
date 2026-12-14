@@ -180,10 +180,16 @@ function RootLayoutNav() {
       pathname.startsWith("/onboarding") ||
       pathname.startsWith("/callback");
     if (token && currentProfile && !isOnboardingRoute) {
+      // Accept both API naming conventions so a profile returned with
+      // snake_case fields is not mistaken for a brand-new account.
+      const profile = currentProfile as any;
+      const fullName = profile.fullName ?? profile.full_name;
+      const dateOfBirth = profile.dateOfBirth ?? profile.date_of_birth;
+      const gender = profile.gender;
       const hasPersonal = Boolean(
-        (currentProfile as any).fullName?.trim() &&
-        ((currentProfile as any).dateOfBirth || (currentProfile as any).age) &&
-        (currentProfile as any).gender?.trim()
+        typeof fullName === "string" && fullName.trim().length > 0 &&
+        (dateOfBirth || profile.age) &&
+        typeof gender === "string" && gender.trim().length > 0
       );
       if (!hasPersonal) {
         router.replace("/(onboarding)/personal");
