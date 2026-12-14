@@ -54,6 +54,10 @@ export default function PersonalScreen() {
 
         const initialName = draft?.fullName || profile?.fullName || "";
         const initialGender = draft?.gender || profile?.gender || "";
+        // Restore identity fields too; otherwise returning members see blank
+        // name and gender inputs even when those values are already saved.
+        setFullName(initialName);
+        setGender(initialGender);
         const rawDob = draft?.dateOfBirth || (profile as any)?.dateOfBirth || "";
         const savedPhone = String(draft?.phoneNumber || (profile as any)?.phoneNumber || (draft?.phoneSuffix ? `+250${draft.phoneSuffix}` : "")).replace(/\s+/g, "");
         const rawPhone = savedPhone.startsWith("user:") ? "" : savedPhone;
