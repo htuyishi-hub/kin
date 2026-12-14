@@ -10,6 +10,7 @@ import {
   Modal,
   Platform,
   StyleSheet,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -460,6 +461,10 @@ export function TeaserSwipeDeck({
 
   // Pan Gesture Configuration
   const panGesture = Gesture.Pan()
+    // Horizontal movement changes profiles; vertical movement belongs to
+    // the profile ScrollView, so reading a profile never triggers a pass.
+    .activeOffsetX([-20, 20])
+    .failOffsetY([-15, 15])
     .onUpdate((event) => {
       translationX.value = event.translationX;
       translationY.value = event.translationY;
@@ -493,12 +498,7 @@ export function TeaserSwipeDeck({
           runOnJS(handleHardReject)(currentCandidate);
         });
       }
-      // 3. Swipe Down = Soft Pass (14-day snooze)
-      else if (event.translationY > SWIPE_THRESHOLD && Math.abs(event.translationX) < SWIPE_THRESHOLD) {
-        translationY.value = withTiming(SCREEN_HEIGHT, { duration: 250 }, () => {
-          runOnJS(handleSoftPass)(currentCandidate);
-        });
-      }
+      // Vertical movement is reserved for scrolling through this profile.
       // Cancel / Return to center
       else {
         resetPosition();
@@ -595,11 +595,33 @@ export function TeaserSwipeDeck({
             cardAnimatedStyle,
           ]}
         >
-          <TeaserCardImage
-            photoRef={currentPhotoUrl}
-            photoId={currentPhotoId}
-            style={styles.cardImage}
-          />
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: 28 }}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            scrollEnabled={immersive}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
+              <TeaserCardImage photoRef={currentPhotoUrl} photoId={currentPhotoId} style={styles.cardImage} />
+            </View>
+            <View style={{ backgroundColor: Colors.ink, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 30, gap: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 26, flex: 1 }}>
+                  {currentCandidate.firstName}{currentCandidate.age ? `, ${currentCandidate.age}` : ""}
+                </Text>
+                {currentCandidate.isVerified && <Feather name="check-circle" size={19} color="#38BDF8" />}
+              </View>
+              {!!currentCandidate.location && <Text style={{ color: Colors.boneDim, fontSize: 13 }}>📍 {currentCandidate.location}</Text>}
+              {!!currentCandidate.occupation && <Text style={{ color: Colors.boneDim, fontSize: 13 }}>💼 {currentCandidate.occupation}</Text>}
+              {!!currentCandidate.bio && <Text style={{ color: Colors.bone, fontSize: 15, lineHeight: 23 }}>{currentCandidate.bio}</Text>}
+              {!!currentCandidate.tags?.length && <View style={styles.tagsRow}>{currentCandidate.tags.map((tag) => <View key={tag} style={styles.tagChip}><Text style={styles.tagChipText}>#{t(`tags.${tag}`, { defaultValue: tag })}</Text></View>)}</View>}
+              {!!currentCandidate.voiceIntroPath && <CandidateVoicePlayer key={currentCandidate.id + "_profile_" + currentCandidate.voiceIntroPath} candidateId={currentCandidate.id} path={currentCandidate.voiceIntroPath} durationMs={currentCandidate.voiceIntroDurationMs} />}
+              {!!currentCandidate.prompts?.length && currentCandidate.prompts.map((prompt, index) => <View key={currentCandidate.id + "-prompt-" + index} style={{ backgroundColor: Colors.inkRaised, borderLeftWidth: 3, borderLeftColor: Colors.trust, padding: 12, borderRadius: 10, gap: 5 }}><Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 11 }}>{prompt.promptText}</Text><Text style={{ color: Colors.bone, fontSize: 14, lineHeight: 20 }}>{prompt.answer}</Text></View>)}
+              <TouchableOpacity onPress={() => setInfoModalVisible(true)} activeOpacity={0.85} style={{ alignSelf: "flex-start", paddingVertical: 8 }}><Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 13 }}>{t("discover.fullProfile")}</Text></TouchableOpacity>
+            </View>
+          </ScrollView>
 
           {/* Segmented Progress Bars at Top */}
           {photos.length > 1 && (
