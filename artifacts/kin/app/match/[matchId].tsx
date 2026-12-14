@@ -1002,7 +1002,12 @@ export default function MatchScreen() {
       const updates: Record<string, string> = {};
       for (const m of messages) {
         if (m.content && !decryptedMap[m.id] && !m.deletedAt) {
-          updates[m.id] = await decryptMessage(m.content, String(matchId));
+          const readable = await decryptMessage(m.content, String(matchId));
+          // Never expose an encrypted payload as a wall of letters/numbers if
+          // this device cannot decrypt it; keep the chat readable instead.
+          updates[m.id] = readable.startsWith("e2ee:v1:")
+            ? "This message could not be decrypted on this device."
+            : readable;
         }
       }
       if (isMounted && Object.keys(updates).length > 0) {
@@ -1015,7 +1020,7 @@ export default function MatchScreen() {
     return () => {
       isMounted = false;
     };
-  }, [messages, matchId]);
+  }, [messages, matchId, decryptedMap]);
 
   const { mutate: markPhaseComplete, isPending: isPhasing } = useMarkPhaseComplete({
     mutation: {
@@ -1423,7 +1428,7 @@ export default function MatchScreen() {
                 ? t("chat.deletedMessage")
                 : item.message.localPlaintext ??
                   decryptedMap[item.message.id] ??
-                  (item.message.content.startsWith("e2ee:v1:") ? "..." : item.message.content);
+                  (item.message.content.startsWith("e2ee:v1:") ? "Decrypting message…" : item.message.content);
 
               return (
                 <View style={[styles.messageRow, { marginBottom: item.isLastInGroup ? 8 : 2 }]}>
