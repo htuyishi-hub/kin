@@ -3,7 +3,8 @@ import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { fetchProfileRouting } from "@/lib/authService";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -28,6 +29,34 @@ const InviteLinkPage = lazy(() => import("@/pages/InviteLinkPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
+
+// Resolve signed-in users at the app domain root; keep welcome for signed-out users.
+function AppEntry() {
+  const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  const [routeResolved, setRouteResolved] = React.useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setRouteResolved(false);
+    if (!user || isLoading) return () => { active = false; };
+
+    fetchProfileRouting(user.id).then((routing) => {
+      if (!active) return;
+      if (routing.nextRoute !== "/") setLocation(routing.nextRoute);
+      else setRouteResolved(true);
+    }).catch(() => {
+      if (active) setRouteResolved(true);
+    });
+
+    return () => { active = false; };
+  }, [user, isLoading, setLocation]);
+
+  if (isLoading || (user && !routeResolved)) {
+    return <div className="min-h-screen bg-[#0D1117]" />;
+  }
+  return user ? <AppScreen /> : <WelcomeScreen />;
+}
 
 function Router() {
   const [location, setLocation] = useLocation();
@@ -84,7 +113,7 @@ function Router() {
   return (
     <MobileShell>
       <Switch>
-        <Route path="/" component={WelcomeScreen} />
+        <Route path="/" component={AppEntry} />
         <Route path="/welcome" component={WelcomeScreen} />
         <Route path="/auth/callback" component={AuthCallback} />
         <Route path="/callback" component={AuthCallback} />
@@ -94,7 +123,6 @@ function Router() {
         <Route path="/otp" component={OtpScreen} />
         <Route path="/onboarding/personal" component={OnboardingPersonal} />
         <Route path="/onboarding/occupation" component={OnboardingOccupation} />
-        <Route path="/app" component={AppScreen} />
         <Route component={NotFound} />
       </Switch>
     </MobileShell>
