@@ -61,33 +61,30 @@ export default function WelcomeScreen() {
         </header>
 
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-          <div className="kinn-welcome-animation h-[clamp(170px,27svh,220px)] w-full max-w-[420px] shrink-0 overflow-visible">
+          <div className="kinn-welcome-animation h-[clamp(112px,17svh,148px)] w-full max-w-[360px] shrink-0 overflow-visible">
             <WelcomeAnimation onComplete={() => setLogoComplete(true)} />
           </div>
 
           <div className="mx-auto flex w-full max-w-2xl flex-col items-center">
             {logoComplete && (
               <>
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#FFC629] sm:mb-3">
-                  <RevealWords text="A more meaningful way to meet" />
-                </p>
-                <h1 className="font-serif text-[clamp(2.15rem,8vw,4.8rem)] font-bold leading-[.98] tracking-[-.055em] text-[#F7F5EF]">
-                  <RevealWords text="Connection," startDelay={700} />
-                  <span className="text-[#FFC629]"><RevealWords text="with" startDelay={1120} /></span>
+                <h1 className="font-serif text-[clamp(2rem,7.4vw,4.8rem)] font-bold leading-[.98] tracking-[-.055em] text-[#F7F5EF]">
+                  <RevealWords text="Connection," startDelay={120} />
+                  <span className="text-[#FFC629]"><RevealWords text="with" startDelay={480} /></span>
                   <br />
-                  <RevealWords text="intention." startDelay={1420} />
+                  <RevealWords text="intention." startDelay={760} />
                 </h1>
-                <p className="mx-auto mt-3 max-w-md text-[15px] leading-6 text-[#B7B4AC] sm:mt-4 sm:text-lg">
-                  <RevealWords text={t('welcome.tagline')} startDelay={1900} />
+                <p className="mx-auto mt-2 max-w-md text-[14px] leading-5 text-[#B7B4AC] sm:mt-3 sm:text-lg sm:leading-6">
+                  <RevealWords text={t('welcome.tagline')} startDelay={1120} />
                 </p>
 
-                <div className="kinn-welcome-actions mx-auto mt-5 flex w-full max-w-lg flex-col gap-2.5 sm:mt-6 sm:flex-row">
+                <div className="kinn-welcome-actions mx-auto mt-3 flex w-full max-w-lg flex-col gap-2 sm:mt-5 sm:flex-row">
                   <button type="button" onClick={() => setLocation('/signup')}
-                    className="inline-flex h-14 flex-1 items-center justify-center rounded-full bg-[#FFC629] px-7 text-sm font-bold text-[#101010] shadow-[0_10px_30px_rgba(255,198,41,.16)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#FFD45B] active:scale-[.98]">
+                    className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#FFC629] px-7 text-sm font-bold text-[#101010] shadow-[0_10px_30px_rgba(255,198,41,.16)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#FFD45B] active:scale-[.98]">
                     {t('auth.email.createAccount')}
                   </button>
                   <button type="button" onClick={() => setLocation('/signin')}
-                    className="inline-flex h-14 flex-1 items-center justify-center rounded-full border border-white/15 bg-white/[0.035] px-7 text-sm font-semibold text-[#F7F5EF] transition hover:border-[#FFC629]/50 hover:bg-white/[0.07]">
+                    className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-white/15 bg-white/[0.035] px-7 text-sm font-semibold text-[#F7F5EF] transition hover:border-[#FFC629]/50 hover:bg-white/[0.07]">
                     {t('welcome.alreadyHaveAccount')} <span className="ml-1.5 text-[#FFC629]">{t('welcome.signInAction')}</span>
                   </button>
                 </div>
