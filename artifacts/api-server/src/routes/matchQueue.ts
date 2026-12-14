@@ -348,7 +348,7 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     }
     // Some deployments store a public URL alongside the storage path. Keep
     // that valid URL as a fallback instead of silently hiding the member.
-    if (!url && p.publicUrl && /^https?:\\/\\//i.test(p.publicUrl)) {
+    if (!url && p.publicUrl && /^https?:\/\//i.test(p.publicUrl)) {
       url = p.publicUrl;
     }
     if (list.length < 6 && url) {
