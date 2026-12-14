@@ -41,7 +41,7 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <main className="kinn-auth-page kinn-welcome relative flex h-[100svh] min-h-[540px] w-full flex-col overflow-hidden text-[#F7F5EF]">
+    <main className="kinn-auth-page kinn-welcome relative flex h-[100svh] min-h-0 w-full flex-col overflow-hidden text-[#F7F5EF]">
       <div className="kinn-welcome-grain pointer-events-none absolute inset-0" />
       <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col px-5 pb-3 pt-3 sm:px-10 sm:pb-5 sm:pt-5 lg:px-16">
         <header className="flex shrink-0 items-center justify-between">
@@ -61,7 +61,7 @@ export default function WelcomeScreen() {
         </header>
 
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-          <div className="h-[clamp(170px,27svh,220px)] w-full max-w-[420px] shrink-0 overflow-visible">
+          <div className="kinn-welcome-animation h-[clamp(170px,27svh,220px)] w-full max-w-[420px] shrink-0 overflow-visible">
             <WelcomeAnimation onComplete={() => setLogoComplete(true)} />
           </div>
 
