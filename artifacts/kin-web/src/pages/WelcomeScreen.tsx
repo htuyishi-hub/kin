@@ -5,6 +5,7 @@ import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLangu
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchProfileRouting } from '@/lib/authService';
 import { KinnLogo } from '@/components/KinnLogo';
+import { WelcomeAnimation } from '@/components/WelcomeAnimation';
 
 export default function WelcomeScreen() {
   const [, setLocation] = useLocation();
@@ -70,19 +71,10 @@ export default function WelcomeScreen() {
             <p className="mt-6 text-[10px] font-medium uppercase tracking-[.2em] text-[#6F6B63]">Built around trust. Made for real connection.</p>
           </div>
 
-          <div className="order-1 flex min-h-[260px] items-center justify-center lg:order-2 lg:min-h-[560px]">
-            <div className="kinn-orbit-stage relative flex aspect-square w-[min(74vw,390px)] items-center justify-center lg:w-[min(38vw,490px)]">
-              <div className="kinn-orbit kinn-orbit-one" />
-              <div className="kinn-orbit kinn-orbit-two" />
-              <div className="kinn-orbit kinn-orbit-three" />
-              <div className="kinn-welcome-glow kinn-welcome-glow-one" />
-              <div className="kinn-welcome-glow kinn-welcome-glow-two" />
-              <div className="relative z-10 rounded-[2.4rem] border border-white/10 bg-[#171717]/90 p-5 shadow-[0_35px_100px_rgba(0,0,0,.5)] backdrop-blur-xl sm:p-7">
-                <KinnLogo size={clampLogoSize()} className="drop-shadow-[0_0_34px_rgba(255,198,41,.24)]" />
-              </div>
-              <span className="kinn-spark kinn-spark-a">✦</span>
-              <span className="kinn-spark kinn-spark-b">✧</span>
-              <span className="kinn-orbit-caption">MEET WITH MEANING</span>
+          <div className="order-1 flex min-h-[300px] items-center justify-center lg:order-2 lg:min-h-[560px]">
+            <div className="relative aspect-square w-[min(88vw,520px)] overflow-hidden rounded-[2rem]">
+              <div className="pointer-events-none absolute inset-0 rounded-[2rem] bg-[radial-gradient(circle_at_50%_48%,rgba(255,198,41,.10),transparent_68%)]" />
+              <WelcomeAnimation tagline={t('welcome.tagline')} />
             </div>
           </div>
         </section>
