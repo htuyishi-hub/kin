@@ -94,6 +94,7 @@ interface TeaserSwipeDeckProps {
   bottomInset?: number;
   showControls?: boolean;
   browseOnly?: boolean;
+  onRevealControls?: () => void;
 }
 
 function TeaserCardImage({
@@ -229,6 +230,7 @@ export function TeaserSwipeDeck({
   bottomInset = 0,
   showControls = false,
   browseOnly = false,
+  onRevealControls,
 }: TeaserSwipeDeckProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
@@ -448,6 +450,14 @@ export function TeaserSwipeDeck({
     advanceNextCard();
   };
 
+  // Tapping the immersive profile reveals navigation; vertical/horizontal
+  // pans retain their existing browse and pass behaviour.
+  const revealTapGesture = Gesture.Tap()
+    .maxDuration(280)
+    .onEnd((_event, success) => {
+      if (success && onRevealControls) runOnJS(onRevealControls)();
+    });
+
   // Pan Gesture Configuration
   const panGesture = Gesture.Pan()
     .onUpdate((event) => {
@@ -576,7 +586,7 @@ export function TeaserSwipeDeck({
       )}
 
       {/* Interactive Top Card */}
-      <GestureDetector gesture={panGesture}>
+      <GestureDetector gesture={Gesture.Simultaneous(panGesture, revealTapGesture)}>
         <Animated.View
           style={[
             styles.card,
