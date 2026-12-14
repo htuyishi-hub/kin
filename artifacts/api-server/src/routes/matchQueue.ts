@@ -339,9 +339,16 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     const photoIds = photoIdMap.get(p.userId)!;
     let url: string | null = null;
     if (storageAdmin && p.storagePath) {
-      const { data } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
-      if (data?.signedUrl) url = data.signedUrl;
-    } else if (!p.storagePath && p.publicUrl) {
+      try {
+        const { data, error } = await storageAdmin.storage.from("profile-photos").createSignedUrl(p.storagePath, 300);
+        if (!error && data?.signedUrl) url = data.signedUrl;
+      } catch {
+        // Fall through to the stored public URL when signing is unavailable.
+      }
+    }
+    // Some deployments store a public URL alongside the storage path. Keep
+    // that valid URL as a fallback instead of silently hiding the member.
+    if (!url && p.publicUrl && /^https?:\\/\\//i.test(p.publicUrl)) {
       url = p.publicUrl;
     }
     if (list.length < 6 && url) {
