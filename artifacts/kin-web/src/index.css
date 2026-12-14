@@ -290,3 +290,42 @@
 .kinn-detail-photo-stamp { position:absolute; z-index:2; right:-8px; bottom:28px; display:flex; align-items:center; gap:9px; padding:14px 18px; border:1px solid rgba(255,255,255,.8); border-radius:18px; background:white; color:#302526; box-shadow:0 15px 40px rgba(60,40,40,.16); font-size:10px; font-weight:900; letter-spacing:.12em; }
 @media (max-width:640px) { .kinn-detail-photo-wrap { min-height:330px; border-width:6px; border-radius:1.7rem; }.kinn-detail-photo { height:390px; }.kinn-detail-photo-stamp { right:0; bottom:15px; padding:11px 13px; font-size:9px; } }
 @media (prefers-reduced-motion:reduce) { .kinn-scroll-reveal { animation:none!important; opacity:1!important; transform:none!important; filter:none!important; }.kinn-detail-photo { transition:none!important; } }
+
+
+/* KINN onboarding and authentication experience */
+.kinn-auth-page {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(255,198,41,.10), transparent 34rem),
+    radial-gradient(ellipse at 92% 88%, rgba(217,157,0,.07), transparent 30rem),
+    #101010;
+}
+.kinn-welcome-grain:after {
+  content:""; position:absolute; inset:0; opacity:.12; pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+}
+.kinn-orbit-stage { isolation:isolate; }
+.kinn-orbit { position:absolute; border:1px solid rgba(255,198,41,.14); border-radius:50%; }
+.kinn-orbit-one { inset:2%; animation:kinn-orbit-spin 28s linear infinite; }
+.kinn-orbit-two { inset:12%; border-style:dashed; border-color:rgba(255,198,41,.19); animation:kinn-orbit-spin 38s linear infinite reverse; }
+.kinn-orbit-three { inset:22%; border-color:rgba(255,255,255,.09); }
+.kinn-welcome-glow { position:absolute; left:50%; top:50%; width:42%; height:68%; border-radius:999px; filter:blur(42px); transform:translate(-50%,-50%); }
+.kinn-welcome-glow-one { background:rgba(255,198,41,.34); animation:kinn-glow-breathe 5.5s ease-in-out infinite; }
+.kinn-welcome-glow-two { width:32%; height:58%; background:rgba(217,157,0,.34); animation:kinn-glow-breathe 7s ease-in-out -2.4s infinite reverse; }
+.kinn-spark { position:absolute; z-index:2; color:#FFC629; text-shadow:0 0 18px rgba(255,198,41,.6); }
+.kinn-spark-a { top:15%; right:16%; font-size:28px; animation:kinn-spark-pulse 3.2s ease-in-out infinite; }
+.kinn-spark-b { bottom:19%; left:13%; font-size:22px; animation:kinn-spark-pulse 4s ease-in-out -1.5s infinite; }
+.kinn-orbit-caption { position:absolute; bottom:4%; left:50%; transform:translateX(-50%); white-space:nowrap; color:#8B8065; font-size:9px; font-weight:800; letter-spacing:.25em; }
+.kinn-auth-aside { background:radial-gradient(ellipse at 70% 20%,rgba(255,198,41,.12),transparent 25rem),linear-gradient(145deg,#20201D,#111110 72%); }
+.kinn-auth-aside-orb { position:absolute; width:27rem; height:27rem; right:-12rem; bottom:-12rem; border:1px solid rgba(255,198,41,.17); border-radius:50%; box-shadow:0 0 0 42px rgba(255,198,41,.025),0 0 0 84px rgba(255,198,41,.018); }
+.kinn-auth-input { background:linear-gradient(180deg,#202020,#191919); box-shadow:inset 0 1px 0 rgba(255,255,255,.025); }
+.kinn-auth-input:focus { background:#20201D; box-shadow:0 0 0 4px rgba(255,198,41,.08); }
+@keyframes kinn-orbit-spin { to { transform:rotate(360deg); } }
+@keyframes kinn-glow-breathe { 0%,100% { opacity:.42; transform:translate(-50%,-50%) rotate(-12deg) scale(.92); } 50% { opacity:.9; transform:translate(-50%,-50%) rotate(12deg) scale(1.12); } }
+@keyframes kinn-spark-pulse { 0%,100% { opacity:.45; transform:scale(.82) rotate(-8deg); } 50% { opacity:1; transform:scale(1.12) rotate(12deg); } }
+@media (max-width:640px) {
+  .kinn-welcome { background:radial-gradient(ellipse at 50% 34%,rgba(255,198,41,.12),transparent 21rem),#101010; }
+  .kinn-orbit-caption { bottom:1%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .kinn-orbit,.kinn-welcome-glow,.kinn-spark { animation:none!important; }
+}
