@@ -183,51 +183,16 @@ const ALL_TAGS = [
   'art', 'fitness', 'technology', 'community', 'culture',
 ];
 
-const SAMPLE_PROFILES: Candidate[] = [
-  {
-    id: '1',
-    name: 'Keza Diane',
-    age: 23,
-    location: 'Your area',
-    occupation: 'Software Engineer',
-    isVerified: true,
-    intent: 'Marriage',
-    photoUrl: '/images/couple1.jpg',
-    photos: ['/images/couple1.jpg', '/images/couple2.jpg', '/images/couple3.jpg'],
-    tags: ['technology', 'faith', 'reading'],
-    bio: 'Software engineer building tools for community growth.',
-    voiceIntroPath: 'https://actions.google.com/sounds/v1/speech/hello_world.ogg',
-    voiceIntroDurationMs: 6000,
-  },
-  {
-    id: '2',
-    name: 'Manzi Eric',
-    age: 25,
-    location: 'Nearby community',
-    occupation: 'Healthcare Student',
-    isVerified: true,
-    intent: 'Long-term partner',
-    photoUrl: '/images/couple2.jpg',
-    photos: ['/images/couple2.jpg', '/images/couple3.jpg'],
-    tags: ['education', 'fitness', 'music'],
-    bio: 'Medical student passionate about healthcare and running.',
-    voiceIntroPath: 'https://actions.google.com/sounds/v1/speech/hello_world.ogg',
-    voiceIntroDurationMs: 8000,
-  },
-  {
-    id: '3',
-    name: 'Ineza Grace',
-    age: 24,
-    location: 'Your area',
-    occupation: 'Architect & Designer',
-    isVerified: true,
-    intent: 'Serious Marriage',
-    photoUrl: '/images/couple3.jpg',
-    photos: ['/images/couple3.jpg', '/images/couple1.jpg'],
-    tags: ['art', 'travel', 'cooking'],
-    bio: 'Architect designing sustainable spaces for local communities.',
-  },
-];
+const EMPTY_CANDIDATE: Candidate = {
+  id: '',
+  name: '',
+  age: 0,
+  location: '',
+  occupation: '',
+  intent: '',
+  photoUrl: '',
+  photos: [],
+};
 
 import { KinnLogo } from '@/components/KinnLogo';
 import { WebNotificationSetup } from '@/components/WebNotificationSetup';
@@ -260,7 +225,7 @@ export default function AppScreen() {
   const [isAdmirersUnblurred, setIsAdmirersUnblurred] = useState(false);
   const [isUnblurringAdmirers, setIsUnblurringAdmirers] = useState(false);
   const [matchingAdmirerId, setMatchingAdmirerId] = useState<string | null>(null);
-  const [deckProfiles, setDeckProfiles] = useState<Candidate[]>(SAMPLE_PROFILES);
+  const [deckProfiles, setDeckProfiles] = useState<Candidate[]>([]);
   const [deckLoaded, setDeckLoaded] = useState(false);
   const [webFiltersOpen, setWebFiltersOpen] = useState(false);
   const [webLanguageFilter, setWebLanguageFilter] = useState('');
@@ -1717,7 +1682,7 @@ export default function AppScreen() {
   }
 
   async function handleSendPhotoCompliment() {
-    if (!token || !complimentText.trim()) return;
+    if (!token || !complimentText.trim() || !currentProfile.id) return;
     const photos = currentProfile.photos?.length ? currentProfile.photos : [currentProfile.photoUrl];
     const activePhoto = photos[cardPhotoIndex] || currentProfile.photoUrl;
     try {
@@ -2963,7 +2928,7 @@ export default function AppScreen() {
               ? c.photos
               : c.primaryPhotoPath
                 ? [c.primaryPhotoPath]
-                : ['/images/couple1.jpg'];
+                : [];
             return {
               id: c.id,
               name: c.firstName || 'kinn Member',
@@ -2972,7 +2937,7 @@ export default function AppScreen() {
               occupation: c.occupation || '',
               isVerified: Boolean(c.isVerified),
               intent: c.primaryIntent || c.intent_class || 'Still figuring it out',
-              photoUrl: photos[0] || '/images/couple1.jpg',
+              photoUrl: photos[0] || '',
               photos,
               bio: c.bio ?? null,
               tags: Array.isArray(c.tags) ? c.tags : [],
@@ -3053,7 +3018,7 @@ export default function AppScreen() {
       .catch(() => {});
   }, [token, webLanguageFilter, webInterestFilter]);
 
-  const currentProfile = deckProfiles[profileIndex % deckProfiles.length] || SAMPLE_PROFILES[0];
+  const currentProfile = deckProfiles.length > 0 ? deckProfiles[profileIndex % deckProfiles.length] : EMPTY_CANDIDATE;
   const swipeableProfiles = deckProfiles.filter((profile) => !profile.previewOnly);
   const allDeckProfilesActed = swipeableProfiles.length > 0 && swipeableProfiles.every((profile) => actedProfileIds.has(profile.id));
   const currentProfileIsPreviewOnly = Boolean(currentProfile.previewOnly);
