@@ -342,8 +342,8 @@
   to { opacity:1; transform:translateY(0); }
 }
 @media (max-height:700px) {
-  .kinn-welcome .kinn-welcome-animation { height:16svh; min-height:104px; }
-  .kinn-welcome-actions { margin-top:12px; }
+  .kinn-welcome .kinn-welcome-animation { height:12svh; min-height:76px; }
+  .kinn-welcome-actions { margin-top:10px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .kinn-word-reveal,.kinn-welcome-actions { animation:none!important; opacity:1!important; transform:none!important; filter:none!important; }
