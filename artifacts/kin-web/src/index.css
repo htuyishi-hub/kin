@@ -329,3 +329,22 @@
 @media (prefers-reduced-motion:reduce) {
   .kinn-orbit,.kinn-welcome-glow,.kinn-spark { animation:none!important; }
 }
+
+/* Welcome sequence: words reveal in order after the KINN mark is assembled. */
+@keyframes kinn-word-write {
+  from { opacity:0; transform:translateY(.32em); filter:blur(4px); }
+  to { opacity:1; transform:translateY(0); filter:blur(0); }
+}
+.kinn-word-reveal { opacity:0; animation:kinn-word-write .42s cubic-bezier(.2,.7,.2,1) both; }
+.kinn-welcome-actions { animation:kinn-welcome-actions-in .55s ease-out 3.15s both; }
+@keyframes kinn-welcome-actions-in {
+  from { opacity:0; transform:translateY(10px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media (max-height:700px) {
+  .kinn-welcome .kinn-welcome-animation { height:22svh; min-height:140px; }
+  .kinn-welcome-actions { margin-top:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .kinn-word-reveal,.kinn-welcome-actions { animation:none!important; opacity:1!important; transform:none!important; filter:none!important; }
+}
