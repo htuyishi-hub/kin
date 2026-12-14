@@ -526,7 +526,7 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
     } else if (!isVerified) {
       nextRoute = '/onboarding/invite';
     } else {
-      nextRoute = '/app';
+      nextRoute = '/';
     }
 
     return {
