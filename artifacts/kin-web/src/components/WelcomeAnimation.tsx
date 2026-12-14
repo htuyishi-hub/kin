@@ -248,8 +248,10 @@ function drawKnVector(
   ctx.restore();
 }
 
-export function WelcomeAnimation() {
+export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -419,10 +421,9 @@ export function WelcomeAnimation() {
           ctx.fill();
         });
       } else {
-        // Soft fade out before next loop
-        const prog = (time - pFade) / T.fadeOutDuration;
-        knAlpha = Math.max(0, 1 - prog);
-        bloomIntensity = Math.max(0.08, 0.26 * (1 - prog));
+        // Hold the completed logo in place while the welcome copy is revealed.
+        knAlpha = 1;
+        bloomIntensity = 0.26;
       }
 
       // Draw Ambient Bloom behind logo
@@ -458,21 +459,19 @@ export function WelcomeAnimation() {
       ctx.restore();
     };
 
+    let completed = false;
     const loop = (timestamp: number) => {
       const dt = timestamp - lastTime;
-      elapsed += dt;
-      if (elapsed >= TOTAL_CYCLE) {
-        elapsed = 0;
-        const rect = canvas.getBoundingClientRect();
-        const targets = generateKnTargets(
-          rect.width / 2,
-          rect.height * 0.27,
-          Math.min(104, Math.max(72, rect.height * 0.42))
-        );
-        initParticleArray(rect.width / 2, rect.height * 0.79 - 34, targets);
-      }
+      elapsed = Math.min(TOTAL_CYCLE, elapsed + dt);
       lastTime = timestamp;
       render(elapsed);
+      if (elapsed >= TOTAL_CYCLE) {
+        if (!completed) {
+          completed = true;
+          onCompleteRef.current?.();
+        }
+        return;
+      }
       animId = requestAnimationFrame(loop);
     };
 
