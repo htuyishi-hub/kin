@@ -1,21 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 
-interface WelcomeAnimationProps {
-  tagline: string;
-}
-
 const TIMING = {
-  darknessDuration: 1500,
-  enterDuration:    2500,
-  slowDuration:     2500,
-  convergeDuration: 2500,
-  scatterDuration:   600,
-  gatherDuration:   1900,
-  textHoldDuration: 2800,
-  fadeOutDuration:  1000,
+  darknessDuration: 0,
+  enterDuration:    1200,
+  slowDuration:     1500,
+  convergeDuration: 1400,
+  scatterDuration:   500,
+  gatherDuration:   1400,
+  textHoldDuration: 1400,
+  fadeOutDuration:   700,
 };
 
-const TOTAL_CYCLE =
+const LOGO_SEQUENCE_DURATION =
   TIMING.darknessDuration +
   TIMING.enterDuration +
   TIMING.slowDuration +
@@ -24,6 +20,10 @@ const TOTAL_CYCLE =
   TIMING.gatherDuration +
   TIMING.textHoldDuration +
   TIMING.fadeOutDuration;
+
+// Leave a quiet pause after the temporary KN mark disappears, then replay
+// the meeting animation while the welcome copy and actions remain available.
+const TOTAL_CYCLE = LOGO_SEQUENCE_DURATION + 3800;
 
 interface Point {
   x: number;
@@ -252,8 +252,10 @@ function drawKnVector(
   ctx.restore();
 }
 
-export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
+export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -300,12 +302,12 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
       ctx.clearRect(0, 0, W, H);
 
       const centerX = W / 2;
-      // Position logo high above buttons (33% of height)
-      const logoCenterY = H * 0.33;
-      const logoSize = Math.min(130, Math.max(96, H * 0.16));
-      // Ground level where shadows walk (64% of height, safely above bottom action buttons)
-      const groundY = H * 0.64;
-      const meetingChestY = groundY - 65;
+      // Keep the assembled mark centered in its compact, responsive stage
+      const logoCenterY = H * 0.5;
+      const logoSize = Math.min(104, Math.max(72, H * 0.42));
+      // Keep the crossing silhouettes fully inside the compact, responsive animation area.
+      const groundY = H * 0.96;
+      const meetingChestY = groundY - 34;
 
       const targets = generateKnTargets(centerX, logoCenterY, logoSize);
       if (particles.length !== targets.length) {
@@ -422,11 +424,16 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
           ctx.arc(p.targetX, p.targetY, p.radius, 0, Math.PI * 2);
           ctx.fill();
         });
+      } else if (time < pFade + T.fadeOutDuration) {
+        // The assembled KN is temporary: let it dissolve completely.
+        const fadeProgress = (time - pFade) / T.fadeOutDuration;
+        knAlpha = Math.max(0, 1 - fadeProgress);
+        bloomIntensity = 0.26 * (1 - fadeProgress);
       } else {
-        // Soft fade out before next loop
-        const prog = (time - pFade) / T.fadeOutDuration;
-        knAlpha = Math.max(0, 1 - prog);
-        bloomIntensity = Math.max(0.08, 0.26 * (1 - prog));
+        // Quiet interval before the next meeting animation begins.
+        knAlpha = 0;
+        shadowAlpha = 0;
+        bloomIntensity = 0.08;
       }
 
       // Draw Ambient Bloom behind logo
@@ -450,57 +457,36 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
       if (shadowAlpha > 0.01 && time < pScatter + 300) {
         ctx.save();
         ctx.globalAlpha = shadowAlpha;
-        drawShadowFigure(ctx, shadowAX, groundY, Math.sin(time * 0.008) * 3);
-        drawShadowFigure(ctx, shadowBX, groundY, -Math.sin(time * 0.008) * 3);
+        drawShadowFigure(ctx, shadowAX, groundY, Math.sin(time * 0.008) * 2, Math.min(0.72, Math.max(0.48, H / 300)));
+        drawShadowFigure(ctx, shadowBX, groundY, -Math.sin(time * 0.008) * 2, Math.min(0.72, Math.max(0.48, H / 300)));
         ctx.restore();
       }
 
       // Draw Glowing kn Vector Path
       drawKnVector(ctx, centerX, logoCenterY, logoSize, knAlpha, pulse);
 
-      // Draw Wordmark and Tagline when kn is assembled
-      if (time >= pGather + T.gatherDuration * 0.75 && time < pFade + T.fadeOutDuration) {
-        const textAlpha = Math.min(
-          1.0,
-          Math.max(0, (time - (pGather + T.gatherDuration * 0.75)) / 600)
-        );
-        const fadeFactor = time >= pFade ? Math.max(0, 1 - (time - pFade) / T.fadeOutDuration) : 1;
-
-        ctx.save();
-        ctx.globalAlpha = textAlpha * fadeFactor;
-        ctx.textAlign = 'center';
-
-        // Wordmark "kinn"
-        ctx.fillStyle = '#F7F5EF';
-        ctx.font = 'bold 30px serif';
-        ctx.fillText('kinn', centerX, logoCenterY + logoSize * 0.5 + 34);
-
-        // Translated Tagline
-        ctx.font = 'bold 20px serif';
-        ctx.fillStyle = '#F0EDE6';
-        ctx.fillText(tagline, centerX, logoCenterY + logoSize * 0.5 + 68);
-
-        ctx.restore();
-      }
 
       ctx.restore();
     };
 
+    let completed = false;
+    const revealAt = TIMING.darknessDuration + TIMING.enterDuration +
+      TIMING.slowDuration + TIMING.convergeDuration + TIMING.scatterDuration +
+      TIMING.gatherDuration + TIMING.textHoldDuration + TIMING.fadeOutDuration;
     const loop = (timestamp: number) => {
       const dt = timestamp - lastTime;
       elapsed += dt;
-      if (elapsed >= TOTAL_CYCLE) {
-        elapsed = 0;
-        const rect = canvas.getBoundingClientRect();
-        const targets = generateKnTargets(
-          rect.width / 2,
-          rect.height * 0.33,
-          Math.min(130, Math.max(96, rect.height * 0.16))
-        );
-        initParticleArray(rect.width / 2, rect.height * 0.64 - 65, targets);
-      }
       lastTime = timestamp;
-      render(elapsed);
+      render(elapsed % TOTAL_CYCLE);
+
+      // Reveal the copy only after the first KN mark has fully dissolved.
+      if (!completed && elapsed >= revealAt) {
+        completed = true;
+        onCompleteRef.current?.();
+      }
+
+      // Keep replaying until the screen is left; the user never needs to tap
+      // or refresh to see the temporary KN meeting mark again.
       animId = requestAnimationFrame(loop);
     };
 
@@ -510,9 +496,9 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [tagline]);
+  }, []);
 
-  return <canvas ref={canvasRef} className="w-full h-full block" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />;
 }
 
 export default WelcomeAnimation;
