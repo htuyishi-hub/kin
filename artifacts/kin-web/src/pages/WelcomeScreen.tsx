@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
   return (
     <main className="kinn-auth-page kinn-welcome relative flex h-[100svh] min-h-0 w-full flex-col overflow-hidden text-[#F7F5EF]">
       <div className="kinn-welcome-grain pointer-events-none absolute inset-0" />
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col px-5 pb-3 pt-3 sm:px-10 sm:pb-5 sm:pt-5 lg:px-16">
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col px-4 pb-2 pt-2 sm:px-10 sm:pb-4 sm:pt-4 lg:px-16">
         <header className="flex shrink-0 items-center justify-between">
           <div className="flex items-center gap-3">
             <KinnLogo size={38} />
@@ -60,21 +60,21 @@ export default function WelcomeScreen() {
           </div>
         </header>
 
-        <section className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-          <div className="kinn-welcome-animation h-[clamp(112px,17svh,148px)] w-full max-w-[360px] shrink-0 overflow-visible">
+        <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center">
+          <div className="kinn-welcome-animation h-[clamp(88px,14svh,128px)] w-full max-w-[320px] shrink-0 overflow-hidden">
             <WelcomeAnimation onComplete={() => setLogoComplete(true)} />
           </div>
 
-          <div className="mx-auto flex w-full max-w-2xl flex-col items-center">
+          <div className="mx-auto flex w-full max-w-2xl shrink-0 flex-col items-center">
             {logoComplete && (
               <>
-                <h1 className="font-serif text-[clamp(2rem,7.4vw,4.8rem)] font-bold leading-[.98] tracking-[-.055em] text-[#F7F5EF]">
+                <h1 className="font-serif text-[clamp(1.9rem,7.1vw,4.8rem)] font-bold leading-[.98] tracking-[-.055em] text-[#F7F5EF]">
                   <RevealWords text="Connection," startDelay={120} />
                   <span className="text-[#FFC629]"><RevealWords text="with" startDelay={480} /></span>
                   <br />
                   <RevealWords text="intention." startDelay={760} />
                 </h1>
-                <p className="mx-auto mt-2 max-w-md text-[14px] leading-5 text-[#B7B4AC] sm:mt-3 sm:text-lg sm:leading-6">
+                <p className="mx-auto mt-2 max-w-md text-[13px] leading-[1.35] text-[#B7B4AC] sm:mt-3 sm:text-lg sm:leading-6">
                   <RevealWords text={t('welcome.tagline')} startDelay={1120} />
                 </p>
 
