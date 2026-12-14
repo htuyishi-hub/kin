@@ -26,7 +26,7 @@ export default function WelcomeScreen() {
   const [language, setLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
   const [logoComplete, setLogoComplete] = useState(false);
   const tagline = t('welcome.tagline');
-  const taglineWordCount = tagline.split(/\\s+/).filter(Boolean).length;
+  const taglineWordCount = tagline.split(/\s+/).filter(Boolean).length;
   const actionsRevealDelay = 1450 + Math.max(0, taglineWordCount - 1) * 260 + 620;
 
   useEffect(() => {
