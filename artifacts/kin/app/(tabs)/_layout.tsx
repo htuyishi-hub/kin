@@ -6,12 +6,14 @@ import { useTranslation } from "@workspace/i18n";
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useGetMe } from "@workspace/api-client-react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function TabIcon({ name, color, size }: { name: any; color: string; size: number }) {
   return <Feather name={name} size={size} color={color} />;
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { token, isLoading: authLoading, signOut } = useAuth();
   const { data: profile, isLoading: profileLoading, error: profileError } = useGetMe({
@@ -59,8 +61,9 @@ export default function TabLayout() {
           backgroundColor: Colors.ink,
           borderTopColor: Colors.divider,
           borderTopWidth: 1,
-          height: Platform.OS === "ios" ? 80 : 64,
-          paddingBottom: Platform.OS === "ios" ? 24 : 10,
+          // Keep the five app tabs clear of Android's system navigation area.
+          height: (Platform.OS === "ios" ? 80 : 64) + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, Platform.OS === "ios" ? 24 : 10),
           paddingTop: 8,
           elevation: 0,
         },
