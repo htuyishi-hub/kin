@@ -129,12 +129,9 @@ router.get("/match-queue", requireAuth, async (req, res) => {
     return;
   }
 
-  // Build eligible candidate pool excluding:
-  //    - already liked by me
-  //    - mutual matches
-  //    - soft-passed within 14 days
-  //    - hard-rejected
-  //    - reported users
+  // Keep the Discover pool active: previous likes and existing matches do
+  // not hide a member. The interest endpoint prevents duplicate likes/matches.
+  // Only safety exclusions and temporary/permanent passes remove profiles.
   const candidates = await db
     .select()
     .from(profilesTable)
@@ -159,25 +156,6 @@ router.get("/match-queue", requireAuth, async (req, res) => {
               .from(interestsTable)
               .where(and(eq(interestsTable.fromUser, profilesTable.id), eq(interestsTable.toUser, userId)))
           )
-        ),
-        // Exclude profiles I already liked
-        notExists(
-          db
-            .select()
-            .from(interestsTable)
-            .where(and(eq(interestsTable.fromUser, userId), eq(interestsTable.toUser, profilesTable.id)))
-        ),
-        // Exclude active matches
-        notExists(
-          db
-            .select()
-            .from(matchesTable)
-            .where(
-              or(
-                and(eq(matchesTable.userA, userId), eq(matchesTable.userB, profilesTable.id)),
-                and(eq(matchesTable.userA, profilesTable.id), eq(matchesTable.userB, userId))
-              )
-            )
         ),
         // Exclude soft-passed (within 14 days) or hard-rejected
         notExists(
