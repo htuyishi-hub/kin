@@ -65,11 +65,11 @@ export default function WelcomeScreen() {
 
             <div className="mx-auto mt-6 flex w-full max-w-lg flex-col gap-3 sm:mt-7 sm:flex-row">
               <button type="button" onClick={() => setLocation('/signup')}
-                className="inline-flex h-13 min-h-13 flex-1 items-center justify-center rounded-full bg-[#FFC629] px-7 text-sm font-bold text-[#101010] shadow-[0_10px_30px_rgba(255,198,41,.16)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#FFD45B] active:scale-[.98]">
+                className="inline-flex h-14 flex-1 items-center justify-center rounded-full bg-[#FFC629] px-7 text-sm font-bold text-[#101010] shadow-[0_10px_30px_rgba(255,198,41,.16)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#FFD45B] active:scale-[.98]">
                 {t('auth.email.createAccount')}
               </button>
               <button type="button" onClick={() => setLocation('/signin')}
-                className="inline-flex h-13 min-h-13 flex-1 items-center justify-center rounded-full border border-white/15 bg-white/[0.035] px-7 text-sm font-semibold text-[#F7F5EF] transition hover:border-[#FFC629]/50 hover:bg-white/[0.07]">
+                className="inline-flex h-14 flex-1 items-center justify-center rounded-full border border-white/15 bg-white/[0.035] px-7 text-sm font-semibold text-[#F7F5EF] transition hover:border-[#FFC629]/50 hover:bg-white/[0.07]">
                 {t('welcome.alreadyHaveAccount')} <span className="ml-1.5 text-[#FFC629]">{t('welcome.signInAction')}</span>
               </button>
             </div>
