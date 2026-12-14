@@ -602,9 +602,21 @@ export function TeaserSwipeDeck({
             nestedScrollEnabled
             scrollEnabled={immersive}
             keyboardShouldPersistTaps="handled"
+            onMomentumScrollEnd={(event) => {
+              const photoHeight = immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65;
+              setPhotoIndex(Math.min(photos.length - 1, Math.max(0, Math.floor(event.nativeEvent.contentOffset.y / photoHeight))));
+            }}
           >
             <View style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
-              <TeaserCardImage photoRef={currentPhotoUrl} photoId={currentPhotoId} style={styles.cardImage} />
+              {photos.map((photo, index) => (
+                <View key={currentCandidate.id + "-photo-" + index} style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
+                  <TeaserCardImage
+                    photoRef={photo}
+                    photoId={currentCandidate.photoIds?.[index] ?? null}
+                    style={styles.cardImage}
+                  />
+                </View>
+              ))}
             </View>
             <View style={{ backgroundColor: Colors.ink, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 30, gap: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -622,48 +634,6 @@ export function TeaserSwipeDeck({
               <TouchableOpacity onPress={() => setInfoModalVisible(true)} activeOpacity={0.85} style={{ alignSelf: "flex-start", paddingVertical: 8 }}><Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 13 }}>{t("discover.fullProfile")}</Text></TouchableOpacity>
             </View>
           </ScrollView>
-
-          {/* Segmented Progress Bars at Top */}
-          {photos.length > 1 && (
-            <View style={styles.photoPagination}>
-              {photos.map((_, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  style={[
-                    styles.paginationSegment,
-                    idx === photoIndex && styles.paginationSegmentActive,
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync?.();
-                    setPhotoIndex(idx);
-                  }}
-                  activeOpacity={0.8}
-                />
-              ))}
-            </View>
-          )}
-
-          {/* Left / Right Tap Zones */}
-          {photos.length > 1 && (
-            <View style={styles.photoTapZones} pointerEvents="box-none">
-              <TouchableOpacity
-                style={styles.tapLeft}
-                onPress={() => {
-                  Haptics.selectionAsync?.();
-                  setPhotoIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
-                }}
-                activeOpacity={1}
-              />
-              <TouchableOpacity
-                style={styles.tapRight}
-                onPress={() => {
-                  Haptics.selectionAsync?.();
-                  setPhotoIndex((prev) => (prev + 1) % photos.length);
-                }}
-                activeOpacity={1}
-              />
-            </View>
-          )}
 
           {/* Intent badge */}
           <View style={{ position: "absolute", top: photos.length > 1 ? 26 : 14, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center", zIndex: 15 }} pointerEvents="none">
