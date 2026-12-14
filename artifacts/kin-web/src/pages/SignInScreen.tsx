@@ -123,23 +123,23 @@ export default function SignInScreen() {
   }
 
   return (
-    <div className="flex-1 flex flex-col justify-between px-6 py-6 bg-[#0D1117] text-[#F0EDE6] select-none">
+    <div className="flex-1 flex flex-col justify-between px-6 py-6 bg-[#101010] text-[#F7F5EF] select-none">
       {/* Header */}
       <div className="flex flex-col gap-2">
         <button
           onClick={() => setLocation('/')}
-          className="self-start py-1.5 text-sm font-medium text-[#FF6B6B] hover:opacity-80 transition-opacity cursor-pointer mb-2"
+          className="self-start py-1.5 text-sm font-medium text-[#FFC629] hover:opacity-80 transition-opacity cursor-pointer mb-2"
         >
           ← {t('common.back')}
         </button>
 
-        <h1 className="font-serif text-2xl font-bold text-[#F0EDE6] leading-tight">
+        <h1 className="font-serif text-2xl font-bold text-[#F7F5EF] leading-tight">
           {t('auth.signIn.title')}
         </h1>
       </div>
 
       {sessionExpired && (
-        <div role="status" className="mb-3 rounded-xl border border-[#C9A84C]/40 bg-[#C9A84C]/10 px-4 py-3 text-sm text-[#F0EDE6]">
+        <div role="status" className="mb-3 rounded-xl border border-[#C9A84C]/40 bg-[#C9A84C]/10 px-4 py-3 text-sm text-[#F7F5EF]">
           Your session expired. Sign in again to continue. Your saved onboarding draft remains on this device.
         </div>
       )}
@@ -147,12 +147,12 @@ export default function SignInScreen() {
       {/* Form Area */}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 my-auto py-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#A8A49E]">
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#B7B4AC]">
             {t('auth.signIn.emailLabel')}
           </label>
           <div
-            className={`flex items-center bg-[#1A1A2E] border-1.5 rounded-xl overflow-hidden transition-colors ${
-              error ? 'border-[#FF6B6B]' : 'border-[#21262D] focus-within:border-[#2563EB]'
+            className={`flex items-center bg-[#1D1D1D] border-1.5 rounded-xl overflow-hidden transition-colors ${
+              error ? 'border-[#FF6B6B]' : 'border-[#353535] focus-within:border-[#FFC629]'
             }`}
           >
             <input
@@ -165,18 +165,18 @@ export default function SignInScreen() {
                 setIsNotFound(false);
               }}
               autoFocus
-              className="w-full bg-transparent px-4 py-3 text-base text-[#F0EDE6] placeholder-[#4A4742] outline-none font-medium"
+              className="w-full bg-transparent px-4 py-3 text-base text-[#F7F5EF] placeholder-[#6F6B63] outline-none font-medium"
             />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#A8A49E]">
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#B7B4AC]">
             {t('auth.signIn.passwordLabel')}
           </label>
           <div
-            className={`flex items-center bg-[#1A1A2E] border-1.5 rounded-xl overflow-hidden transition-colors ${
-              error ? 'border-[#FF6B6B]' : 'border-[#21262D] focus-within:border-[#2563EB]'
+            className={`flex items-center bg-[#1D1D1D] border-1.5 rounded-xl overflow-hidden transition-colors ${
+              error ? 'border-[#FF6B6B]' : 'border-[#353535] focus-within:border-[#FFC629]'
             }`}
           >
             <input
@@ -188,7 +188,7 @@ export default function SignInScreen() {
                 setError('');
                 setIsNotFound(false);
               }}
-              className="w-full bg-transparent px-4 py-3 text-base text-[#F0EDE6] placeholder-[#4A4742] outline-none font-medium"
+              className="w-full bg-transparent px-4 py-3 text-base text-[#F7F5EF] placeholder-[#6F6B63] outline-none font-medium"
             />
           </div>
 
@@ -213,7 +213,7 @@ export default function SignInScreen() {
         <button
           type="submit"
           disabled={isPending || isPendingGoogle}
-          className="w-full h-12 bg-[#2563EB] text-[#F0EDE6] rounded-full font-bold text-[15px] flex items-center justify-center gap-2 hover:bg-[#1A4DB8] active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer shadow-lg mt-1"
+          className="w-full h-12 bg-[#FFC629] text-[#101010] rounded-full font-bold text-[15px] flex items-center justify-center gap-2 hover:bg-[#D99D00] active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer shadow-lg mt-1"
         >
           {isPending ? (
             <Loader2 className="w-5 h-5 animate-spin text-white" />
@@ -225,7 +225,7 @@ export default function SignInScreen() {
         {/* Divider */}
         <div className="flex items-center gap-3 w-full px-2 my-1">
           <div className="flex-1 h-px bg-[#21262D]" />
-          <span className="text-xs text-[#A8A49E] font-medium">{t('auth.signIn.orDivider')}</span>
+          <span className="text-xs text-[#B7B4AC] font-medium">{t('auth.signIn.orDivider')}</span>
           <div className="flex-1 h-px bg-[#21262D]" />
         </div>
 
@@ -262,8 +262,8 @@ export default function SignInScreen() {
           onClick={() => setLocation('/signup')}
           className="flex items-center gap-1.5 text-sm cursor-pointer hover:opacity-90 transition-opacity"
         >
-          <span className="text-[#A8A49E]">{t('auth.signIn.noAccount')}</span>
-          <span className="font-semibold text-[#2563EB]">{t('auth.signIn.createAccount')}</span>
+          <span className="text-[#B7B4AC]">{t('auth.signIn.noAccount')}</span>
+          <span className="font-semibold text-[#FFC629]">{t('auth.signIn.createAccount')}</span>
         </button>
       </div>
     </div>
