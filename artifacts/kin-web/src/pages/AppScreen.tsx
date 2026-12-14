@@ -232,6 +232,7 @@ export default function AppScreen() {
   const [webInterestFilter, setWebInterestFilter] = useState('');
   const [profileIndex, setProfileIndex] = useState(0);
   const [swipeChromeVisible, setSwipeChromeVisible] = useState(false);
+  const deckPointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const [actedProfileIds, setActedProfileIds] = useState<Set<string>>(new Set());
   const [cardPhotoIndex, setCardPhotoIndex] = useState(0);
   const [showProfileDetail, setShowProfileDetail] = useState(false);
@@ -2923,7 +2924,11 @@ export default function AppScreen() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (Array.isArray(data)) {
-          const mapped: Candidate[] = data.map((c: any) => {
+          const mapped: Candidate[] = data.filter((c: any) => {
+            const photos = Array.isArray(c.photos) ? c.photos : [];
+            return photos.some((photo: unknown) => typeof photo === 'string' && photo.trim().length > 0) ||
+              (typeof c.primaryPhotoPath === 'string' && c.primaryPhotoPath.trim().length > 0);
+          }).map((c: any) => {
             const photos: string[] = Array.isArray(c.photos) && c.photos.length > 0
               ? c.photos
               : c.primaryPhotoPath
@@ -3113,6 +3118,23 @@ export default function AppScreen() {
       setMatchAlert(null);
       setProfileIndex((prev) => prev + 1);
     }, action === 'pass' ? 150 : 900);
+  }
+
+  function handleDeckPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest('button, a, input, textarea, select')) return;
+    deckPointerStartRef.current = { x: event.clientX, y: event.clientY };
+  }
+
+  function handleDeckPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    const start = deckPointerStartRef.current;
+    deckPointerStartRef.current = null;
+    if (!start || deckProfiles.length === 0 || currentProfileIsPreviewOnly || allDeckProfilesActed) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const threshold = 72;
+    if (dx > threshold && Math.abs(dx) > Math.abs(dy)) void handleSwipe('like');
+    else if (dx < -threshold && Math.abs(dx) > Math.abs(dy)) void handleSwipe('pass');
+    else if (dy > threshold && Math.abs(dy) > Math.abs(dx)) void handleSwipe('pass');
   }
 
   async function handleRewind() {
@@ -3809,7 +3831,12 @@ export default function AppScreen() {
                   const photos = currentProfile.photos?.length ? currentProfile.photos : [currentProfile.photoUrl];
                   const activePhoto = photos[cardPhotoIndex] || currentProfile.photoUrl;
                   return (
-                    <div className="w-full flex-1 rounded-none bg-[#1D1D1D] border-0 overflow-hidden flex flex-col relative shadow-none min-h-0">
+                    <div
+                      onPointerDown={handleDeckPointerDown}
+                      onPointerUp={handleDeckPointerUp}
+                      onPointerCancel={() => { deckPointerStartRef.current = null; }}
+                      className="w-full flex-1 rounded-none bg-[#1D1D1D] border-0 overflow-hidden flex flex-col relative shadow-none min-h-0 touch-none select-none"
+                    >
                       {/* Full-bleed Photo Area with Story Tapping */}
                       <div className="relative flex-1 w-full bg-[#292929] overflow-hidden">
                         <img
