@@ -8,8 +8,6 @@ import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
-// Mobile Screen Replicas (Code-split)
-const WelcomeScreen = lazy(() => import("@/pages/WelcomeScreen"));
 const EmailScreen = lazy(() => import("@/pages/EmailScreen"));
 const SignInScreen = lazy(() => import("@/pages/SignInScreen"));
 const ForgotAccountScreen = lazy(() => import("@/pages/ForgotAccountScreen"));
@@ -85,8 +83,7 @@ function Router() {
   return (
     <MobileShell>
       <Switch>
-        <Route path="/" component={WelcomeScreen} />
-        <Route path="/welcome" component={WelcomeScreen} />
+        <Route path="/" component={AppScreen} />
         <Route path="/auth/callback" component={AuthCallback} />
         <Route path="/callback" component={AuthCallback} />
         <Route path="/signup" component={EmailScreen} />
