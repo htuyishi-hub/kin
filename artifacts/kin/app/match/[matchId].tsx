@@ -16,6 +16,7 @@ import {
   Linking,
   Modal,
   Platform,
+  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -180,6 +181,7 @@ function MatchVoicePlayer({
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [playWhenReady, setPlayWhenReady] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [waveformWidth, setWaveformWidth] = useState(0);
   const loadedUriRef = useRef<string | null>(null);
 
   const player = useAudioPlayer(null, { updateInterval: 100 });
@@ -279,35 +281,49 @@ function MatchVoicePlayer({
     }
   };
 
+  const seekToPosition = (locationX: number) => {
+    if (!status.isLoaded || totalDuration <= 0 || waveformWidth <= 0) return;
+    const fraction = Math.max(0, Math.min(1, locationX / waveformWidth));
+    player.seekTo(fraction * totalDuration);
+  };
+
   return (
-    <TouchableOpacity
-      style={[styles.voiceHeaderPill, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-      onPress={togglePlay}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      accessibilityLabel={playbackError ? "Retry voice message" : isPlaying ? "Pause voice message" : "Play voice message"}
-    >
-      {isLoadingAudio || status.isBuffering || playWhenReady
-        ? <ActivityIndicator size="small" color={colors.primary} />
-        : <Feather name={playbackError ? "alert-circle" : isPlaying ? "pause" : "play"} size={13} color={playbackError ? "#EF4444" : colors.primary} />}
-      <View style={{ flexDirection: "row", alignItems: "center", height: 24, gap: 2, flex: 1 }}>
+    <View style={[styles.voiceHeaderPill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+      <TouchableOpacity
+        onPress={togglePlay}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={playbackError ? "Retry voice message" : isPlaying ? "Pause voice message" : "Play voice message"}
+        style={styles.voicePlayButton}
+      >
+        {isLoadingAudio || status.isBuffering || playWhenReady
+          ? <ActivityIndicator size="small" color={colors.primary} />
+          : <Feather name={playbackError ? "alert-circle" : isPlaying ? "pause" : "play"} size={16} color={playbackError ? "#EF4444" : colors.primary} />}
+      </TouchableOpacity>
+      <Pressable
+        onLayout={(event) => setWaveformWidth(event.nativeEvent.layout.width)}
+        onPress={(event) => seekToPosition(event.nativeEvent.locationX)}
+        accessibilityRole="adjustable"
+        accessibilityLabel="Voice message progress. Tap to seek."
+        style={styles.voiceWaveformTrack}
+      >
         {waveform.map((height, index) => (
           <View
             key={index}
             style={{
-              width: 2,
+              width: 3,
               height,
-              borderRadius: 2,
+              borderRadius: 3,
               backgroundColor: index / waveform.length <= playbackProgress ? colors.primary : colors.mutedForeground,
-              opacity: index / waveform.length <= playbackProgress ? 1 : 0.65,
+              opacity: index / waveform.length <= playbackProgress ? 1 : 0.55,
             }}
           />
         ))}
-      </View>
+      </Pressable>
       <Text style={[styles.voiceHeaderText, { color: colors.foreground }]}>
         {formatVoiceTime(status.currentTime * 1000)} / {formatVoiceTime(totalDuration * 1000)}
       </Text>
-    </TouchableOpacity>
+    </View>
   );
 }
 
@@ -2479,13 +2495,30 @@ const styles = StyleSheet.create({
   headerNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerName: { fontFamily: "Inter_700Bold", fontSize: 18 },
   voiceHeaderPill: {
+    width: 250,
+    maxWidth: 250,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
     borderWidth: 1,
+  },
+  voicePlayButton: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceWaveformTrack: {
+    flex: 1,
+    minWidth: 0,
+    height: 28,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 2,
   },
   voiceHeaderText: { fontFamily: "Inter_600SemiBold", fontSize: 10 },
   phasePill: {
