@@ -518,6 +518,7 @@ export default function DiscoverScreen() {
             onRewind={handleRewind}
             goldenBidsRemaining={goldenBidsRemaining}
             onRefresh={refetch}
+            onRevealControls={() => setChromeVisible(true)}
           />
         </View>
       )}
