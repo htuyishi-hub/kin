@@ -237,6 +237,7 @@ export function TeaserSwipeDeck({
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [profileDetailsVisible, setProfileDetailsVisible] = useState(false);
   const [previewCandidates, setPreviewCandidates] = useState<TeaserCandidate[]>([]);
   const [likeModalVisible, setLikeModalVisible] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
@@ -352,6 +353,10 @@ export function TeaserSwipeDeck({
   const currentCandidate = deckCandidates.length > 0 ? deckCandidates[currentIndex % deckCandidates.length] : undefined;
   const nextCandidate = deckCandidates.length > 1 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
   const isBrowseOnly = browseOnly || Boolean(currentCandidate?.previewOnly);
+
+  useEffect(() => {
+    setProfileDetailsVisible(false);
+  }, [currentCandidate?.id]);
 
   async function playCandidateVideo(video: { id: string; url: string | null }) {
     if (!token) return;
@@ -606,6 +611,7 @@ export function TeaserSwipeDeck({
             onMomentumScrollEnd={(event) => {
               const photoHeight = immersive ? SCREEN_HEIGHT : SCREEN_HEIGHT * 0.65;
               setPhotoIndex(Math.min(photos.length - 1, Math.max(0, Math.floor(event.nativeEvent.contentOffset.y / photoHeight))));
+              setProfileDetailsVisible(event.nativeEvent.contentOffset.y >= photoHeight * photos.length - 120);
             }}
           >
             {photos.map((photo, index) => (
@@ -674,7 +680,7 @@ export function TeaserSwipeDeck({
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
-          <View style={[styles.cardOverlay, immersive && { paddingBottom: (showControls ? 96 : 20) + bottomInset }]}>
+          {!profileDetailsVisible && <View style={[styles.cardOverlay, immersive && { paddingBottom: (showControls ? 96 : 20) + bottomInset }]}>
             <View style={[styles.nameRow, { justifyContent: "space-between", alignItems: "flex-end" }]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -763,7 +769,7 @@ export function TeaserSwipeDeck({
                 </View>
               )}
             </View>
-          </View>
+          </View>}
 
           {/* Profile details */}
           {showControls && !currentCandidate.previewOnly && <TouchableOpacity
