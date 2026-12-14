@@ -229,7 +229,7 @@ function RootLayoutNav() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar hidden />
       <PushRegistrar />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
