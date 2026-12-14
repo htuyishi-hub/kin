@@ -184,13 +184,16 @@ export default function DiscoverScreen() {
       ? queueResponse.matches
       : [];
   const candidates: TeaserCandidate[] = queueItems
-    // Discover only shows members who have uploaded at least one real photo.
-    .filter((item: any) => {
-      const photos = Array.isArray(item.photos) ? item.photos : [];
-      return photos.some((photo: unknown) => typeof photo === "string" && photo.trim().length > 0) ||
-        (typeof item.primaryPhotoPath === "string" && item.primaryPhotoPath.trim().length > 0);
-    })
-    .map((item: any) => ({
+    .map((item: any) => {
+      // Accept both the current API's URL strings and older photo-object
+      // payloads. The server already excludes members without resolvable photos.
+      const normalizedPhotos = (Array.isArray(item.photos) ? item.photos : [])
+        .map((photo: any) => typeof photo === "string" ? photo : photo?.url ?? photo?.publicUrl ?? null)
+        .filter((photo: unknown): photo is string => typeof photo === "string" && photo.trim().length > 0);
+      const primaryPhoto = typeof item.primaryPhotoPath === "string" && item.primaryPhotoPath.trim()
+        ? item.primaryPhotoPath
+        : normalizedPhotos[0] ?? null;
+      return {
     id: item.id,
     firstName: item.firstName ?? item.fullName?.split(" ")[0] ?? "Member",
     fullName: item.fullName,
@@ -198,9 +201,9 @@ export default function DiscoverScreen() {
     location: item.location ?? item.city ?? item.district ?? null,
     occupation: item.occupation ?? null,
     isVerified: Boolean(item.isVerified),
-    photos: item.photos?.length > 0 ? item.photos : item.primaryPhotoPath ? [item.primaryPhotoPath] : [],
+    photos: normalizedPhotos.length > 0 ? normalizedPhotos : primaryPhoto ? [primaryPhoto] : [],
     photoIds: Array.isArray(item.photoIds) ? item.photoIds : [],
-    primaryPhotoPath: item.primaryPhotoPath ?? item.photos?.[0] ?? null,
+    primaryPhotoPath: primaryPhoto,
     is_golden_bid: Boolean(item.is_golden_bid),
     incoming_reaction: item.incoming_reaction ?? null,
     intent_class: item.intent_class ?? item.primaryIntent,
@@ -211,7 +214,9 @@ export default function DiscoverScreen() {
     voiceIntroDurationMs: item.voiceIntroDurationMs ?? null,
     prompts: Array.isArray(item.prompts) ? item.prompts : [],
     badges: Array.isArray(item.badges) ? item.badges : [],
-  }));
+  };
+    })
+    .filter((candidate) => candidate.photos.length > 0);
 
   // An empty Discover queue must reveal navigation and a useful empty state.
   // When real photo profiles arrive, return to immersive browsing.
