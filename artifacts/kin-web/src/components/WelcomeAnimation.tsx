@@ -7,8 +7,8 @@ const TIMING = {
   convergeDuration: 1400,
   scatterDuration:   500,
   gatherDuration:   1400,
-  textHoldDuration: 2200,
-  fadeOutDuration:   800,
+  textHoldDuration: 1400,
+  fadeOutDuration:   700,
 };
 
 const TOTAL_CYCLE =
@@ -298,7 +298,7 @@ export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
       ctx.clearRect(0, 0, W, H);
 
       const centerX = W / 2;
-      // Position logo high above buttons (33% of height)
+      // Keep the assembled mark centered in its compact, responsive stage
       const logoCenterY = H * 0.27;
       const logoSize = Math.min(104, Math.max(72, H * 0.42));
       // Keep the crossing silhouettes fully inside the compact, responsive animation area.
