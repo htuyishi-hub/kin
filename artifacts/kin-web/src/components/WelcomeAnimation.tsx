@@ -303,10 +303,10 @@ export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
 
       const centerX = W / 2;
       // Keep the assembled mark centered in its compact, responsive stage
-      const logoCenterY = H * 0.27;
+      const logoCenterY = H * 0.5;
       const logoSize = Math.min(104, Math.max(72, H * 0.42));
       // Keep the crossing silhouettes fully inside the compact, responsive animation area.
-      const groundY = H * 0.79;
+      const groundY = H * 0.96;
       const meetingChestY = groundY - 34;
 
       const targets = generateKnTargets(centerX, logoCenterY, logoSize);
