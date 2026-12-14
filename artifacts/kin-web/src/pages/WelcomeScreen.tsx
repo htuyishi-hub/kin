@@ -25,6 +25,9 @@ export default function WelcomeScreen() {
   const { user, isLoading } = useAuth();
   const [language, setLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
   const [logoComplete, setLogoComplete] = useState(false);
+  const tagline = t('welcome.tagline');
+  const taglineWordCount = tagline.split(/\\s+/).filter(Boolean).length;
+  const actionsRevealDelay = 1450 + Math.max(0, taglineWordCount - 1) * 260 + 620;
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -41,9 +44,9 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <main className="kinn-auth-page kinn-welcome relative flex min-h-[100svh] w-full flex-col overflow-hidden text-[#F7F5EF]">
+    <main className="kinn-auth-page kinn-welcome relative flex h-[100svh] min-h-0 w-full flex-col overflow-hidden text-[#F7F5EF]">
       <div className="kinn-welcome-grain pointer-events-none absolute inset-0" />
-      <div className="relative z-10 mx-auto flex min-h-[100svh] w-full max-w-7xl flex-col px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] sm:px-10 sm:py-5 lg:px-16">
+      <div className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] sm:px-10 sm:py-5 lg:px-16">
         <header className="flex shrink-0 items-center justify-between">
           <div className="flex items-center gap-3">
             <KinnLogo size={40} />
@@ -75,10 +78,10 @@ export default function WelcomeScreen() {
                   <RevealWords text="intention." startDelay={850} />
                 </h1>
                 <p className="mx-auto mt-4 max-w-md text-[clamp(1rem,4.2vw,1.25rem)] leading-snug text-[#B7B4AC]">
-                  <RevealWords text={t('welcome.tagline')} startDelay={1450} />
+                  <RevealWords text={tagline} startDelay={1450} />
                 </p>
 
-                <div className="kinn-welcome-actions mx-auto mt-7 flex w-full max-w-lg flex-col gap-3 sm:mt-8 sm:flex-row">
+                <div className="kinn-welcome-actions mx-auto mt-5 flex w-full max-w-lg flex-col gap-3 sm:mt-8 sm:flex-row" style={{ animationDelay: `${actionsRevealDelay}ms` }}>
                   <button type="button" onClick={() => setLocation('/signup')}
                     className="inline-flex min-h-[62px] flex-1 items-center justify-center rounded-full bg-[#FFC629] px-7 text-base font-bold text-[#101010] shadow-[0_12px_34px_rgba(255,198,41,.22)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#FFD45B] active:scale-[.98]">
                     {t('auth.email.createAccount')}
