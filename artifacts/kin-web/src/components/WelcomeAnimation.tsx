@@ -11,7 +11,7 @@ const TIMING = {
   fadeOutDuration:   700,
 };
 
-const TOTAL_CYCLE =
+const LOGO_SEQUENCE_DURATION =
   TIMING.darknessDuration +
   TIMING.enterDuration +
   TIMING.slowDuration +
@@ -20,6 +20,10 @@ const TOTAL_CYCLE =
   TIMING.gatherDuration +
   TIMING.textHoldDuration +
   TIMING.fadeOutDuration;
+
+// Leave a quiet pause after the temporary KN mark disappears, then replay
+// the meeting animation while the welcome copy and actions remain available.
+const TOTAL_CYCLE = LOGO_SEQUENCE_DURATION + 3800;
 
 interface Point {
   x: number;
@@ -420,10 +424,16 @@ export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
           ctx.arc(p.targetX, p.targetY, p.radius, 0, Math.PI * 2);
           ctx.fill();
         });
+      } else if (time < pFade + T.fadeOutDuration) {
+        // The assembled KN is temporary: let it dissolve completely.
+        const fadeProgress = (time - pFade) / T.fadeOutDuration;
+        knAlpha = Math.max(0, 1 - fadeProgress);
+        bloomIntensity = 0.26 * (1 - fadeProgress);
       } else {
-        // Hold the completed logo in place while the welcome copy is revealed.
-        knAlpha = 1;
-        bloomIntensity = 0.26;
+        // Quiet interval before the next meeting animation begins.
+        knAlpha = 0;
+        shadowAlpha = 0;
+        bloomIntensity = 0.08;
       }
 
       // Draw Ambient Bloom behind logo
@@ -460,18 +470,23 @@ export function WelcomeAnimation({ onComplete }: { onComplete?: () => void }) {
     };
 
     let completed = false;
+    const revealAt = TIMING.darknessDuration + TIMING.enterDuration +
+      TIMING.slowDuration + TIMING.convergeDuration + TIMING.scatterDuration +
+      TIMING.gatherDuration + TIMING.textHoldDuration + TIMING.fadeOutDuration;
     const loop = (timestamp: number) => {
       const dt = timestamp - lastTime;
-      elapsed = Math.min(TOTAL_CYCLE, elapsed + dt);
+      elapsed += dt;
       lastTime = timestamp;
-      render(elapsed);
-      if (elapsed >= TOTAL_CYCLE) {
-        if (!completed) {
-          completed = true;
-          onCompleteRef.current?.();
-        }
-        return;
+      render(elapsed % TOTAL_CYCLE);
+
+      // Reveal the copy only after the first KN mark has fully dissolved.
+      if (!completed && elapsed >= revealAt) {
+        completed = true;
+        onCompleteRef.current?.();
       }
+
+      // Keep replaying until the screen is left; the user never needs to tap
+      // or refresh to see the temporary KN meeting mark again.
       animId = requestAnimationFrame(loop);
     };
 
