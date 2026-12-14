@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from '@workspace/i18n';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,6 +35,10 @@ function GoogleIcon() {
 
 export default function EmailScreen() {
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
+  const params = new URLSearchParams(searchString);
+  const role = params.get('role') || 'student';
+  const isStudent = role === 'student';
   const { t } = useTranslation();
   const { user, isLoading, setSession, signIn } = useAuth();
 
@@ -85,7 +89,7 @@ export default function EmailScreen() {
     setIsPending(true);
 
     try {
-      const res = await signUpWithPassword(cleanedEmail, cleanedPassword);
+      const res = await signUpWithPassword(cleanedEmail, cleanedPassword, role);
       if (!res.success || !res.user) {
         setError(res.error || t('auth.email.signUpFailed'));
         return;
@@ -135,8 +139,20 @@ export default function EmailScreen() {
           ← {t('common.back')}
         </button>
 
+        <div className="flex items-center mb-1">
+          {isStudent ? (
+            <span className="bg-[#2563EB] text-[#F0EDE6] text-[10px] font-bold px-2 py-0.5 rounded tracking-wider">
+              {t('discover.urStudentBadge')}
+            </span>
+          ) : (
+            <span className="bg-[#242438] text-[#C9A84C] text-[10px] font-bold px-2 py-0.5 rounded tracking-wider">
+              {t('welcome.inviteBadge')}
+            </span>
+          )}
+        </div>
+
         <h1 className="font-serif text-2xl font-bold text-[#F0EDE6] leading-tight">
-          {t('auth.email.createAccount')}
+          {isStudent ? t('auth.email.studentTitle') : t('auth.email.personalTitle')}
         </h1>
       </div>
 
