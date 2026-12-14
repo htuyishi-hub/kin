@@ -25,11 +25,11 @@ export function KinnLogo({ size = 36, pulse = false, className = '' }: Props) {
       >
         <defs>
           <linearGradient id={gradId} x1="-70" y1="0" x2="70" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#38BDF8" />
-            <stop offset="100%" stopColor="#2563EB" />
+            <stop offset="0%" stopColor="#FFC629" />
+            <stop offset="100%" stopColor="#D99D00" />
           </linearGradient>
         </defs>
-        <rect x="-76" y="-76" width="152" height="152" rx="28" fill="#0D1117" />
+        <rect x="-76" y="-76" width="152" height="152" rx="28" fill="#101010" />
         <path
           d="M -65.73 -50 L -65.73 50"
           stroke={`url(#${gradId})`}
