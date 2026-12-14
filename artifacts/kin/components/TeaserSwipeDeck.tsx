@@ -604,12 +604,12 @@ export function TeaserSwipeDeck({
             scrollEnabled={immersive}
             keyboardShouldPersistTaps="handled"
             onMomentumScrollEnd={(event) => {
-              const photoHeight = immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65;
+              const photoHeight = immersive ? SCREEN_HEIGHT : SCREEN_HEIGHT * 0.65;
               setPhotoIndex(Math.min(photos.length - 1, Math.max(0, Math.floor(event.nativeEvent.contentOffset.y / photoHeight))));
             }}
           >
             {photos.map((photo, index) => (
-              <View key={currentCandidate.id + "-photo-" + index} style={{ height: immersive ? SCREEN_HEIGHT * 0.78 : SCREEN_HEIGHT * 0.65, width: "100%" }}>
+              <View key={currentCandidate.id + "-photo-" + index} style={{ height: immersive ? SCREEN_HEIGHT : SCREEN_HEIGHT * 0.65, width: "100%" }}>
                 <TeaserCardImage
                   photoRef={photo}
                   photoId={currentCandidate.photoIds?.[index] ?? null}
