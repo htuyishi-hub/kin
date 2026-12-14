@@ -187,7 +187,7 @@ function MatchVoicePlayer({
   const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
   const isPlaying = status.playing;
-  const waveform = useMemo(() => makeVoiceWaveform(path), [path]);
+  const waveform = useMemo(() => makeVoiceWaveform(path, 24), [path]);
   const totalDuration = status.duration > 0 ? status.duration : (durationMs || 0) / 1000;
   const playbackProgress = totalDuration > 0
     ? Math.min(1, Math.max(0, status.currentTime / totalDuration))
@@ -2495,8 +2495,8 @@ const styles = StyleSheet.create({
   headerNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerName: { fontFamily: "Inter_700Bold", fontSize: 18 },
   voiceHeaderPill: {
-    width: 250,
-    maxWidth: 250,
+    width: 220,
+    maxWidth: 220,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
