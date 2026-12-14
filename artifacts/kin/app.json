@@ -30,7 +30,8 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -44,6 +45,7 @@
         }
       ],
       "expo-font",
+      "expo-notifications",
       "expo-web-browser",
       [
         "@livekit/react-native-expo-plugin",
@@ -65,6 +67,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2ced6118-d6e5-40b0-9e95-8894b6be96a6"
+      }
     }
   }
 }

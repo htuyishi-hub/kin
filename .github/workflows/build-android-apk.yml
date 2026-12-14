@@ -76,6 +76,15 @@ jobs:
           EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL || 'https://kin-x81d.onrender.com' }}
           EOF
 
+      - name: Require Expo project ID for Android push registration
+        run: |
+          PROJECT_ID=$(node -e "const c=require('./artifacts/kin/app.json'); process.stdout.write(c.expo?.extra?.eas?.projectId || '')")
+          if [ -z "$PROJECT_ID" ]; then
+            echo "::error::Set the real Expo EAS project ID at expo.extra.eas.projectId in artifacts/kin/app.json. Android push tokens cannot be registered without it."
+            exit 1
+          fi
+          echo "EXPO_PUBLIC_EAS_PROJECT_ID=$PROJECT_ID" >> artifacts/kin/.env
+
       - name: Prebuild Native Android Project
         working-directory: artifacts/kin
         run: npx expo prebuild --platform android --clean

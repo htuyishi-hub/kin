@@ -160,10 +160,10 @@ function drawShadowFigure(
   const kneeY = y - H * 0.14;
 
   ctx.save();
-  ctx.fillStyle = '#D8D0C8';
+  ctx.fillStyle = '#FFC629';
 
   // Multi-pass soft shadow silhouette
-  ctx.shadowColor = 'rgba(216, 208, 200, 0.45)';
+  ctx.shadowColor = 'rgba(255, 198, 41, 0.72)';
   ctx.shadowBlur = 16;
 
   ctx.beginPath();
@@ -199,8 +199,8 @@ function drawKnVector(
   ctx.translate(-cx, -cy);
 
   const grad = ctx.createLinearGradient(cx - size * 0.7, cy, cx + size * 0.7, cy);
-  grad.addColorStop(0, '#38BDF8');
-  grad.addColorStop(1, '#2563EB');
+  grad.addColorStop(0, '#D99D00');
+  grad.addColorStop(1, '#FFC629');
 
   ctx.strokeStyle = grad;
   ctx.lineWidth = Math.max(9, size * 0.095);
@@ -356,7 +356,7 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
         bloomIntensity = 0.20 + 0.40 * prog;
 
         // Subtle connection threads
-        ctx.strokeStyle = '#2563EB';
+        ctx.strokeStyle = '#FFC629';
         ctx.lineWidth = 1;
         ctx.globalAlpha = 0.22 * prog;
         for (let i = 0; i < 4; i++) {
@@ -378,7 +378,7 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
           const scatterDist = prog * 40;
           const px = p.startX + p.vx * scatterDist * 0.35;
           const py = p.startY + p.vy * scatterDist * 0.35;
-          ctx.fillStyle = px < centerX ? '#38BDF8' : '#2563EB';
+          ctx.fillStyle = px < centerX ? '#D99D00' : '#FFC629';
           ctx.globalAlpha = p.alpha * (0.5 + 0.5 * (1 - prog));
           ctx.beginPath();
           ctx.arc(px, py, p.radius, 0, Math.PI * 2);
@@ -398,7 +398,7 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
         particles.forEach((p) => {
           const curX = p.startX + (p.targetX - p.startX) * Math.min(1.0, ease);
           const curY = p.startY + (p.targetY - p.startY) * Math.min(1.0, ease);
-          ctx.fillStyle = curX < centerX ? '#38BDF8' : '#2563EB';
+          ctx.fillStyle = curX < centerX ? '#D99D00' : '#FFC629';
           ctx.globalAlpha = p.alpha;
           ctx.beginPath();
           ctx.arc(curX, curY, p.radius, 0, Math.PI * 2);
@@ -416,7 +416,7 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
 
         // Draw settled dots merging into logo
         particles.forEach((p) => {
-          ctx.fillStyle = p.targetX < centerX ? '#38BDF8' : '#2563EB';
+          ctx.fillStyle = p.targetX < centerX ? '#D99D00' : '#FFC629';
           ctx.globalAlpha = p.alpha * (1 - knAlpha * 0.6);
           ctx.beginPath();
           ctx.arc(p.targetX, p.targetY, p.radius, 0, Math.PI * 2);
@@ -438,8 +438,8 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
         logoCenterY,
         260
       );
-      bloomGrad.addColorStop(0, `rgba(37, 99, 235, ${bloomIntensity * 0.6})`);
-      bloomGrad.addColorStop(0.5, `rgba(201, 168, 76, ${bloomIntensity * 0.2})`);
+      bloomGrad.addColorStop(0, `rgba(255, 198, 41, ${bloomIntensity * 0.6})`);
+      bloomGrad.addColorStop(0.5, `rgba(217, 157, 0, ${bloomIntensity * 0.2})`);
       bloomGrad.addColorStop(1, 'rgba(13, 17, 23, 0)');
       ctx.fillStyle = bloomGrad;
       ctx.beginPath();
@@ -471,7 +471,7 @@ export function WelcomeAnimation({ tagline }: WelcomeAnimationProps) {
         ctx.textAlign = 'center';
 
         // Wordmark "kinn"
-        ctx.fillStyle = '#F0EDE6';
+        ctx.fillStyle = '#F7F5EF';
         ctx.font = 'bold 30px serif';
         ctx.fillText('kinn', centerX, logoCenterY + logoSize * 0.5 + 34);
 

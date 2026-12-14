@@ -388,23 +388,35 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
       ? "Ubutumwa bushya"
       : "New message";
 
-    if (recipient[0]?.pushNotificationsEnabled !== false && recipient[0]?.messageNotificationsEnabled !== false && token) await sendPushNotification({
-      to: token,
-      title: notificationTitle,
-      body: notificationBody,
-      data: { matchId: String(matchId), screen: "chat" },
-    });
-    if (recipient[0]?.pushNotificationsEnabled !== false && recipient[0]?.messageNotificationsEnabled !== false) {
-      await sendWebPushNotification({
+    if (recipient[0]?.pushNotificationsEnabled === false || recipient[0]?.messageNotificationsEnabled === false) {
+      return;
+    }
+
+    const deliveries = await Promise.allSettled([
+      token
+        ? sendPushNotification({
+            to: token,
+            title: notificationTitle,
+            body: notificationBody,
+            data: { matchId: String(matchId), screen: "chat" },
+          })
+        : Promise.resolve(),
+      sendWebPushNotification({
         userId: recipientId,
         title: notificationTitle,
         body: notificationBody,
         url: `/app?matchId=${encodeURIComponent(String(matchId))}`,
         tag: `kinn-message-${String(matchId)}`,
-      });
+      }),
+    ]);
+    for (const delivery of deliveries) {
+      if (delivery.status === "rejected") {
+        console.warn("[notifications] Message push delivery failed.", delivery.reason instanceof Error ? delivery.reason.message : "Unknown error");
+      }
     }
-  } catch {
-    // non-fatal
+  } catch (error) {
+    // Notification delivery is non-fatal, but keep failures visible in service logs.
+    console.warn("[notifications] Message notification setup failed.", error instanceof Error ? error.message : "Unknown error");
   }
 });
 

@@ -99,7 +99,7 @@ export async function signUpWithPassword(
       options: {
         data: {
           lang,
-          role: role || 'student',
+          ...(role ? { role } : {}),
         },
       },
     });

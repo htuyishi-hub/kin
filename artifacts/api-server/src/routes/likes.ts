@@ -289,25 +289,25 @@ router.get("/likes/discover-previews", requireAuth, async (req, res) => {
   }).from(profilePhotosTable).where(inArray(profilePhotosTable.userId, ids))
     .orderBy(desc(profilePhotosTable.isPrimary), asc(profilePhotosTable.sortOrder));
 
-  const photoMap = new Map<string, string>();
+  const photoMap = new Map<string, string[]>();
   const storage = getStorageAdmin();
   for (const photo of photoRows) {
-    if (photoMap.has(photo.userId)) continue;
     let url: string | null = null;
     if (storage && photo.storagePath) {
-      const { data } = await storage.storage.from("profile-photos").createSignedUrl(photo.storagePath, 300);
+      const { data } = await storage.storage.from("profile-photos").createSignedUrl(photo.storagePath, 3600);
       url = data?.signedUrl ?? null;
     } else if (!photo.storagePath && photo.publicUrl) {
       url = photo.publicUrl;
     }
-    if (url) photoMap.set(photo.userId, url);
+    if (url) photoMap.set(photo.userId, [...(photoMap.get(photo.userId) ?? []), url]);
   }
 
   const previews = safePeople.filter((p) => photoMap.has(p.id)).map((p) => ({
     id: p.id,
     displayName: p.fullName?.trim().split(" ")[0] ?? "Member",
     age: p.dateOfBirth ? calculateAge(p.dateOfBirth) : null,
-    photoUrl: photoMap.get(p.id) ?? null,
+    photoUrl: photoMap.get(p.id)?.[0] ?? null,
+    photos: photoMap.get(p.id) ?? [],
     relationship: matchIds.has(p.id) ? "connected" : "liked",
     // These are informational previews only: no swipe/request actions are offered.
     canSwipe: false,

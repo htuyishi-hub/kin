@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useSearch } from 'wouter';
-import { Loader2 } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { Loader2, ArrowLeft } from 'lucide-react';
+import { KinnLogo } from '@/components/KinnLogo';
 import { useTranslation } from '@workspace/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -12,245 +13,65 @@ import {
 
 function GoogleIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" className="shrink-0">
-      <path
-        fill="#4285F4"
-        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-      />
-    </svg>
-  );
-}
+    <main className="kinn-auth-page min-h-[100svh] px-5 py-6 text-[#F7F5EF] sm:px-8 sm:py-10">
+      <div className="mx-auto flex min-h-[calc(100svh-3rem)] w-full max-w-6xl items-center justify-center">
+        <div className="grid w-full overflow-hidden rounded-[2rem] border border-white/[0.08] bg-[#151515] shadow-[0_35px_100px_rgba(0,0,0,.42)] lg:min-h-[680px] lg:grid-cols-[.88fr_1.12fr]">
+          <aside className="kinn-auth-aside relative hidden flex-col justify-between overflow-hidden p-10 lg:flex">
+            <div className="relative z-10 flex items-center gap-3"><KinnLogo size={42}/><span className="text-sm font-bold tracking-[.2em]">KINN</span></div>
+            <div className="relative z-10 max-w-sm">
+              <span className="text-[10px] font-bold uppercase tracking-[.24em] text-[#FFC629]">Start with intention</span>
+              <h2 className="mt-5 font-serif text-5xl font-bold leading-[1.04] tracking-tight">A good connection begins with <span className="text-[#FFC629]">being yourself.</span></h2>
+              <p className="mt-5 text-sm leading-7 text-[#B7B4AC]">Create a space for genuine introductions and the relationships that matter.</p>
+            </div>
+            <div className="relative z-10 text-[10px] uppercase tracking-[.2em] text-[#77736B]">Purpose before attraction</div>
+            <div className="kinn-auth-aside-orb" />
+          </aside>
 
-export default function EmailScreen() {
-  const [, setLocation] = useLocation();
-  const searchString = useSearch();
-  const params = new URLSearchParams(searchString);
-  const role = params.get('role') || 'student';
-  const isStudent = role === 'student';
-  const { t } = useTranslation();
-  const { user, isLoading, setSession, signIn } = useAuth();
+          <section className="flex flex-col justify-between px-6 py-7 sm:px-12 sm:py-10 lg:px-16">
+            <div>
+              <div className="flex items-center justify-between">
+                <button onClick={() => setLocation('/')} className="inline-flex items-center gap-2 rounded-full px-1 py-2 text-sm font-semibold text-[#B7B4AC] transition hover:text-[#FFC629]"><ArrowLeft size={16}/> {t('common.back')}</button>
+                <div className="flex items-center gap-2 lg:hidden"><KinnLogo size={30}/><span className="text-xs font-bold tracking-[.18em]">KINN</span></div>
+              </div>
+              <div className="mt-10 max-w-md">
+                <span className="text-[10px] font-bold uppercase tracking-[.24em] text-[#FFC629]">Your next chapter</span>
+                <h1 className="mt-3 font-serif text-4xl font-bold leading-tight tracking-[-.035em] sm:text-5xl">{t('auth.email.createAccount')}</h1>
+                <p className="mt-3 text-sm leading-6 text-[#B7B4AC]">A few details are all we need to get started.</p>
+              </div>
+            </div>
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [isPending, setIsPending] = useState(false);
-  const [isPendingGoogle, setIsPendingGoogle] = useState(false);
+            <form onSubmit={handleSubmit} className="my-9 flex w-full max-w-md flex-col gap-5">
+              <div className="space-y-2">
+                <label htmlFor="signup-email" className="block text-[11px] font-bold uppercase tracking-[.16em] text-[#B7B4AC]">{t('auth.email.inputLabel')}</label>
+                <input id="signup-email" type="email" autoComplete="email" placeholder={t('auth.email.placeholder')} value={email}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  className={`kinn-auth-input h-14 w-full rounded-2xl border px-5 text-base text-[#F7F5EF] outline-none transition-all placeholder:text-[#6F6B63] ${error ? 'border-[#E5534B]' : 'border-white/10 focus:border-[#FFC629]/70'}`} />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="signup-password" className="block text-[11px] font-bold uppercase tracking-[.16em] text-[#B7B4AC]">{t('auth.email.passwordLabel')}</label>
+                <input id="signup-password" type="password" autoComplete="new-password" placeholder={t('auth.email.passwordPlaceholder')} value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                  className={`kinn-auth-input h-14 w-full rounded-2xl border px-5 text-base text-[#F7F5EF] outline-none transition-all placeholder:text-[#6F6B63] ${error ? 'border-[#E5534B]' : 'border-white/10 focus:border-[#FFC629]/70'}`} />
+                <p className="text-[11px] text-[#77736B]">Use at least 6 characters.</p>
+                {error && <p role="alert" className="text-sm text-[#FF8177]">{error}</p>}
+              </div>
+              <button type="submit" disabled={isPending || isPendingGoogle}
+                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#FFC629] text-sm font-bold text-[#101010] shadow-[0_10px_30px_rgba(255,198,41,.14)] transition hover:-translate-y-0.5 hover:bg-[#FFD45B] disabled:cursor-not-allowed disabled:opacity-60">
+                {isPending ? <Loader2 className="h-5 w-5 animate-spin"/> : t('auth.email.createAccount')}
+              </button>
+              <div className="flex items-center gap-4"><span className="h-px flex-1 bg-white/10"/><span className="text-[10px] font-bold uppercase tracking-[.2em] text-[#77736B]">{t('auth.email.orDivider')}</span><span className="h-px flex-1 bg-white/10"/></div>
+              <button type="button" onClick={handleGoogleSignIn} disabled={isPending || isPendingGoogle}
+                className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-white text-sm font-semibold text-[#202124] shadow-sm transition hover:bg-[#F4F4F4] disabled:opacity-60">
+                {isPendingGoogle ? <Loader2 className="h-5 w-5 animate-spin"/> : <><GoogleIcon/><span>{t('auth.email.continueWithGoogle')}</span></>}
+              </button>
+            </form>
 
-  useEffect(() => {
-    if (!isLoading && user) {
-      fetchProfileRouting(user.id).then((routing) => {
-        if (routing.onboardingComplete) {
-          setLocation('/app');
-        } else {
-          setLocation('/onboarding/personal');
-        }
-      });
-    }
-  }, [user, isLoading, setLocation]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanedEmail = email.trim().toLowerCase();
-    const cleanedPassword = password;
-
-    if (!cleanedEmail) {
-      setError(t('auth.email.enterEmail'));
-      return;
-    }
-
-    if (!isValidEmail(cleanedEmail)) {
-      setError(t('auth.email.invalidFormat'));
-      return;
-    }
-
-    if (!cleanedPassword) {
-      setError(t('auth.email.enterPassword'));
-      return;
-    }
-
-    if (cleanedPassword.length < 6) {
-      setError(t('auth.email.passwordTooShort'));
-      return;
-    }
-
-    setError('');
-    setIsPending(true);
-
-    try {
-      const res = await signUpWithPassword(cleanedEmail, cleanedPassword, role);
-      if (!res.success || !res.user) {
-        setError(res.error || t('auth.email.signUpFailed'));
-        return;
-      }
-
-      if (res.session) {
-        await setSession(res.session);
-        await signIn(res.session.access_token, res.user.id);
-      }
-
-      const routing = await fetchProfileRouting(res.user.id);
-      if (routing.onboardingComplete) {
-        setLocation('/app');
-      } else {
-        setLocation('/onboarding/personal');
-      }
-    } catch (err: any) {
-      setError(err?.message || t('auth.email.signUpFailed'));
-    } finally {
-      setIsPending(false);
-    }
-  }
-
-  async function handleGoogleSignIn() {
-    setError('');
-    setIsPendingGoogle(true);
-    try {
-      const res = await signInWithGoogle();
-      if (!res.success) {
-        setError(res.error || t('errors.generic'));
-      }
-    } catch (err: any) {
-      setError(err?.message || t('errors.generic'));
-    } finally {
-      setIsPendingGoogle(false);
-    }
-  }
-
-  return (
-    <div className="flex-1 flex flex-col justify-between px-6 py-6 bg-[#0D1117] text-[#F0EDE6] select-none">
-      {/* Header */}
-      <div className="flex flex-col gap-2">
-        <button
-          onClick={() => setLocation('/')}
-          className="self-start py-1.5 text-sm font-medium text-[#FF6B6B] hover:opacity-80 transition-opacity cursor-pointer mb-2"
-        >
-          ← {t('common.back')}
-        </button>
-
-        <div className="flex items-center mb-1">
-          {isStudent ? (
-            <span className="bg-[#2563EB] text-[#F0EDE6] text-[10px] font-bold px-2 py-0.5 rounded tracking-wider">
-              {t('discover.urStudentBadge')}
-            </span>
-          ) : (
-            <span className="bg-[#242438] text-[#C9A84C] text-[10px] font-bold px-2 py-0.5 rounded tracking-wider">
-              {t('welcome.inviteBadge')}
-            </span>
-          )}
+            <div className="border-t border-white/[0.08] pt-5 text-center text-sm text-[#B7B4AC]">
+              {t('auth.email.alreadyHaveAccount')} <button onClick={() => setLocation('/signin')} className="font-bold text-[#FFC629] transition hover:text-[#FFD45B]">{t('auth.email.signInAction')}</button>
+            </div>
+          </section>
         </div>
-
-        <h1 className="font-serif text-2xl font-bold text-[#F0EDE6] leading-tight">
-          {isStudent ? t('auth.email.studentTitle') : t('auth.email.personalTitle')}
-        </h1>
       </div>
-
-      {/* Form Area */}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 my-auto py-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#A8A49E]">
-            {t('auth.email.inputLabel')}
-          </label>
-          <div
-            className={`flex items-center bg-[#1A1A2E] border-1.5 rounded-xl overflow-hidden transition-colors ${
-              error ? 'border-[#FF6B6B]' : 'border-[#21262D] focus-within:border-[#2563EB]'
-            }`}
-          >
-            <input
-              type="email"
-              placeholder={t('auth.email.placeholder')}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setError('');
-              }}
-              autoFocus
-              className="w-full bg-transparent px-4 py-3 text-base text-[#F0EDE6] placeholder-[#4A4742] outline-none font-medium"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#A8A49E]">
-            {t('auth.email.passwordLabel')}
-          </label>
-          <div
-            className={`flex items-center bg-[#1A1A2E] border-1.5 rounded-xl overflow-hidden transition-colors ${
-              error ? 'border-[#FF6B6B]' : 'border-[#21262D] focus-within:border-[#2563EB]'
-            }`}
-          >
-            <input
-              type="password"
-              placeholder={t('auth.email.passwordPlaceholder')}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError('');
-              }}
-              className="w-full bg-transparent px-4 py-3 text-base text-[#F0EDE6] placeholder-[#4A4742] outline-none font-medium"
-            />
-          </div>
-          {error && <span className="text-xs text-[#FF6B6B] mt-1 font-medium">{error}</span>}
-        </div>
-
-        <button
-          type="submit"
-          disabled={isPending || isPendingGoogle}
-          className="w-full h-12 bg-[#2563EB] text-[#F0EDE6] rounded-full font-bold text-[15px] flex items-center justify-center gap-2 hover:bg-[#1A4DB8] active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer shadow-lg mt-1"
-        >
-          {isPending ? (
-            <Loader2 className="w-5 h-5 animate-spin text-white" />
-          ) : (
-            <span>{t('auth.email.createAccount')}</span>
-          )}
-        </button>
-
-        {/* Divider */}
-        <div className="flex items-center gap-3 w-full px-2 my-1">
-          <div className="flex-1 h-px bg-[#21262D]" />
-          <span className="text-xs text-[#A8A49E] font-medium">{t('auth.email.orDivider')}</span>
-          <div className="flex-1 h-px bg-[#21262D]" />
-        </div>
-
-        {/* Google Sign In Button */}
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={isPending || isPendingGoogle}
-          className="w-full h-12 bg-white text-[#1F2937] rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 hover:bg-neutral-100 active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer shadow-md"
-        >
-          {isPendingGoogle ? (
-            <Loader2 className="w-5 h-5 animate-spin text-[#1F2937]" />
-          ) : (
-            <>
-              <GoogleIcon />
-              <span>{t('auth.email.continueWithGoogle')}</span>
-            </>
-          )}
-        </button>
-      </form>
-
-      {/* Footer Link */}
-      <div className="flex justify-center pb-2">
-        <button
-          onClick={() => setLocation('/signin')}
-          className="flex items-center gap-1.5 text-sm cursor-pointer hover:opacity-90 transition-opacity"
-        >
-          <span className="text-[#A8A49E]">{t('auth.email.alreadyHaveAccount')}</span>
-          <span className="font-semibold text-[#2563EB]">{t('auth.email.signInAction')}</span>
-        </button>
-      </div>
-    </div>
+    </main>
   );
 }

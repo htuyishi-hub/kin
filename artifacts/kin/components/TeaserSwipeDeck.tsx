@@ -77,6 +77,7 @@ export type TeaserCandidate = {
   voiceIntroDurationMs?: number | null;
   prompts?: Array<{ promptText: string; promptRw: string; answer: string }>;
   badges?: Array<{ key: string; label: string }>;
+  previewOnly?: boolean;
 };
 
 type ReactionType = "campus" | "coffee" | "serious";
@@ -89,6 +90,10 @@ interface TeaserSwipeDeckProps {
   onRewind?: (candidate: TeaserCandidate) => boolean | Promise<boolean>;
   goldenBidsRemaining?: number;
   onRefresh?: () => void;
+  immersive?: boolean;
+  bottomInset?: number;
+  showControls?: boolean;
+  browseOnly?: boolean;
 }
 
 function TeaserCardImage({
@@ -220,11 +225,16 @@ export function TeaserSwipeDeck({
   onRewind,
   goldenBidsRemaining = 3,
   onRefresh,
+  immersive = false,
+  bottomInset = 0,
+  showControls = false,
+  browseOnly = false,
 }: TeaserSwipeDeckProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [previewCandidates, setPreviewCandidates] = useState<TeaserCandidate[]>([]);
   const [likeModalVisible, setLikeModalVisible] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
   const [complimentModalVisible, setComplimentModalVisible] = useState(false);
@@ -292,8 +302,53 @@ export function TeaserSwipeDeck({
     translationY.value = 0;
   }, [candidateIdsKey, translationX, translationY]);
 
-  const currentCandidate = candidates[currentIndex];
-  const nextCandidate = candidates[currentIndex + 1];
+  // Already-liked and matched members remain available as photo-only previews.
+  // The API applies profile visibility, blocking, reporting, and privacy rules.
+  useEffect(() => {
+    if (!token) {
+      setPreviewCandidates([]);
+      return;
+    }
+    let active = true;
+    setPreviewCandidates([]);
+    fetch(`${apiBaseUrl}/api/likes/discover-previews`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!active) return;
+        const mapped: TeaserCandidate[] = (Array.isArray(data?.previews) ? data.previews : [])
+          .filter((preview: any) => preview?.id && preview?.photoUrl)
+          .map((preview: any) => {
+            const photos = Array.isArray(preview.photos) && preview.photos.length
+              ? preview.photos.filter((photo: unknown) => typeof photo === "string")
+              : [preview.photoUrl];
+            return {
+              id: preview.id,
+              firstName: preview.displayName || "KINN member",
+              age: typeof preview.age === "number" ? preview.age : null,
+              location: preview.relationship === "connected" ? "Connected" : "Previously liked",
+              photos,
+              primaryPhotoPath: photos[0] ?? preview.photoUrl,
+              previewOnly: true,
+            };
+          });
+        setPreviewCandidates(mapped);
+      })
+      .catch(() => { if (active) setPreviewCandidates([]); });
+    return () => { active = false; };
+  }, [token, apiBaseUrl, candidateIdsKey]);
+
+  const previewById = new Map(previewCandidates.map((preview) => [preview.id, preview]));
+  const relationshipSafeCandidates = candidates.map((candidate) => previewById.get(candidate.id) ?? candidate);
+  const extraPreviews = previewCandidates.filter((preview) => !candidates.some((candidate) => candidate.id === preview.id));
+  // Keep relationship previews close to the front so existing matches are immediately discoverable.
+  const deckCandidates = relationshipSafeCandidates.length > 1
+    ? [relationshipSafeCandidates[0]!, ...extraPreviews, ...relationshipSafeCandidates.slice(1)]
+    : [...relationshipSafeCandidates, ...extraPreviews];
+  const currentCandidate = deckCandidates.length > 0 ? deckCandidates[currentIndex % deckCandidates.length] : undefined;
+  const nextCandidate = deckCandidates.length > 1 ? deckCandidates[(currentIndex + 1) % deckCandidates.length] : undefined;
+  const isBrowseOnly = browseOnly || Boolean(currentCandidate?.previewOnly);
 
   async function playCandidateVideo(video: { id: string; url: string | null }) {
     if (!token) return;
@@ -344,7 +399,7 @@ export function TeaserSwipeDeck({
   const handleRewindLast = async () => {
     if (currentIndex <= 0 || !onRewind) return;
     const prevIdx = currentIndex - 1;
-    const prevCandidate = candidates[prevIdx];
+    const prevCandidate = deckCandidates[((prevIdx % deckCandidates.length) + deckCandidates.length) % deckCandidates.length];
     if (!prevCandidate) return;
     const rewound = await onRewind(prevCandidate);
     if (!rewound) return;
@@ -361,6 +416,7 @@ export function TeaserSwipeDeck({
   };
 
   const handleHardReject = async (candidate: TeaserCandidate) => {
+    if (isBrowseOnly || candidate.previewOnly) return;
     const saved = await onSwipeLeft(candidate);
     if (!saved) {
       resetPosition();
@@ -371,6 +427,7 @@ export function TeaserSwipeDeck({
   };
 
   const handleSoftPass = async (candidate: TeaserCandidate) => {
+    if (isBrowseOnly || candidate.previewOnly) return;
     const saved = await onSwipeDown(candidate);
     if (!saved) {
       resetPosition();
@@ -381,7 +438,7 @@ export function TeaserSwipeDeck({
   };
 
   const confirmLikeReaction = async (reaction: ReactionType) => {
-    if (!pendingCandidate) return;
+    if (!pendingCandidate || isBrowseOnly || pendingCandidate.previewOnly) return;
     const saved = await onSwipeRight(pendingCandidate, reaction, useGoldenBid);
     if (!saved) return;
     setLikeModalVisible(false);
@@ -398,7 +455,21 @@ export function TeaserSwipeDeck({
       translationY.value = event.translationY;
     })
     .onEnd((event) => {
-      if (!currentCandidate) return;
+      if (!currentCandidate) {
+        resetPosition();
+        return;
+      }
+
+      // Existing matches, already-liked members, and exhausted-allowance cards
+      // remain swipe-navigable, but these gestures never create a new action.
+      if (isBrowseOnly || currentCandidate.previewOnly) {
+        if (Math.abs(event.translationX) > SWIPE_THRESHOLD || Math.abs(event.translationY) > SWIPE_THRESHOLD) {
+          runOnJS(advanceNextCard)();
+        } else {
+          resetPosition();
+        }
+        return;
+      }
 
       // 1. Swipe Right = Like (Open Categorized Vibe Menu)
       if (event.translationX > SWIPE_THRESHOLD) {
@@ -487,7 +558,7 @@ export function TeaserSwipeDeck({
       : t("intent.serious");
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, immersive && styles.immersiveContainer]}>
       {/* Background card preview */}
       {nextCandidate && (
         <View style={[styles.card, styles.nextCard]}>
@@ -509,6 +580,7 @@ export function TeaserSwipeDeck({
         <Animated.View
           style={[
             styles.card,
+            immersive && styles.immersiveCard,
             isGoldenBid ? styles.goldenBidCard : null,
             cardAnimatedStyle,
           ]}
@@ -601,7 +673,7 @@ export function TeaserSwipeDeck({
           </Animated.View>
 
           {/* RICH BOTTOM INFORMATION OVERLAY */}
-          <View style={styles.cardOverlay}>
+          <View style={[styles.cardOverlay, immersive && { paddingBottom: (showControls ? 96 : 20) + bottomInset }]}>
             <View style={[styles.nameRow, { justifyContent: "space-between", alignItems: "flex-end" }]}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -670,7 +742,7 @@ export function TeaserSwipeDeck({
                   ))}
                 </View>
               )}
-              {!!currentCandidate.voiceIntroPath && (
+              {showControls && !!currentCandidate.voiceIntroPath && (
                 <CandidateVoicePlayer
                   key={currentCandidate.id + "_" + currentCandidate.voiceIntroPath}
                   candidateId={currentCandidate.id}
@@ -693,7 +765,7 @@ export function TeaserSwipeDeck({
           </View>
 
           {/* Profile details */}
-          <TouchableOpacity
+          {showControls && !currentCandidate.previewOnly && <TouchableOpacity
             onPress={() => setInfoModalVisible(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -714,12 +786,12 @@ export function TeaserSwipeDeck({
             }}
           >
             <Feather name="info" size={17} color={Colors.bone} />
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </Animated.View>
       </GestureDetector>
 
       {/* Primary profile actions */}
-      <View style={styles.actionButtonsRow}>
+      {showControls && !isBrowseOnly && <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
         <TouchableOpacity
           style={[styles.actionBtn, styles.softPassBtn, { width: 42, height: 42, borderRadius: 21, opacity: currentIndex > 0 ? 1 : 0.35 }]}
           onPress={handleRewindLast}
@@ -777,7 +849,11 @@ export function TeaserSwipeDeck({
         >
           <Feather name="star" size={18} color={Colors.gold} />
         </TouchableOpacity>
-      </View>
+      </View>}
+      {showControls && isBrowseOnly && <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
+        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev - 1 + deckCandidates.length) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Previous profile"><Feather name="chevron-left" size={22} color={Colors.bone} /><Text style={{ color: Colors.bone, fontSize: 11 }}>Previous</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev + 1) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Next profile"><Text style={{ color: Colors.bone, fontSize: 11 }}>Next</Text><Feather name="chevron-right" size={22} color={Colors.bone} /></TouchableOpacity>
+      </View>}
 
       {/* Free photo compliment modal */}
       <Modal
@@ -1037,6 +1113,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 16,
   },
+  immersiveContainer: {
+    paddingHorizontal: 0,
+    justifyContent: "flex-start",
+  },
   card: {
     width: SCREEN_WIDTH - 32,
     height: SCREEN_HEIGHT * 0.65,
@@ -1046,6 +1126,12 @@ const styles = StyleSheet.create({
     position: "relative",
     borderWidth: 1,
     borderColor: Colors.divider,
+  },
+  immersiveCard: {
+    width: SCREEN_WIDTH,
+    height: "100%",
+    borderRadius: 0,
+    borderWidth: 0,
   },
   nextCard: {
     position: "absolute",

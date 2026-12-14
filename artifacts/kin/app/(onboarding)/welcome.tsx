@@ -181,9 +181,10 @@ const styles = StyleSheet.create({
   },
   taglineEN: {
     fontFamily: 'Inter_400Regular',
-    fontSize:   14,
-    color:      Colors.boneDim,
+    fontSize:   16,
+    color:      Colors.bone,
     textAlign:  'center',
+    lineHeight: 23,
   },
   buttonContainer: {
     position:   'absolute',
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
   socialButton: {
     width:           '100%',
     height:          56,
-    backgroundColor: Colors.bone,
+    backgroundColor: Colors.trust,
     borderRadius:    Radius.full,
     flexDirection:   'row',
     alignItems:      'center',
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
     borderRadius:      Radius.full,
   },
   langPillActive: {
-    backgroundColor: Colors.coral,
+    backgroundColor: Colors.trust,
   },
   langPillText: {
     fontFamily: 'Inter_600SemiBold',
@@ -247,7 +248,7 @@ const styles = StyleSheet.create({
     color:      Colors.boneDim,
   },
   langPillTextActive: {
-    color:      Colors.bone,
+    color:      Colors.night,
     fontWeight: 'bold',
   },
 });

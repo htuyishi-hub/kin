@@ -8,7 +8,6 @@ import { MobileShell } from "@/components/layout/MobileShell";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 
-// Mobile Screen Replicas (Code-split)
 const WelcomeScreen = lazy(() => import("@/pages/WelcomeScreen"));
 const EmailScreen = lazy(() => import("@/pages/EmailScreen"));
 const SignInScreen = lazy(() => import("@/pages/SignInScreen"));

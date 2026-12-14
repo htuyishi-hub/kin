@@ -29,9 +29,20 @@ export async function sendPushNotification({
 
   try {
     const chunks = expo.chunkPushNotifications([message]);
-    for (const chunk of chunks) await expo.sendPushNotificationsAsync(chunk);
-  } catch {
-    // Non-fatal — delivery failure should not break the message send response.
+    for (const chunk of chunks) {
+      const tickets = await expo.sendPushNotificationsAsync(chunk);
+      for (const ticket of tickets) {
+        if (ticket.status === "error") {
+          console.warn("[expo-push] Provider rejected notification.", {
+            message: ticket.message,
+            details: ticket.details,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    // Push delivery must never break the action that triggered the notification.
+    console.error("[expo-push] Delivery request failed.", error instanceof Error ? error.message : "Unknown error");
   }
 }
 

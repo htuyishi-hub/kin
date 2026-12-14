@@ -38,7 +38,7 @@ interface ShadowCanvasProps {
   screenHeight:  number;
 }
 
-const SHADOW_COLOR = '#D8D0C8';
+const SHADOW_COLOR = Colors.trust;
 
 export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: ShadowCanvasProps) {
   const centerX = W / 2;
@@ -188,7 +188,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
         if (phase === 'converge') {
           const ax = shadowAX.value;
           const bx = shadowBX.value;
-          pnt.setColor(Skia.Color('#2563EB'));
+          pnt.setColor(Skia.Color(Colors.trust));
           pnt.setAlphaf(WELCOME_CONFIG.threads.alpha);
           pnt.setStrokeWidth(WELCOME_CONFIG.threads.width);
           const nc = WELCOME_CONFIG.threads.count;
@@ -205,7 +205,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
             phase === 'scatter' ? 'scatter' : 'gather'
           );
           for (const p of particles.current) {
-            pnt.setColor(Skia.Color(p.x < centerX ? '#38BDF8' : '#2563EB'));
+            pnt.setColor(Skia.Color(p.x < centerX ? Colors.trustDim : Colors.trust));
             pnt.setAlphaf(p.alpha);
             cv.drawCircle(p.x, p.y, p.radius, pnt);
           }
@@ -231,7 +231,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
         <RadialGradient
           c={{ x: centerX, y: boomY }}
           r={WELCOME_CONFIG.bloom.radius}
-          colors={['rgba(240,230,210,0.35)', 'rgba(240,230,210,0)']}
+          colors={['rgba(255,198,41,0.35)', 'rgba(255,198,41,0)']}
         />
       </Circle>
 
@@ -272,7 +272,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
           <LinearGradient
             start={{ x: centerX - logoSize * 0.7, y: logoCenterY }}
             end={{ x: centerX + logoSize * 0.7, y: logoCenterY }}
-            colors={['#38BDF8', '#2563EB']}
+            colors={[Colors.trustDim, Colors.trust]}
           />
         </Path>
       </Group>
