@@ -74,8 +74,8 @@ const queryClient = new QueryClient({
 
 
 
-async function registerPushToken(token: string | null) {
-  if (Platform.OS === "web" || !token || !Notifications) return;
+async function registerPushToken(authToken: string | null) {
+  if (Platform.OS === "web" || !Notifications) return;
   try {
     // Android requires a notification channel before the permission prompt.
     if (Platform.OS === "android") {
@@ -92,14 +92,15 @@ async function registerPushToken(token: string | null) {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-    if (finalStatus !== "granted") return;
+    if (finalStatus !== "granted" || !authToken) return;
 
-    // A Replit deployment ID is not an Expo/EAS project ID. Resolve the actual
-    // EAS ID from build metadata or an explicit public build variable instead.
+    // Use build metadata when available, with the registered KINN EAS project
+    // as a stable fallback for production APKs.
     const projectId =
       Constants.easConfig?.projectId ??
       Constants.expoConfig?.extra?.eas?.projectId ??
-      process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+      process.env.EXPO_PUBLIC_EAS_PROJECT_ID ??
+      "2ced6118-d6e5-40b0-9e95-8894b6be96a6";
     if (!projectId) {
       console.warn("[push] Expo project ID is missing; this device cannot receive Expo push notifications yet.");
       return;
@@ -110,7 +111,7 @@ async function registerPushToken(token: string | null) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${authToken}`,
       },
       body: JSON.stringify({ token: pushToken.data }),
     });
@@ -127,7 +128,7 @@ function PushRegistrar() {
 
   useEffect(() => {
     if (Platform.OS === "web" || !Notifications) return;
-    if (!isLoading && token) registerPushToken(token);
+    if (!isLoading) void registerPushToken(token ?? null);
     const tokenSubscription = Notifications.addPushTokenListener(() => {
       if (!isLoading && token) void registerPushToken(token);
     });
