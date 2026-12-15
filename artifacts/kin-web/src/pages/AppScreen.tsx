@@ -453,6 +453,7 @@ export default function AppScreen() {
     isVerified: boolean;
     text: string;
     photoUrls: string[];
+    videoUrl?: string | null;
     createdAt: string;
     isLiked: boolean;
     isOwn: boolean;
@@ -509,6 +510,11 @@ export default function AppScreen() {
   const [postReportReason, setPostReportReason] = useState('');
   const [isSubmittingPostReport, setIsSubmittingPostReport] = useState(false);
   const [postReportError, setPostReportError] = useState('');
+  const [postCommentsTarget, setPostCommentsTarget] = useState<WebPostItem | null>(null);
+  const [postComments, setPostComments] = useState<Array<{ id: string; firstName: string; text: string }>>([]);
+  const [postCommentsLoading, setPostCommentsLoading] = useState(false);
+  const [postCommentDraft, setPostCommentDraft] = useState('');
+  const [sendingPostComment, setSendingPostComment] = useState(false);
 
   function formatWebRelativeTime(isoDateStr: string): string {
     const d = new Date(isoDateStr);
@@ -743,6 +749,49 @@ export default function AppScreen() {
       }
     } catch {
       fetchWebPosts();
+    }
+  };
+
+  const openPostComments = async (post: WebPostItem) => {
+    if (!token) return;
+    setPostCommentsTarget(post);
+    setPostComments([]);
+    setPostCommentDraft('');
+    setPostCommentsLoading(true);
+    try {
+      const response = await apiFetch(`/api/posts/${post.id}/comments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('COMMENTS_LOAD_FAILED');
+      setPostComments(await response.json());
+    } catch {
+      alert(t('errors.generic'));
+      setPostCommentsTarget(null);
+    } finally {
+      setPostCommentsLoading(false);
+    }
+  };
+
+  const sendPostComment = async () => {
+    if (!token || !postCommentsTarget || !postCommentDraft.trim() || sendingPostComment) return;
+    setSendingPostComment(true);
+    try {
+      const response = await apiFetch(`/api/posts/${postCommentsTarget.id}/comments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text: postCommentDraft.trim() }),
+      });
+      if (!response.ok) throw new Error('COMMENT_SEND_FAILED');
+      const comment = await response.json();
+      setPostComments((previous) => [...previous, comment]);
+      setPostCommentDraft('');
+    } catch {
+      alert(t('errors.generic'));
+    } finally {
+      setSendingPostComment(false);
     }
   };
 
@@ -3320,14 +3369,22 @@ export default function AppScreen() {
             )}
             {activeTab === 'social' && (
               <>
+                <div className="px-5 pt-4 pb-3 border-b border-[#353535] bg-[#101010] shrink-0">
+                  <div className="font-serif text-[25px] leading-none font-bold tracking-[0.08em] text-[#FFC629]">KINN</div>
+                  <p className="mt-1 text-[11px] text-[#B7B4AC]">Your people. Your moments.</p>
+                </div>
                 <Suspense fallback={null}>
                   <StoriesBar token={token} />
                 </Suspense>
-                <div className="px-4 py-2 border-b border-[#353535] bg-[#101010]/80 flex gap-2 shrink-0">
-                  <button type="button" onClick={() => setSocialSegment('feed')} className={`flex-1 rounded-full py-2 text-xs font-semibold ${socialSegment === 'feed' ? 'bg-[#E94057] text-white' : 'text-[#B7B4AC] bg-[#161B22]'}`}>Community</button>
-                  <button type="button" onClick={() => setSocialSegment('trending')} className={`flex-1 rounded-full py-2 text-xs font-semibold ${socialSegment === 'trending' ? 'bg-[#E94057] text-white' : 'text-[#B7B4AC] bg-[#161B22]'}`}>Trending</button>
-                </div>
-                {socialSegment === 'trending' && <div className="flex-1 min-h-0 overflow-y-auto"><Suspense fallback={null}><TrendingView token={token} onOpenMatch={handleOpenMatchById} /></Suspense></div>}
+                {socialSegment === 'trending' && (
+                  <div className="flex-1 min-h-0 overflow-y-auto">
+                    <div className="px-4 py-3 border-b border-[#353535] bg-[#101010] flex items-center justify-between">
+                      <span className="text-sm font-bold text-[#F7F5EF]">Trending</span>
+                      <button type="button" onClick={() => setSocialSegment('feed')} className="text-xs font-semibold text-[#FFC629]">Back to Community</button>
+                    </div>
+                    <Suspense fallback={null}><TrendingView token={token} onOpenMatch={handleOpenMatchById} /></Suspense>
+                  </div>
+                )}
               </>
             )}
             {/* Segmented Control */}
@@ -3386,30 +3443,30 @@ export default function AppScreen() {
                   }}
                 />
               </Suspense>
-            ) : (discoverSegment === 'forYou' || discoverSegment === 'posts') && (activeTab !== 'social' || socialSegment === 'feed') ? (
-              <div className="flex-1 flex flex-col overflow-hidden">
-                {/* Notice bar & Create Post button */}
-                <div className="px-4 py-2 bg-[#161B22] border-b border-[#353535] flex items-center justify-between text-xs text-[#B7B4AC] shrink-0">
-                  <span className="text-[11px]">🛡️ {t('posts.webCaptureNotice')}</span>
+            ) : ((activeTab === 'social' && socialSegment === 'feed') || (activeTab === 'discover' && (discoverSegment === 'forYou' || discoverSegment === 'posts'))) ? (
+              <div className="flex-1 flex flex-col overflow-hidden bg-[#101010]">
+                <div className="px-4 py-3 border-b border-[#353535] bg-[#101010] flex items-center justify-between shrink-0">
+                  <span className="text-sm font-bold text-[#F7F5EF]">{t('posts.title')}</span>
                   <button
+                    type="button"
                     onClick={() => setIsCreatePostModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-[#FFC629] text-[#101010] font-bold px-3 py-1 rounded-full hover:bg-[#FFC629]/90 transition-colors shadow-sm cursor-pointer text-xs"
+                    className="flex items-center gap-1.5 bg-[#FFC629] text-[#101010] font-bold px-3 py-2 rounded-full hover:bg-[#FFC629]/90 transition-colors cursor-pointer text-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('posts.createPost')}</span>
                   </button>
                 </div>
 
-                {/* Posts Feed list */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <div className="flex-1 overflow-y-auto">
                   {isLoadingPosts ? (
                     <div className="py-20 flex justify-center items-center">
                       <Loader2 className="w-6 h-6 animate-spin text-[#FFC629]" />
                     </div>
                   ) : posts.length === 0 ? (
-                    <div className="py-20 flex flex-col items-center justify-center text-center gap-3">
+                    <div className="py-20 flex flex-col items-center justify-center text-center gap-3 px-6">
                       <p className="text-[#B7B4AC] font-medium text-sm">{t('posts.noPosts')}</p>
                       <button
+                        type="button"
                         onClick={() => setIsCreatePostModalOpen(true)}
                         className="flex items-center gap-1.5 bg-[#FFC629] text-[#101010] font-bold px-4 py-2 rounded-full hover:bg-[#FFC629]/90 transition-colors cursor-pointer text-xs"
                       >
@@ -3418,109 +3475,124 @@ export default function AppScreen() {
                       </button>
                     </div>
                   ) : (
-                    posts.map((post) => (
-                      <div
-                        key={post.id}
-                        className="p-4 rounded-2xl bg-[#1D1D1D] border border-[#353535] shadow-lg space-y-3"
-                      >
-                        {/* Header */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-[#F7F5EF]">
-                              {post.firstName}{post.age ? `, ${post.age}` : ''}
-                            </span>
-                            {post.isVerified && (
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#3FB950]" />
-                            )}
-                            {post.location && (
-                              <span className="text-xs text-[#B7B4AC]">• {post.location}</span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-[#B7B4AC]">
-                              {formatWebRelativeTime(post.createdAt)}
-                            </span>
-                            <div className="relative">
-                              <button
-                                onClick={() => setPostActionTarget(postActionTarget?.id === post.id ? null : post)}
-                                className="p-1 text-[#B7B4AC] hover:text-[#F7F5EF] rounded transition-colors cursor-pointer"
-                              >
-                                <MoreHorizontal className="w-4 h-4" />
-                              </button>
-                              {postActionTarget?.id === post.id && (
-                                <div className="absolute right-0 top-full mt-1 w-36 bg-[#161B22] border border-[#353535] rounded-xl shadow-xl z-20 py-1 overflow-hidden">
-                                  {post.isOwn ? (
-                                    <button
-                                      onClick={() => handleDeletePost(post)}
-                                      className="w-full px-3 py-1.5 text-left text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>{t('posts.delete')}</span>
-                                    </button>
-                                  ) : (
-                                    <>
+                    <div className="divide-y divide-[#353535]">
+                      {posts.map((post) => (
+                        <article key={post.id} className="bg-[#101010]">
+                          <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-sm text-[#F7F5EF] truncate">
+                                  {post.firstName}{post.age ? `, ${post.age}` : ''}
+                                </span>
+                                {post.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#FFC629] shrink-0" />}
+                              </div>
+                              {post.location && <p className="mt-0.5 text-[11px] text-[#B7B4AC] truncate">{post.location}</p>}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-[11px] text-[#B7B4AC]">{formatWebRelativeTime(post.createdAt)}</span>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  aria-label={t('chatMenu.menu')}
+                                  onClick={() => setPostActionTarget(postActionTarget?.id === post.id ? null : post)}
+                                  className="p-1.5 text-[#B7B4AC] hover:text-[#F7F5EF] rounded-full transition-colors cursor-pointer"
+                                >
+                                  <MoreHorizontal className="w-5 h-5" />
+                                </button>
+                                {postActionTarget?.id === post.id && (
+                                  <div className="absolute right-0 top-full mt-1 w-40 bg-[#1D1D1D] border border-[#353535] rounded-xl shadow-xl z-30 py-1 overflow-hidden">
+                                    {post.isOwn ? (
                                       <button
-                                        onClick={() => {
-                                          setPostReportReason('');
-                                          setPostReportError('');
-                                          setPostReportOpen(true);
-                                        }}
-                                        className="w-full px-3 py-1.5 text-left text-xs text-[#F7F5EF] hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                                        type="button"
+                                        onClick={() => handleDeletePost(post)}
+                                        className="w-full px-3 py-2 text-left text-xs text-red-400 hover:bg-white/5 flex items-center gap-2 cursor-pointer"
                                       >
-                                        <Flag className="w-3.5 h-3.5" />
-                                        <span>{t('posts.report')}</span>
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>{t('posts.delete')}</span>
                                       </button>
-                                      <button
-                                        onClick={() => handleHidePostAuthor(post)}
-                                        className="w-full px-3 py-1.5 text-left text-xs text-[#F7F5EF] hover:bg-white/5 flex items-center gap-2 cursor-pointer"
-                                      >
-                                        <EyeOff className="w-3.5 h-3.5" />
-                                        <span>{t('posts.hideAuthor')}</span>
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              )}
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setPostReportReason('');
+                                            setPostReportError('');
+                                            setPostReportOpen(true);
+                                          }}
+                                          className="w-full px-3 py-2 text-left text-xs text-[#F7F5EF] hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Flag className="w-3.5 h-3.5" />
+                                          <span>{t('posts.report')}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleHidePostAuthor(post)}
+                                          className="w-full px-3 py-2 text-left text-xs text-[#F7F5EF] hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <EyeOff className="w-3.5 h-3.5" />
+                                          <span>{t('posts.hideAuthor')}</span>
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Text */}
-                        <p className="text-sm text-[#F7F5EF] leading-relaxed whitespace-pre-wrap">
-                          {post.text}
-                        </p>
+                          {!!post.text && (
+                            <p className="px-4 pb-3 text-sm text-[#F7F5EF] leading-relaxed whitespace-pre-wrap break-words">
+                              {post.text}
+                            </p>
+                          )}
 
-                        {/* Photos (up to 2) */}
-                        {post.photoUrls && post.photoUrls.length > 0 && (
-                          <div className={`grid gap-2 rounded-xl overflow-hidden ${post.photoUrls.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                            {post.photoUrls.slice(0, 2).map((url, idx) => (
-                              <img
-                                key={idx}
-                                src={url}
-                                alt="Post"
-                                className="w-full h-52 object-cover rounded-lg bg-[#292929]"
-                              />
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Footer: Like */}
-                        <div className="pt-2 border-t border-[#353535] flex items-center gap-4">
-                          <button
-                            onClick={() => handleToggleLikePost(post.id)}
-                            className="flex items-center gap-1.5 text-xs text-[#B7B4AC] hover:text-red-400 transition-colors cursor-pointer"
-                          >
-                            <Heart
-                              className={`w-4 h-4 ${post.isLiked ? 'fill-red-500 text-red-500' : ''}`}
+                          {post.videoUrl ? (
+                            <video
+                              src={post.videoUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="w-full max-h-[620px] min-h-[280px] object-contain bg-black"
                             />
-                            {/* Viewers never see any count; author sees count ONLY when > 0 */}
-                            {post.isOwn && typeof post.likeCount === 'number' && post.likeCount > 0 && (
-                              <span className="font-semibold text-xs text-[#F7F5EF]">{post.likeCount}</span>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                          ) : post.photoUrls?.length > 0 ? (
+                            <div className="flex w-full overflow-x-auto snap-x snap-mandatory bg-black">
+                              {post.photoUrls.map((url, index) => (
+                                <div key={`${post.id}-${index}`} className="min-w-full w-full snap-center">
+                                  <img
+                                    src={url}
+                                    alt={`Post photo ${index + 1}`}
+                                    loading="lazy"
+                                    className="w-full h-[min(70vh,620px)] object-cover"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          <div className="px-4 py-3 flex items-center gap-5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLikePost(post.id)}
+                              aria-pressed={post.isLiked}
+                              className="inline-flex items-center gap-2 text-sm text-[#B7B4AC] hover:text-[#FFC629] transition-colors cursor-pointer"
+                            >
+                              <Heart className={`w-5 h-5 ${post.isLiked ? 'fill-[#FFC629] text-[#FFC629]' : ''}`} />
+                              {post.isOwn && typeof post.likeCount === 'number' && post.likeCount > 0 && (
+                                <span className="font-semibold text-xs text-[#F7F5EF]">{post.likeCount}</span>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openPostComments(post)}
+                              className="inline-flex items-center gap-2 text-sm text-[#B7B4AC] hover:text-[#FFC629] transition-colors cursor-pointer"
+                            >
+                              <MessageCircle className="w-5 h-5" />
+                              <span className="text-xs">{t('posts.comments')}</span>
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -5849,7 +5921,7 @@ export default function AppScreen() {
         </button>
         <button
           type="button"
-          onClick={() => { setActiveTab('social'); setDiscoverSegment('forYou'); }}
+          onClick={() => { setActiveTab('social'); setDiscoverSegment('forYou'); setSocialSegment('feed'); }}
           aria-current={activeTab === 'social' ? 'page' : undefined}
           className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-[10px] font-semibold transition-all cursor-pointer ${activeTab === 'social' ? 'bg-[#FFC629] text-[#101010]' : 'text-[#B7B4AC] hover:bg-[#292929]'}`}
         >
@@ -6247,6 +6319,52 @@ export default function AppScreen() {
                 <span>{t('posts.publish')}</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* POST COMMENTS MODAL */}
+      {postCommentsTarget && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-lg max-h-[82vh] bg-[#1D1D1D] border border-[#353535] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#353535] flex items-center justify-between">
+              <span className="font-bold text-sm text-[#F7F5EF]">{t('posts.comments')}</span>
+              <button type="button" onClick={() => setPostCommentsTarget(null)} className="p-1 text-[#B7B4AC] hover:text-[#F7F5EF]" aria-label="Close comments">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {postCommentsLoading ? (
+                <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-[#FFC629]" /></div>
+              ) : postComments.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#B7B4AC]">{t('posts.noComments')}</p>
+              ) : (
+                postComments.map((comment) => (
+                  <p key={comment.id} className="text-sm text-[#F7F5EF] leading-relaxed">
+                    <span className="font-bold text-[#FFC629]">{comment.firstName} </span>{comment.text}
+                  </p>
+                ))
+              )}
+            </div>
+            <form
+              className="p-3 border-t border-[#353535] flex items-center gap-2"
+              onSubmit={(event) => { event.preventDefault(); void sendPostComment(); }}
+            >
+              <input
+                value={postCommentDraft}
+                onChange={(event) => setPostCommentDraft(event.target.value)}
+                maxLength={300}
+                placeholder={t('posts.commentPlaceholder')}
+                className="flex-1 min-w-0 rounded-full bg-[#101010] border border-[#353535] px-4 py-2.5 text-sm text-[#F7F5EF] outline-none focus:border-[#FFC629]"
+              />
+              <button
+                type="submit"
+                disabled={sendingPostComment || !postCommentDraft.trim()}
+                className="rounded-full bg-[#FFC629] text-[#101010] font-bold text-xs px-4 py-2.5 disabled:opacity-50"
+              >
+                {sendingPostComment ? <Loader2 className="w-4 h-4 animate-spin" /> : t('posts.sendComment')}
+              </button>
+            </form>
           </div>
         </div>
       )}
