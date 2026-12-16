@@ -34,6 +34,11 @@ export default function DownloadPage() {
           </div>
           <div className="space-y-2">
             <h2 className="font-serif text-2xl font-bold text-bone">KINN for Android</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-bone-ghost">
+              <span>Version <strong className="text-bone">1.0.0</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Build <strong className="text-bone">20261214152112</strong></span>
+            </div>
             <p className="text-sm text-bone-dim leading-relaxed">
               The download always points to the newest published Android release. When we publish an update, this same page automatically serves the new version.
             </p>
