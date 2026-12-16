@@ -219,6 +219,7 @@ export default function AppScreen() {
   const [admirers, setAdmirers] = useState<any[]>([]);
   const [admirersCount, setAdmirersCount] = useState(0);
   const [unreadActivityCount, setUnreadActivityCount] = useState(0);
+  const [postNotifications, setPostNotifications] = useState<Array<{ id: string; type: 'like' | 'comment'; actorName: string; text?: string }>>([]);
   const [accountStatus, setAccountStatus] = useState<string | null>(null);
   const [marriageProfile, setMarriageProfile] = useState<any>(null);
   const [sentProposals, setSentProposals] = useState<any[]>([]);
@@ -2117,7 +2118,7 @@ export default function AppScreen() {
   const [blockPhoneInput, setBlockPhoneInput] = useState('');
   const [blockingPhone, setBlockingPhone] = useState(false);
   const [photoCompliments, setPhotoCompliments] = useState<{ id: string; senderId?: string; senderFirstName: string; commentText: string; giftType?: string }[]>([]);
-  const [activityFilter, setActivityFilter] = useState<'all' | 'likes' | 'compliments' | 'searches'>('all');
+  const [activityFilter, setActivityFilter] = useState<'requests' | 'all' | 'likes' | 'golden' | 'compliments' | 'searches' | 'posts'>('requests');
 
   useEffect(() => {
     if (!token) return;
@@ -2136,6 +2137,12 @@ export default function AppScreen() {
       .then((d) => {
         if (Array.isArray(d)) setPhotoCompliments(d);
       })
+      .catch(() => {});
+    apiFetch('/api/posts/notifications', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (Array.isArray(d)) setPostNotifications(d); })
       .catch(() => {});
   }, [token]);
 
@@ -5066,10 +5073,13 @@ export default function AppScreen() {
             <div className="flex gap-2 overflow-x-auto pb-1 shrink-0">
               {(
                 [
+                  { key: 'requests', label: t('discover.requestsTab') },
                   { key: 'all', label: t('activity.all') },
                   { key: 'likes', label: t('activity.likes') },
+                  { key: 'golden', label: t('discover.goldenBid') },
                   { key: 'compliments', label: t('activity.compliments') },
                   { key: 'searches', label: t('activity.searches') },
+                  { key: 'posts', label: t('activity.posts') },
                 ] as const
               ).map((pill) => (
                 <button
@@ -5086,6 +5096,33 @@ export default function AppScreen() {
                 </button>
               ))}
             </div>
+
+            {activityFilter === 'requests' && (
+              <section className="flex flex-col gap-3">
+                {isLoadingRequests ? (
+                  <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#FFC629]" /></div>
+                ) : pendingRequests.length === 0 ? (
+                  <div className="py-14 flex flex-col items-center gap-3 text-center">
+                    <Inbox className="w-10 h-10 text-[#6F6B63]" />
+                    <span className="text-sm font-semibold text-[#B7B4AC]">{t('requests.emptyTitle')}</span>
+                    <span className="text-xs text-[#8B949E]">New people who want to connect will appear here.</span>
+                  </div>
+                ) : pendingRequests.map((request) => (
+                  <article key={request.id} className="rounded-2xl border border-[#353535] bg-[#1D1D1D] p-3 flex gap-3">
+                    {request.photoUrl ? <img src={request.photoUrl} alt="" className="h-20 w-20 rounded-xl object-cover" /> : <div className="h-20 w-20 rounded-xl bg-[#292929] flex items-center justify-center"><User className="w-7 h-7 text-[#6F6B63]" /></div>}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1"><span className="font-bold text-sm text-[#F7F5EF]">{request.firstName}{request.age ? `, ${request.age}` : ''}</span>{request.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#FFC629]" />}</div>
+                      <p className="text-[11px] text-[#8B949E] mt-0.5">{request.campusName || request.city || request.district || ''}</p>
+                      {request.bio && <p className="text-xs text-[#B7B4AC] mt-1 line-clamp-2">{request.bio}</p>}
+                      <div className="flex gap-2 mt-2">
+                        <button type="button" onClick={() => void handleAcceptTalkRequest(request.id)} disabled={isAcceptingRequest || isDecliningRequest} className="flex-1 rounded-full bg-[#FFC629] text-[#101010] py-2 text-xs font-bold disabled:opacity-50">{isAcceptingRequest ? '…' : 'Accept'}</button>
+                        <button type="button" onClick={() => void handleDeclineTalkRequest(request.id)} disabled={isAcceptingRequest || isDecliningRequest} className="rounded-full border border-[#4A4540] text-[#B7B4AC] px-4 py-2 text-xs font-semibold disabled:opacity-50">{isDecliningRequest ? '…' : 'Decline'}</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </section>
+            )}
 
             {/* Secret Crush Matcher (Confidential 3 Slots) */}
             {activityFilter === 'all' && (
@@ -5132,6 +5169,21 @@ export default function AppScreen() {
                   );
                 })}
               </section>
+            )}
+
+            {(activityFilter === 'all' || activityFilter === 'posts') && postNotifications.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#FFC629]">{t('activity.posts')}</h3>
+                {postNotifications.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-[#353535] bg-[#1D1D1D] p-3 flex items-center gap-3">
+                    {item.type === 'like' ? <Heart className="w-4 h-4 text-[#FFC629]" /> : <MessageCircle className="w-4 h-4 text-[#FFC629]" />}
+                    <p className="text-xs text-[#F7F5EF] flex-1">{item.type === 'like' ? t('activity.postLike', { name: item.actorName }) : t('activity.postComment', { name: item.actorName, comment: item.text ?? '' })}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+            {activityFilter === 'posts' && postNotifications.length === 0 && (
+              <div className="py-14 flex flex-col items-center gap-3 text-center"><ImageIcon className="w-10 h-10 text-[#6F6B63]" /><span className="text-sm font-semibold text-[#B7B4AC]">{t('activity.posts')}</span><span className="text-xs text-[#8B949E]">Likes and comments on our posts will appear here.</span></div>
             )}
 
             {/* Received Photo Compliments & Virtual Drinks */}
@@ -5213,14 +5265,14 @@ export default function AppScreen() {
               </div>
             )}
 
-            {(activityFilter === 'all' || activityFilter === 'likes') && (admirers.length === 0 ? (
+            {(activityFilter === 'all' || activityFilter === 'likes' || activityFilter === 'golden') && ((activityFilter === 'golden' ? admirers.filter((adm) => adm.isGoldenBid) : admirers).length === 0 ? (
               <div className="my-auto flex flex-col items-center justify-center py-14 gap-3 text-center">
                 <Heart className="w-10 h-10 text-[#6F6B63]" />
                 <span className="text-sm font-semibold text-[#B7B4AC]">{t('admirers.emptyTitle')}</span>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 pb-20">
-                {admirers.map((adm) => (
+                {(activityFilter === 'golden' ? admirers.filter((adm) => adm.isGoldenBid) : admirers).map((adm) => (
                   <div
                     key={adm.id}
                     className="rounded-2xl bg-[#1D1D1D] border border-[#353535] overflow-hidden flex flex-col relative shadow-lg"
@@ -5274,7 +5326,7 @@ export default function AppScreen() {
               </div>
             ))}
 
-            {!isAdmirersUnblurred && admirers.length > 0 && (
+            {activityFilter !== 'requests' && !isAdmirersUnblurred && admirers.length > 0 && (
               <div className="sticky bottom-2 left-0 right-0 p-3 rounded-2xl bg-[#161B22]/95 backdrop-blur-md border border-[#FFC629]/50 flex items-center justify-between gap-3 shadow-2xl">
                 <span className="text-xs font-bold text-[#FFC629]">{t('admirers.momoPay')}</span>
                 <button
