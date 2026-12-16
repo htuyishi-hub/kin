@@ -1,7 +1,7 @@
 /* KINN PWA worker. Never cache API, auth, Supabase, LiveKit, or member data. */
 const CACHE_NAME = "kinn-static-v1";
 const APP_ROOT = "/app/";
-const ASSET_PREFIX = "/app/assets/";
+const STATIC_PREFIXES = ["/app/assets/", "/app/_expo/static/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(APP_ROOT)));
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith(ASSET_PREFIX)) {
+  if (STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
