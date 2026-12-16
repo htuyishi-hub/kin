@@ -16,9 +16,13 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "KINN uses your camera for video calls with matches.",
-        "NSMicrophoneUsageDescription": "KINN uses your microphone for voice and video calls with matches."
-      }
+        "NSCameraUsageDescription": "KINN uses your camera for video calls with matches and optional live profile photos.",
+        "NSMicrophoneUsageDescription": "KINN uses your microphone for voice messages and video calls with matches.",
+        "NSPhotoLibraryUsageDescription": "KINN needs access to selected photos and videos so you can add profile media.",
+        "NSPhotoLibraryAddUsageDescription": "KINN can save media you choose to your photo library."
+      },
+      "bundleIdentifier": "rw.kin.app",
+      "buildNumber": "1"
     },
     "android": {
       "package": "rw.kin.app",
