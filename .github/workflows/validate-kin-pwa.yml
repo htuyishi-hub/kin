@@ -44,3 +44,11 @@ jobs:
           test -f artifacts/kin-pwa/dist-web/index.html
           test -f artifacts/kin-pwa/dist-web/manifest.json
           test -f artifacts/kin-pwa/dist-web/sw.js
+
+      - name: Upload isolated PWA build
+        uses: actions/upload-artifact@v4
+        with:
+          name: kinn-pwa-browser-preview
+          path: artifacts/kin-pwa/dist-web/
+          if-no-files-found: error
+          retention-days: 7
