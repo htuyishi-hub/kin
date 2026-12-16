@@ -11,6 +11,11 @@
   "theme_color": "#0D1117",
   "lang": "en",
   "icons": [
-    { "src": "/app/pwa-icon.png", "sizes": "any", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/app/pwa-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
