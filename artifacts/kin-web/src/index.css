@@ -48,18 +48,18 @@
 }
 
 :root {
-  /* KINN's brighter editorial palette: warm paper, ink, coral and jewel accents */
-  --night: #FFF8F1;
-  --ink: #FFFFFF;
-  --ink-raised: #F8EDE5;
-  --trust: #E95E4F;
-  --trust-dim: #C84943;
-  --gold: #E95E4F;
-  --bone: #241C1D;
-  --bone-dim: #66595A;
-  --bone-ghost: #958789;
+  /* KINN app palette: charcoal surfaces, warm white text, and signature gold. */
+  --night: #101010;
+  --ink: #191919;
+  --ink-raised: #242424;
+  --trust: #FFC629;
+  --trust-dim: #D99D00;
+  --gold: #FFC629;
+  --bone: #F7F5EF;
+  --bone-dim: #B7B2A5;
+  --bone-ghost: #817C72;
   --teal-mid: #168C83;
-  --divider: #EADBD3;
+  --divider: #343434;
 
   --background: var(--night);
   --foreground: var(--bone);
