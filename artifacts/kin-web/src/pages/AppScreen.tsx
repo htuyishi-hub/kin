@@ -645,10 +645,13 @@ export default function AppScreen() {
   }, [token, isRequestsEnabled]);
 
   useEffect(() => {
-    if (activeTab === 'discover' && (discoverSegment === 'requests' || discoverSegment === 'deck')) {
+    if (
+      (activeTab === 'discover' && (discoverSegment === 'requests' || discoverSegment === 'deck')) ||
+      (activeTab === 'admirers' && activityFilter === 'requests')
+    ) {
       fetchWebPendingRequests();
     }
-  }, [activeTab, discoverSegment, fetchWebPendingRequests]);
+  }, [activeTab, discoverSegment, activityFilter, fetchWebPendingRequests]);
 
   const handleAcceptTalkRequest = async (requestId: string) => {
     if (!token || isAcceptingRequest) return;
