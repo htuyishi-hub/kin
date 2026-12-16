@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
-import { Download, Menu, X, Globe, ArrowUpRight, ChevronDown } from "lucide-react";
+import { Download, Menu, X, Globe, ChevronDown } from "lucide-react";
 import { KinnLogo } from "@/components/KinnLogo";
 import { changeLanguage, getCurrentLanguage, type SupportedLanguage } from "@workspace/i18n";
 
@@ -41,11 +41,8 @@ export function Navbar() {
             <button type="button" onClick={() => toggleLang("rw")} className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${lang === "rw" ? "bg-gold text-night font-bold" : "text-bone-dim hover:text-bone"}`}>RW</button>
           </div>
           <Link href="/download" className="inline-flex items-center gap-1.5 border border-gold/40 text-gold hover:bg-gold/10 px-3.5 py-2 rounded-full font-semibold text-xs transition-colors">
-            <Download className="w-3.5 h-3.5"/><span>APK</span>
+            <Download className="w-3.5 h-3.5"/><span>Android App</span>
           </Link>
-          <a href="https://app.kinn.ink" className="inline-flex items-center gap-1.5 bg-gold text-night px-4 py-2 rounded-full font-bold text-xs hover:bg-gold/90 transition-all shadow-lg shadow-gold/15">
-            <span>{isRw ? "Fungura App" : "Open Web App"}</span><ArrowUpRight className="w-3.5 h-3.5"/>
-          </a>
         </div>
 
         <button type="button" onClick={() => setMobileOpen((v) => !v)} className="md:hidden p-2 rounded-lg border border-divider text-bone" aria-label="Menu">
@@ -70,7 +67,6 @@ export function Navbar() {
               <button type="button" onClick={() => toggleLang("en")} className={`px-3 py-1 rounded-full ${lang === "en" ? "bg-gold text-night font-bold" : "text-bone-dim"}`}>EN</button>
               <button type="button" onClick={() => toggleLang("rw")} className={`px-3 py-1 rounded-full ${lang === "rw" ? "bg-gold text-night font-bold" : "text-bone-dim"}`}>RW</button>
             </div>
-            <a href="https://app.kinn.ink" className="bg-gold text-night px-4 py-2 rounded-full font-bold text-xs">{isRw ? "Fungura App" : "Open Web App"}</a>
           </div>
         </div>
       )}

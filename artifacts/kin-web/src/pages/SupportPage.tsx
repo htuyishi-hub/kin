@@ -30,12 +30,12 @@ export default function SupportPage() {
             <p className="text-bone-dim leading-7 mb-6">Explore dedicated guides for discovery, Golden Bids, calls, group dating and more.</p>
             <span className="inline-flex items-center gap-2 text-gold font-bold">Browse feature guides <ArrowUpRight className="w-4 h-4"/></span>
           </Link>
-          <a href="https://app.kinn.ink" className="rounded-3xl border border-divider bg-ink p-8 hover:border-gold/50 transition-colors">
+          <Link href="/download" className="rounded-3xl border border-divider bg-ink p-8 hover:border-gold/50 transition-colors">
             <div className="w-12 h-12 rounded-2xl bg-violet-500/10 flex items-center justify-center mb-6"><MessageCircle className="w-6 h-6 text-violet-300"/></div>
-            <h2 className="text-2xl font-bold mb-3">Open KINN</h2>
-            <p className="text-bone-dim leading-7 mb-6">Go back to your KINN experience and find the help options available in your account.</p>
-            <span className="inline-flex items-center gap-2 text-gold font-bold">Open web app <ArrowUpRight className="w-4 h-4"/></span>
-          </a>
+            <h2 className="text-2xl font-bold mb-3">Download KINN for Android</h2>
+            <p className="text-bone-dim leading-7 mb-6">Get the Android app to create your account, meet people and continue your conversations.</p>
+            <span className="inline-flex items-center gap-2 text-gold font-bold">Download Android app <ArrowUpRight className="w-4 h-4"/></span>
+          </Link>
         </div>
       </section>
     </main>

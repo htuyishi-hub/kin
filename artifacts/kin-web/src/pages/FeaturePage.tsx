@@ -87,7 +87,7 @@ function FeatureOverview() {
           <p className="relative text-xs font-black uppercase tracking-[.24em] text-[#ffb4a8]">THE KINN EXPERIENCE · 13 WAYS TO CONNECT</p>
           <h1 className="relative mt-5 max-w-4xl font-serif text-5xl font-semibold leading-[.98] tracking-tight md:text-7xl">A connection for every kind of <em className="text-[#ffb4a8]">you.</em></h1>
           <p className="relative mt-6 max-w-2xl text-base leading-7 text-white/75 md:text-lg">Explore every part of KINN—from the first discovery to deeper conversations, bold moves, shared experiences and the freedom to choose your own pace.</p>
-          <a href="https://app.kinn.ink" className="relative mt-8 inline-flex items-center gap-3 rounded-full bg-[#f15d50] px-7 py-4 font-extrabold text-white shadow-xl shadow-black/20 transition hover:-translate-y-1 hover:bg-[#df4c42]">Step inside KINN <ArrowUpRight className="h-5 w-5"/></a>
+          <a href="/download" className="relative mt-8 inline-flex items-center gap-3 rounded-full bg-[#f15d50] px-7 py-4 font-extrabold text-white shadow-xl shadow-black/20 transition hover:-translate-y-1 hover:bg-[#df4c42]">Download Android <ArrowUpRight className="h-5 w-5"/></a>
         </div>
         {groups.map((group) => (
           <section key={group.title} className="kinn-scroll-reveal mb-16">
@@ -97,7 +97,7 @@ function FeatureOverview() {
         ))}
         <section className="container mx-auto max-w-7xl">
           <div className="kinn-feature-final relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#ef6255] via-[#d95462] to-[#7959ac] p-8 text-white shadow-[0_28px_70px_rgba(217,84,98,.24)] md:p-14">
-            <div className="absolute -right-12 -top-24 h-80 w-80 rounded-full border border-white/20"/><div className="relative max-w-3xl"><p className="text-xs font-black uppercase tracking-[.22em] text-white/75">YOUR NEXT CHAPTER</p><h2 className="mt-4 font-serif text-4xl font-semibold leading-tight md:text-6xl">Don't just scroll past connection. Step into it.</h2><p className="mt-5 max-w-xl leading-7 text-white/80">Discover the tools, meet the community and find the kind of connection that feels like yours.</p><a href="https://app.kinn.ink" className="mt-8 inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 font-extrabold text-[#d95462] shadow-xl transition hover:-translate-y-1">Explore KINN now <ArrowUpRight/></a></div>
+            <div className="absolute -right-12 -top-24 h-80 w-80 rounded-full border border-white/20"/><div className="relative max-w-3xl"><p className="text-xs font-black uppercase tracking-[.22em] text-white/75">YOUR NEXT CHAPTER</p><h2 className="mt-4 font-serif text-4xl font-semibold leading-tight md:text-6xl">Don't just scroll past connection. Step into it.</h2><p className="mt-5 max-w-xl leading-7 text-white/80">Discover the tools, meet the community and find the kind of connection that feels like yours.</p><a href="/download" className="mt-8 inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 font-extrabold text-[#d95462] shadow-xl transition hover:-translate-y-1">Explore KINN now <ArrowUpRight/></a></div>
           </div>
         </section>
       </section>
@@ -122,7 +122,7 @@ function FeatureDetail({ feature }: { feature: Feature }) {
               <h1 className="text-5xl md:text-7xl font-bold leading-[1.02] tracking-tight mb-7 max-w-3xl">{feature.title}</h1>
               <p className="text-lg md:text-xl text-bone-dim leading-relaxed max-w-2xl mb-9">{feature.lead}</p>
               <div className="flex flex-wrap gap-3">
-                <a href="https://app.kinn.ink" className="inline-flex items-center gap-2 rounded-full bg-gold text-night px-7 py-4 font-bold">Try KINN <ArrowUpRight className="w-4 h-4"/></a>
+                <a href="/download" className="inline-flex items-center gap-2 rounded-full bg-gold text-night px-7 py-4 font-bold">Download Android <ArrowUpRight className="w-4 h-4"/></a>
                 <Link href="/support" className="inline-flex items-center gap-2 rounded-full border border-divider bg-ink/70 px-7 py-4 font-semibold hover:border-gold/50">Get support <ArrowUpRight className="w-4 h-4"/></Link>
               </div>
             </div>
@@ -218,7 +218,7 @@ function FeatureDetail({ feature }: { feature: Feature }) {
       <section className="kinn-scroll-reveal container mx-auto px-4 lg:px-8 max-w-7xl py-20">
         <div className="rounded-[2rem] border border-gold/25 bg-gradient-to-br from-gold/10 to-transparent p-8 md:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
           <div><p className="text-xs uppercase tracking-[.2em] text-gold font-bold mb-3">The KINN difference</p><h2 className="text-3xl md:text-4xl font-bold max-w-2xl">{feature.promise}</h2></div>
-          <a href="https://app.kinn.ink" className="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-gold text-night px-7 py-4 font-bold">Get started <ArrowUpRight className="w-4 h-4"/></a>
+          <a href="/download" className="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-gold text-night px-7 py-4 font-bold">Download Android app <ArrowUpRight className="w-4 h-4"/></a>
         </div>
         <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-bone-dim"><Link href="/features" className="hover:text-gold">All features</Link><Link href="/features/group-dating" className="hover:text-gold">Group dating</Link><Link href="/terms" className="hover:text-gold">Terms</Link></div>
       </section>
