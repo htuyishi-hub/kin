@@ -1,6 +1,8 @@
-import { Links, Meta, Scripts, ScrollViewStyleReset } from "expo-router/html";
+import { ScrollViewStyleReset } from "expo-router/html";
 import type { ReactNode } from "react";
 
+// Expo Router owns the web entry scripts and document metadata injection.
+// Keep this document minimal; these tags are not exported by expo-router/html.
 export default function Root({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
@@ -14,12 +16,9 @@ export default function Root({ children }: { children: ReactNode }) {
         <link rel="manifest" href="/app/manifest.json" />
         <link rel="apple-touch-icon" href="/app/pwa-icon.png" />
         <ScrollViewStyleReset />
-        <Meta />
-        <Links />
       </head>
       <body>
         <div id="root">{children}</div>
-        <Scripts />
       </body>
     </html>
   );
