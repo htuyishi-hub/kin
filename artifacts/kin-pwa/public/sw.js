@@ -1,0 +1,41 @@
+/* KINN PWA worker. Never cache API, auth, Supabase, LiveKit, or member data. */
+const CACHE_NAME = "kinn-static-v1";
+const APP_ROOT = "/app/";
+const ASSET_PREFIX = "/app/assets/";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(APP_ROOT)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key.startsWith("kinn-static-") && key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/") || url.pathname.includes("/rest/v1/") || url.pathname.includes("/storage/v1/")) return;
+
+  if (request.mode === "navigate" && url.pathname.startsWith(APP_ROOT)) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match(APP_ROOT)) || Response.error()));
+    return;
+  }
+
+  if (url.pathname.startsWith(ASSET_PREFIX)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") await cache.put(request, response.clone());
+      return response;
+    })());
+  }
+});

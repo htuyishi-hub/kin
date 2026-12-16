@@ -35,7 +35,14 @@
       ]
     },
     "web": {
-      "favicon": "./assets/images/icon.png"
+      "favicon": "./assets/images/icon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "KINN",
+      "shortName": "KINN",
+      "lang": "en",
+      "themeColor": "#0D1117",
+      "backgroundColor": "#0D1117"
     },
     "plugins": [
       [
@@ -66,7 +73,8 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "baseUrl": "/app"
     },
     "extra": {
       "eas": {

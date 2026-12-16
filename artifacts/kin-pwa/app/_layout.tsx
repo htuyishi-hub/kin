@@ -260,6 +260,15 @@ function WaitForAuthToken({ children }: { children: React.ReactNode }) {
 
 
 export default function RootLayout() {
+  React.useEffect(() => {
+    if (Platform.OS !== "web" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    // Register only the KINN PWA worker; it caches static app assets, never private/API data.
+    navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch((error) => {
+      console.warn("[pwa] Service worker registration failed.", error);
+    });
+  }, []);
+
+
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,

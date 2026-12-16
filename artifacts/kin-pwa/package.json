@@ -1,5 +1,5 @@
 {
-  "name": "@workspace/kin",
+  "name": "@workspace/kin-pwa",
   "version": "0.0.0",
   "packageManager": "pnpm@10.33.2",
   "private": true,
@@ -13,7 +13,9 @@
     "serve": "node server/serve.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "android": "expo run:android",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "build:web": "expo export --platform web --output-dir dist-web",
+    "dev:web": "expo start --web"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
