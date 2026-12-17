@@ -1,0 +1,85 @@
+{
+  "expo": {
+    "name": "kinn",
+    "slug": "kin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "kin",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D1117"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "KINN uses your camera for video calls with matches.",
+        "NSMicrophoneUsageDescription": "KINN uses your microphone for voice and video calls with matches."
+      }
+    },
+    "android": {
+      "package": "rw.kin.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#0D1117"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/images/icon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "KINN",
+      "shortName": "KINN",
+      "lang": "en",
+      "themeColor": "#0D1117",
+      "backgroundColor": "#0D1117"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://replit.com/"
+        }
+      ],
+      "expo-font",
+      "expo-notifications",
+      "expo-web-browser",
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow KINN to access selected photos and videos so you can add profile media.",
+          "cameraPermission": "Allow KINN to take an optional live profile photo."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true,
+      "baseUrl": "/app"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2ced6118-d6e5-40b0-9e95-8894b6be96a6"
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+name: Deploy isolated KINN PWA preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kinn-pwa-preview-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    name: Build and deploy preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Build workspace library declarations
+        run: pnpm run typecheck:libs
+
+      - name: Typecheck isolated PWA
+        run: pnpm --filter @workspace/kin-pwa run typecheck
+
+      - name: Export PWA static site
+        run: pnpm --filter @workspace/kin-pwa run build:web
+
+      - name: Verify installable PWA output
+        run: |
+          test -s artifacts/kin-pwa/dist-web/index.html
+          test -s artifacts/kin-pwa/dist-web/manifest.json
+          test -s artifacts/kin-pwa/dist-web/sw.js
+
+      - name: Check preview deployment credentials
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Deploy preview only
+        working-directory: artifacts/kin-pwa/dist-web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          mkdir -p .vercel
+          printf '{"orgId":"%s","projectId":"%s"}' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
+          npm install --global vercel
+          # Deliberately omit --prod: this creates a preview deployment only.
+          vercel deploy --yes --token "$VERCEL_TOKEN" | tee "$RUNNER_TEMP/vercel-deploy.log"
+
+      - name: Publish preview URL
+        if: success()
+        run: |
+          URL="$(grep -Eo 'https://[^[:space:]]+\.vercel\.app' "$RUNNER_TEMP/vercel-deploy.log" | tail -n 1 || true)"
+          if [ -n "$URL" ]; then
+            {
+              echo "## KINN PWA preview deployed"
+              echo ""
+              echo "$URL"
+              echo ""
+              echo "This is a preview deployment. No production alias was assigned."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Deployment completed, but the preview URL was not extracted. See the Vercel CLI output above."
+          fi
