@@ -96,7 +96,7 @@ function createSupabaseClient(): SupabaseClient | null {
       storage: window.localStorage,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,
+      detectSessionInUrl: true,
     },
   });
 }
@@ -147,6 +147,12 @@ function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [showSecuritySettings, setShowSecuritySettings] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordUpdateMessage, setPasswordUpdateMessage] = useState("");
+  const [passwordUpdateError, setPasswordUpdateError] = useState("");
+  const [passwordUpdating, setPasswordUpdating] = useState(false);
   const [queue, setQueue] = useState<AdminQueue>("payments");
   const [items, setItems] = useState<QueueItem[]>([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
@@ -287,6 +293,47 @@ function App() {
     }
   }
 
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setAuthError("");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) setAuthError(error.message || t("admin.authFailed"));
+  }
+
+  async function updateOwnPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !session || passwordUpdating) return;
+    setPasswordUpdateMessage("");
+    setPasswordUpdateError("");
+    if (session.user.id !== "cec4c60c-9899-4605-929a-7ed95db21ee0" || session.user.email?.toLowerCase() !== "tuyishimirehonore3@gmail.com") {
+      setPasswordUpdateError("This password setup is restricted to the designated Super Admin account.");
+      return;
+    }
+    if (newPassword.length < 12) {
+      setPasswordUpdateError("Use at least 12 characters for the new password.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordUpdateError("The password confirmation does not match.");
+      return;
+    }
+    setPasswordUpdating(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordUpdateMessage("Password updated successfully. We can now sign in with email and password.");
+    } catch (error) {
+      setPasswordUpdateError(error instanceof Error ? error.message : "Could not update the password. Please try again.");
+    } finally {
+      setPasswordUpdating(false);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -392,6 +439,9 @@ function App() {
               {t("admin.signIn")}
               <ArrowUpRight className="h-4 w-4" />
             </button>
+            <button type="button" onClick={() => void signInWithGoogle()} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 font-semibold text-white/85 transition hover:bg-white/[0.06]">
+              Continue with Google
+            </button>
           </form>
         </section>
       </Shell>
@@ -444,10 +494,25 @@ function App() {
       <div className="admin-main">
         <header className="admin-topbar">
           <div><span className="admin-topbar-kicker">KINN / OPERATIONS</span><strong>Administration</strong></div>
-          <div className="admin-topbar-actions"><LanguageToggle /><span className="admin-topbar-email">{session?.user.email}</span><button type="button" onClick={() => void signOut()} className="admin-signout"><LogOut className="h-4 w-4" /><span>{t("admin.signOut")}</span></button></div>
+          <div className="admin-topbar-actions"><LanguageToggle />{session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" && <button type="button" onClick={() => { setShowSecuritySettings((value) => !value); setPasswordUpdateMessage(""); setPasswordUpdateError(""); }} className="admin-signout"><Shield className="h-4 w-4" /><span>Account security</span></button>}<span className="admin-topbar-email">{session?.user.email}</span><button type="button" onClick={() => void signOut()} className="admin-signout"><LogOut className="h-4 w-4" /><span>{t("admin.signOut")}</span></button></div>
         </header>
 
         <main className="admin-content">
+          {showSecuritySettings && session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" && (
+            <section className="mb-6 max-w-2xl rounded-2xl border border-[#C9A84C]/25 bg-[#151a20] p-5 sm:p-6" aria-labelledby="account-security-title">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#C9A84C]">Super Admin account</p><h2 id="account-security-title" className="mt-1 text-lg font-bold">Set email and password sign-in</h2><p className="mt-2 text-sm text-white/55">We are updating the password on the currently signed-in Google account. No email or SMTP step is required.</p></div>
+                <button type="button" onClick={() => setShowSecuritySettings(false)} aria-label="Close account security" className="rounded-lg p-2 text-white/55 hover:bg-white/5">×</button>
+              </div>
+              <form onSubmit={updateOwnPassword} className="mt-5 grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-2 text-xs font-semibold text-white/70">New password<input type="password" autoComplete="new-password" minLength={12} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="rounded-xl border border-white/10 bg-[#0D1117] px-3 py-3 text-sm text-white outline-none focus:border-[#C9A84C]/70" /></label>
+                <label className="grid gap-2 text-xs font-semibold text-white/70">Confirm new password<input type="password" autoComplete="new-password" minLength={12} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} className="rounded-xl border border-white/10 bg-[#0D1117] px-3 py-3 text-sm text-white outline-none focus:border-[#C9A84C]/70" /></label>
+                {passwordUpdateError && <p role="alert" className="sm:col-span-2 text-sm text-rose-300">{passwordUpdateError}</p>}
+                {passwordUpdateMessage && <p role="status" className="sm:col-span-2 text-sm text-emerald-300">{passwordUpdateMessage}</p>}
+                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-white/40">Minimum 12 characters. Password is never sent to our API or logged.</span><button type="submit" disabled={passwordUpdating || newPassword.length < 12 || newPassword !== confirmNewPassword} className="rounded-xl bg-[#C9A84C] px-4 py-2.5 text-sm font-bold text-[#141414] disabled:opacity-40">{passwordUpdating ? "Updating…" : "Set password"}</button></div>
+              </form>
+            </section>
+          )}
           <section className="admin-welcome">
             <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
             <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
