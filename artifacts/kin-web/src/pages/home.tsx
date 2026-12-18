@@ -71,6 +71,12 @@ export default function Home() {
           <h1 className="mt-7 font-serif text-6xl font-semibold leading-[.94] tracking-[-.055em] sm:text-7xl lg:text-[5.7rem]">{isRw ? <>Hura. Menyana. <em className="text-[#ed6255]">Uhuze.</em></> : <>Your world.<br/>Your people.<br/><em className="text-[#ed6255]">Your KINN.</em></>}</h1>
           <p className="mt-7 max-w-xl text-lg leading-8 text-[#6c5b5c] md:text-xl">{isRw ? "Yatekerejwe ku baturage bo muri Afurika, imico yabo n'uburyo bwabo bwo kubana. Menyana n'abantu, wubake ubucuti n'imibanire ifite ireme n'iyo mutuye kure." : "Built with African communities, cultures and ways of connecting in mind. Meet people, build friendships, explore relationships and create meaningful connections across distance."}</p>
           <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center"><PrimaryCTA>{isRw ? "Kuramo porogaramu ya Android" : "Download Android app"}</PrimaryCTA><Link href="/features" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#d9c9c1] bg-white/75 px-7 py-4 text-sm font-extrabold text-[#423436] transition hover:-translate-y-1 hover:border-[#ed6255]">{isRw ? "Menya ibirimo" : "Explore every experience"} <ArrowRight className="h-4 w-4"/></Link></div>
+          <div className="mt-7 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-[.12em]">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#e4f3eb] px-3 py-2 text-[#24785f]"><span className="h-2 w-2 rounded-full bg-[#27947f]"/> Android · Available now</span>
+            <span className="rounded-full border border-[#e7c9bd] bg-white/70 px-3 py-2 text-[#8b7778]">Apple · Coming soon</span>
+            <span className="rounded-full border border-[#e7c9bd] bg-white/70 px-3 py-2 text-[#8b7778]">Windows · Coming soon</span>
+            <span className="rounded-full border border-[#e7c9bd] bg-white/70 px-3 py-2 text-[#8b7778]">Linux · Coming soon</span>
+          </div>
           <div className="mt-9 flex flex-wrap gap-x-5 gap-y-3 text-xs font-bold text-[#897779]"><span className="inline-flex items-center gap-2"><Heart className="h-4 w-4 text-[#ed6255]"/> Meaningful connection</span><span className="inline-flex items-center gap-2"><Users className="h-4 w-4 text-[#268b76]"/> Real community</span><span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#7959ac]"/> Your control</span></div>
         </div>
         <div className="kinn-hero-art relative mx-auto w-full max-w-[690px]">
