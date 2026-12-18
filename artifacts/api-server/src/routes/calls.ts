@@ -175,7 +175,10 @@ router.post("/calls/start", requireAuth, async (req, res) => {
 
   const [usage] = await db.select({
     seconds: sql<number>`coalesce(sum(least(${callSessionsTable.durationSeconds}, ${callSessionsTable.freeSecondsGranted})), 0)`,
-  }).from(callSessionsTable).where(eq(callSessionsTable.matchId, matchId));
+  }).from(callSessionsTable).where(and(
+    eq(callSessionsTable.matchId, matchId),
+    sql`${callSessionsTable.freeSecondsGranted} <= ${FREE_VIDEO_SECONDS}`,
+  ));
   const freeRemaining = Math.max(0, FREE_VIDEO_SECONDS - Number(usage?.seconds ?? 0));
   const [entitlement] = await db.select().from(callEntitlementsTable).where(and(
     eq(callEntitlementsTable.matchId, matchId),
