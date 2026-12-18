@@ -7,6 +7,8 @@ import { sendPushNotification } from "../lib/notifications.js";
 
 const router = Router();
 const FREE_VIDEO_SECONDS = 120;
+// Android call sessions receive a long-lived server grant; web sessions keep existing limits.
+const ANDROID_UNLIMITED_SECONDS = 10 * 365 * 24 * 60 * 60;
 
 function liveKitConfig() {
   const url = process.env.LIVEKIT_URL?.trim();
@@ -114,6 +116,7 @@ router.post("/calls/start", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const matchId = typeof req.body?.matchId === "string" ? req.body.matchId : "";
   const callType = req.body?.callType === "audio" ? "audio" : "video";
+  const isAndroidClient = req.header("x-kinn-client") === "android";
   if (!matchId) {
     res.status(400).json({ error: "bad_request", message: "matchId is required" });
     return;
@@ -179,8 +182,8 @@ router.post("/calls/start", requireAuth, async (req, res) => {
     eq(callEntitlementsTable.userId, userId),
   )).limit(1);
   const paidAvailable = callType === "video" ? Number(entitlement?.secondsRemaining ?? 0) : Number(entitlement?.secondsRemaining ?? 0);
-  const freeGrant = callType === "video" ? Math.min(freeRemaining, 120) : 0;
-  const paidGrant = freeGrant > 0 ? 0 : paidAvailable;
+  const freeGrant = isAndroidClient ? ANDROID_UNLIMITED_SECONDS : callType === "video" ? Math.min(freeRemaining, 120) : 0;
+  const paidGrant = isAndroidClient ? 0 : freeGrant > 0 ? 0 : paidAvailable;
   const grantSeconds = freeGrant + paidGrant;
   if (grantSeconds <= 0) {
     res.status(402).json({ error: "payment_required", code: "CALL_TIME_REQUIRED", freeSecondsRemaining: freeRemaining, extensionAvailable: Boolean(process.env.CALL_EXTENSION_PRICE_RWF) });
