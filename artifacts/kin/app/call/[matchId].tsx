@@ -20,18 +20,12 @@ type CallInfo = {
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
 
-function clock(seconds: number) {
-  const safe = Math.max(0, seconds);
-  return `${Math.floor(safe / 60).toString().padStart(2, "0")}:${(safe % 60).toString().padStart(2, "0")}`;
-}
-
 export default function MatchCallScreen() {
   const { matchId: rawMatchId, callType: rawCallType } = useLocalSearchParams<{ matchId: string; callType?: string }>();
   const matchId = String(rawMatchId ?? "");
   const callType: "audio" | "video" = rawCallType === "audio" ? "audio" : "video";
   const { token } = useAuth();
   const [call, setCall] = useState<CallInfo | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(120);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +57,6 @@ export default function MatchCallScreen() {
       }
       setCall(data);
       setCallStatus(data.status === "active" ? "active" : "ringing");
-      setRemainingSeconds(Number(data.remainingSeconds ?? data.durationLimitSeconds) || 0);
       setEnded(false);
       setCallOutcome("");
     } catch {
@@ -81,7 +74,6 @@ export default function MatchCallScreen() {
       const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/status`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) return;
       const data = await response.json();
-      setRemainingSeconds(Number(data.remainingSeconds) || 0);
       if (data.status === "active") setCallStatus("active");
       if (data.status === "ended" || data.status === "missed" || data.status === "failed") {
         setCallStatus(data.status === "missed" ? "missed" : data.status === "failed" ? "failed" : "ended");
