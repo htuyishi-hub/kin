@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAudioPlayer } from "expo-audio";
-import { ActivityIndicator, AppState, Linking, Platform, Text, TouchableOpacity, View, Vibration } from "react-native";
+import { ActivityIndicator, AppState, Platform, Text, TouchableOpacity, View, Vibration } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,22 +20,14 @@ type CallInfo = {
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
 
-function clock(seconds: number) {
-  const safe = Math.max(0, seconds);
-  return `${Math.floor(safe / 60).toString().padStart(2, "0")}:${(safe % 60).toString().padStart(2, "0")}`;
-}
-
 export default function MatchCallScreen() {
   const { matchId: rawMatchId, callType: rawCallType } = useLocalSearchParams<{ matchId: string; callType?: string }>();
   const matchId = String(rawMatchId ?? "");
   const callType: "audio" | "video" = rawCallType === "audio" ? "audio" : "video";
   const { token } = useAuth();
   const [call, setCall] = useState<CallInfo | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(120);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [paymentPending, setPaymentPending] = useState(false);
-  const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
   const [callStatus, setCallStatus] = useState<"ringing" | "active" | "ended" | "missed" | "failed">("ringing");
@@ -50,14 +42,14 @@ export default function MatchCallScreen() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/calls/start`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-kinn-client": "android" },
         body: JSON.stringify({ matchId, callType }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 402) setEnded(true);
         if (data.code === "LIVEKIT_KEYS_REQUIRED") setError("LiveKit is not configured yet. Add the server URL, API key and API secret to enable calls.");
-        else if (data.code === "CALL_TIME_REQUIRED") setError("Your free video time has been used. Purchase more call time to continue.");
+        else if (data.code === "CALL_TIME_REQUIRED") setError("Call time is unavailable. Please try again later.");
         else if (data.code === "OPENING_EXCHANGE_REQUIRED") setError("Both people need to send an opening message before calls are available.");
         else if (data.code === "CALL_TIME_EXPIRED") setEnded(true);
         else if (!data.code) setError(data.message || "Could not start this call.");
@@ -65,10 +57,8 @@ export default function MatchCallScreen() {
       }
       setCall(data);
       setCallStatus(data.status === "active" ? "active" : "ringing");
-      setRemainingSeconds(Number(data.remainingSeconds ?? data.durationLimitSeconds) || 0);
       setEnded(false);
       setCallOutcome("");
-      setPaymentPending(false);
     } catch {
       setError("Could not connect to KINN calls. Check your internet connection.");
     } finally {
@@ -84,9 +74,8 @@ export default function MatchCallScreen() {
       const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/status`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) return;
       const data = await response.json();
-      setRemainingSeconds(Number(data.remainingSeconds) || 0);
       if (data.status === "active") setCallStatus("active");
-      if (data.status === "ended" || data.status === "missed" || data.status === "failed" || Number(data.remainingSeconds) <= 0) {
+      if (data.status === "ended" || data.status === "missed" || data.status === "failed") {
         setCallStatus(data.status === "missed" ? "missed" : data.status === "failed" ? "failed" : "ended");
         setCallOutcome(data.status === "missed" ? "No answer" : data.status === "failed" ? "Call could not connect" : "Call ended");
         setCall(null);
@@ -100,12 +89,6 @@ export default function MatchCallScreen() {
     const poll = setInterval(() => void refreshCallStatus(), 1800);
     return () => clearInterval(poll);
   }, [call, refreshCallStatus]);
-
-  useEffect(() => {
-    if (!call || callStatus !== "active") return;
-    const countdown = setInterval(() => setRemainingSeconds((value) => Math.max(0, value - 1)), 1000);
-    return () => clearInterval(countdown);
-  }, [call, callStatus]);
 
   // Ringback tone on web; Android uses a repeating vibration cue while the
   // incoming push notification itself uses the system notification sound.
@@ -155,11 +138,6 @@ export default function MatchCallScreen() {
       if (context && context.state !== "closed") void context.close();
     };
   }, [call, callStatus, ringbackPlayer]);
-
-  useEffect(() => {
-    if (remainingSeconds > 0 || !call) return;
-    void refreshCallStatus();
-  }, [remainingSeconds, call, refreshCallStatus]);
 
   useEffect(() => {
     if (!callOutcome) return;
@@ -216,61 +194,6 @@ export default function MatchCallScreen() {
     }
   };
 
-  const buyMoreTime = async () => {
-    if (!token || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch(`${apiBaseUrl}/api/payments/initiate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ productType: "call_extension", matchId }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (data.code === "CALL_EXTENSION_PRICE_REQUIRED") setError("Call extension pricing will be configured with the MoMo payment setup.");
-        else setError(data.message || "Could not start payment.");
-        return;
-      }
-      setPaymentPending(true);
-      setPendingPaymentId(typeof data.paymentId === "string" ? data.paymentId : null);
-      if (data.ussdDialerUrl) await Linking.openURL(data.ussdDialerUrl);
-    } catch {
-      setError("Could not open the payment request.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const checkPaymentAndContinue = async () => {
-    if (!token || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (!pendingPaymentId) throw new Error("No pending call payment was found.");
-      const paymentResponse = await fetch(`${apiBaseUrl}/api/payments/${pendingPaymentId}/status`, { headers: { Authorization: `Bearer ${token}` } });
-      const payment = paymentResponse.ok ? await paymentResponse.json() : null;
-      if (payment?.status !== "completed" || !payment.fulfilled) {
-        setError("Payment is not confirmed yet. Please wait a moment and check again.");
-        return;
-      }
-      if (call) {
-        const response = await fetch(`${apiBaseUrl}/api/calls/${call.callId}/extend`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.message || "Could not extend this call.");
-        setCall((current) => current ? { ...current, durationLimitSeconds: Number(data.durationLimitSeconds), paidSecondsGranted: Number(current.paidSecondsGranted ?? 0) + Number(data.addedSeconds ?? 0) } : current);
-        await refreshCallStatus();
-      } else {
-        await startCall();
-      }
-      setPaymentPending(false);
-      setPendingPaymentId(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not activate call time.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <View style={{ flex: 1, backgroundColor: "#080D12", paddingTop: Platform.OS === "web" ? 12 : 44, paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
@@ -289,15 +212,11 @@ export default function MatchCallScreen() {
             <LiveKitCallRoom serverUrl={call.serverUrl} token={call.token} callType={call.callType} />
           </View>
           <View style={{ alignItems: "center", gap: 5 }}>
-            <Text style={{ color: callStatus === "ringing" ? Colors.gold : Colors.boneDim, fontSize: 12, fontFamily: "Inter_700Bold" }}>{callStatus === "ringing" ? "RINGING · WAITING FOR ANSWER" : Number(call.paidSecondsGranted ?? 0) > 0 ? "PAID CALL TIME" : "FREE VIDEO TIME"}</Text>
-            <Text style={{ color: callStatus === "ringing" ? Colors.gold : remainingSeconds <= 15 ? Colors.danger : Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 36, fontVariant: ["tabular-nums"] }}>{callStatus === "ringing" ? "00:00" : clock(remainingSeconds)}</Text>
-            <Text style={{ color: Colors.boneDim, fontSize: 11, textAlign: "center" }}>{callStatus === "ringing" ? "Your call time starts when both people are connected." : "Connected call time remaining."}</Text>
+            <Text style={{ color: callStatus === "ringing" ? Colors.gold : Colors.boneDim, fontSize: 12, fontFamily: "Inter_700Bold" }}>{callStatus === "ringing" ? "RINGING · WAITING FOR ANSWER" : "UNLIMITED CALL"}</Text>
+            <Text style={{ color: Colors.trust, fontFamily: "Fraunces_700Bold", fontSize: 28 }}>{callStatus === "ringing" ? "Calling…" : "No time limit"}</Text>
+            <Text style={{ color: Colors.boneDim, fontSize: 11, textAlign: "center" }}>{callStatus === "ringing" ? "Waiting for your match to answer." : "Enjoy your private call for as long as you like."}</Text>
           </View>
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 14 }}>
-            {callStatus === "active" && <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ backgroundColor: Colors.inkRaised, borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 13 }}>
-              <Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 12 }}>Add call time</Text>
-            </TouchableOpacity>}
-            {paymentPending && <TouchableOpacity onPress={checkPaymentAndContinue} disabled={busy} style={{ justifyContent: "center", paddingHorizontal: 8 }}><Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 10 }}>I've paid — check</Text></TouchableOpacity>}
             <TouchableOpacity onPress={endCall} disabled={busy} style={{ backgroundColor: Colors.danger, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 13, flexDirection: "row", alignItems: "center", gap: 7 }}>
               <Feather name="phone-off" size={15} color="#FFFFFF" />
               <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 12 }}>End call</Text>
@@ -311,15 +230,11 @@ export default function MatchCallScreen() {
           </View>
           {loading ? <ActivityIndicator color={Colors.trust} size="large" /> : (
             <>
-              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22, textAlign: "center" }}>{callOutcome || (ended ? "Your free call time has ended" : "Ready to connect?")}</Text>
+              <Text style={{ color: Colors.bone, fontFamily: "Fraunces_700Bold", fontSize: 22, textAlign: "center" }}>{callOutcome || (ended ? "Your call has ended" : "Ready to connect?")}</Text>
               <Text style={{ color: Colors.boneDim, fontFamily: "Inter_400Regular", fontSize: 13, textAlign: "center", lineHeight: 20 }}>Start a private call with your match. The call timer begins only after both people connect.</Text>
               <TouchableOpacity onPress={startCall} disabled={busy} style={{ backgroundColor: Colors.trust, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 14 }}>
                 <Text style={{ color: Colors.night, fontFamily: "Inter_700Bold", fontSize: 13 }}>Call again</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={buyMoreTime} disabled={busy} style={{ borderWidth: 1, borderColor: Colors.gold, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 }}>
-                <Text style={{ color: Colors.gold, fontFamily: "Inter_700Bold", fontSize: 12 }}>Buy more call time</Text>
-              </TouchableOpacity>
-              {paymentPending && <TouchableOpacity onPress={checkPaymentAndContinue} disabled={busy} style={{ padding: 8 }}><Text style={{ color: Colors.trust, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>I've paid — check payment</Text></TouchableOpacity>}
             </>
           )}
         </View>
