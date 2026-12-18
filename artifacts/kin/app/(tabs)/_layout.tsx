@@ -2,6 +2,7 @@ import { Tabs, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import { Platform, View, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "@workspace/i18n";
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +13,7 @@ function TabIcon({ name, color, size }: { name: any; color: string; size: number
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { token, isLoading: authLoading, signOut } = useAuth();
   const { data: profile, isLoading: profileLoading, error: profileError } = useGetMe({
@@ -59,8 +61,9 @@ export default function TabLayout() {
           backgroundColor: Colors.ink,
           borderTopColor: Colors.divider,
           borderTopWidth: 1,
-          height: Platform.OS === "ios" ? 80 : 64,
-          paddingBottom: Platform.OS === "ios" ? 24 : 10,
+          // Keep the tab bar above Android's system navigation area.
+          height: Platform.OS === "ios" ? 80 : 64 + insets.bottom,
+          paddingBottom: Platform.OS === "ios" ? 24 : Math.max(10, insets.bottom),
           paddingTop: 8,
           elevation: 0,
         },
@@ -72,7 +75,8 @@ export default function TabLayout() {
           fontSize: 11,
           marginTop: 2,
         },
-        tabBarHideOnKeyboard: true,
+        // Keep Discover, Social, Likes, Chats and Profile navigation visible.
+        tabBarHideOnKeyboard: false,
         tabBarBackground: () => (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.ink }]} />
         ),
