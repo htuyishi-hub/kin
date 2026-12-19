@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health.js";
+import downloadAnalyticsRouter from "./downloadAnalytics.js";
 import authRouter from "./auth.js";
 import auth0AuthRouter from "./auth0Auth.js";
 import meRouter from "./me.js";
@@ -37,6 +38,7 @@ import callsRouter from "./calls.js";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(downloadAnalyticsRouter);
 router.use(authRouter);
 router.use(auth0AuthRouter);
 router.use(meRouter);
