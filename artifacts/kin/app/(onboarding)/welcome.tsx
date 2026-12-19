@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -20,10 +20,22 @@ import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLangu
 
 import { Colors } from '@/constants/colors';
 import { KLogo } from '@/components/KLogo';
-import { ShadowCanvas } from '@/components/ShadowCanvas';
+import { ensureSkiaReady } from '@/utils/loadSkia';
 import { WELCOME_CONFIG } from '@/constants/welcomeConfig';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchProfileRouting } from '@/services/authService';
+
+const ShadowCanvas = lazy(async () => {
+  await ensureSkiaReady();
+  return import('@/components/ShadowCanvas');
+});
+
+class SafeShadowCanvas extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error: any) { console.warn('[Welcome] ShadowCanvas error:', error); }
+  render() { return this.state.hasError ? null : this.props.children; }
+}
 
 function RevealWord({
   children,
@@ -177,11 +189,15 @@ export default function WelcomeScreen() {
 
       <View style={styles.main}>
         <View style={[styles.animationStage, { height: stageHeight, maxWidth: 390 }]}>
-          <ShadowCanvas
-            textOpacity={animationTextOpacity}
-            screenWidth={Math.min(width - 36, 390)}
-            screenHeight={stageHeight}
-          />
+          <SafeShadowCanvas>
+            <Suspense fallback={null}>
+              <ShadowCanvas
+                textOpacity={animationTextOpacity}
+                screenWidth={Math.min(width - 36, 390)}
+                screenHeight={stageHeight}
+              />
+            </Suspense>
+          </SafeShadowCanvas>
         </View>
 
         {logoComplete && (
@@ -214,15 +230,7 @@ export default function WelcomeScreen() {
               />
             </View>
 
-            <Animated.View
-              style={[
-                styles.actions,
-                useAnimatedStyle(() => ({
-                  opacity: 0,
-                  transform: [{ translateY: 16 }],
-                })),
-              ]}
-            >
+            <View style={styles.actions}>
               <ActionButtons
                 actionsRevealDelay={actionsRevealDelay}
                 createLabel={t('auth.email.createAccount')}
@@ -230,7 +238,7 @@ export default function WelcomeScreen() {
                 onCreate={() => router.push('/(onboarding)/email')}
                 onSignIn={() => router.push('/(onboarding)/sign-in')}
               />
-            </Animated.View>
+            </View>
           </View>
         )}
       </View>
