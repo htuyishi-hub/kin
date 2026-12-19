@@ -23,7 +23,7 @@
     "android": {
       "package": "rw.kin.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/kinn-launcher.png",
+        "foregroundImage": "./assets/images/kinn-adaptive-foreground.png",
         "backgroundColor": "#0D1117"
       },
       "permissions": [
