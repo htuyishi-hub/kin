@@ -22,9 +22,10 @@
     },
     "android": {
       "package": "rw.kin.app",
+      "icon": "./assets/images/kinn-android-icon.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#0D1117"
+        "foregroundImage": "./assets/images/kinn-android-icon.png",
+        "backgroundColor": "#101010"
       },
       "permissions": [
         "android.permission.CAMERA",
