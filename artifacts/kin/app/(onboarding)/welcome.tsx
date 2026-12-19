@@ -75,7 +75,7 @@ function RevealText({
   startDelay: number;
   style?: any;
 }) {
-  const words = useMemo(() => text.split(/\\s+/).filter(Boolean), [text]);
+  const words = useMemo(() => text.trim().split(' ').filter(Boolean), [text]);
   return (
     <View style={styles.revealLine}>
       {words.map((word, index) => (
@@ -101,7 +101,7 @@ export default function WelcomeScreen() {
   const animationTextOpacity = useSharedValue(0);
 
   const tagline = t('welcome.tagline');
-  const taglineWordCount = tagline.split(/\\s+/).filter(Boolean).length;
+  const taglineWordCount = tagline.trim().split(' ').filter(Boolean).length;
   const actionsRevealDelay = 1450 + Math.max(0, taglineWordCount - 1) * 260 + 620;
   const stageHeight = Math.min(205, Math.max(142, height * 0.22));
   const titleSize = Math.min(40, Math.max(32, width * 0.103));
