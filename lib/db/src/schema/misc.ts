@@ -164,3 +164,8 @@ export type RushSession = typeof rushSessionsTable.$inferSelect;
 export type DateLocationSession = typeof dateLocationSessionsTable.$inferSelect;
 export type Story = typeof storiesTable.$inferSelect;
 export type SecretCrush = typeof secretCrushesTable.$inferSelect;
+
+
+// Official kinn.ink Android download button click events
+export const downloadEventsTable = pgTable("download_events", { id: uuid("id").primaryKey().defaultRandom(), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (table) => [index("idx_download_events_created_at").on(table.createdAt)]);
+export type DownloadEvent = typeof downloadEventsTable.$inferSelect;

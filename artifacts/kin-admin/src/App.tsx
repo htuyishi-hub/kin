@@ -74,6 +74,7 @@ type UserAnalytics = {
   points: Array<{ date: string; userCount: number }>;
   updatedAt: string;
 };
+type DownloadAnalytics = { today: number; thisWeek: number; thisMonth: number; updatedAt: string };
 
 const QUEUE_PATHS: Record<AdminQueue, string> = {
   payments: "/api/admin/payments/pending",
@@ -163,6 +164,9 @@ function App() {
   const [userAnalytics, setUserAnalytics] = useState<UserAnalytics | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
+  const [downloadAnalytics, setDownloadAnalytics] = useState<DownloadAnalytics | null>(null);
+  const [downloadAnalyticsError, setDownloadAnalyticsError] = useState("");
+  const downloadRequestInFlight = useRef(false);
   const analyticsRequestInFlight = useRef(false);
 
   useEffect(() => {
@@ -267,6 +271,20 @@ function App() {
     }
   }, [session, t]);
 
+  const loadDownloadAnalytics = useCallback(async () => {
+    if (!session || !API_BASE_URL || downloadRequestInFlight.current) return;
+    downloadRequestInFlight.current = true;
+    setDownloadAnalyticsError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/analytics/downloads`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (!response.ok) throw new Error("Download analytics request failed");
+      const data: unknown = await response.json();
+      if (!data || typeof data !== "object" || !("today" in data) || typeof data.today !== "number" || !("thisWeek" in data) || typeof data.thisWeek !== "number" || !("thisMonth" in data) || typeof data.thisMonth !== "number" || !("updatedAt" in data) || typeof data.updatedAt !== "string") throw new Error("Invalid download analytics response");
+      setDownloadAnalytics(data as DownloadAnalytics);
+    } catch { setDownloadAnalyticsError("Could not load download statistics."); }
+    finally { downloadRequestInFlight.current = false; }
+  }, [session]);
+
   useEffect(() => {
     if (access === "allowed") void loadQueue();
   }, [access, loadQueue]);
@@ -274,9 +292,10 @@ function App() {
   useEffect(() => {
     if (access !== "allowed") return;
     void loadUserAnalytics();
-    const intervalId = window.setInterval(() => void loadUserAnalytics(), 15_000);
+    void loadDownloadAnalytics();
+    const intervalId = window.setInterval(() => { void loadUserAnalytics(); void loadDownloadAnalytics(); }, 15_000);
     return () => window.clearInterval(intervalId);
-  }, [access, loadUserAnalytics]);
+  }, [access, loadUserAnalytics, loadDownloadAnalytics]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -515,7 +534,7 @@ function App() {
           )}
           <section className="admin-welcome">
             <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
-            <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
+            <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); void loadDownloadAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
           </section>
 
           <section className="admin-stat-grid" aria-label="Platform overview">
@@ -525,6 +544,7 @@ function App() {
             <article className="admin-stat-card"><div className="admin-stat-top"><span>Languages</span><ShieldAlert /></div><strong className="!text-2xl">EN / RW</strong><small>English and Kinyarwanda interface</small></article>
           </section>
 
+          <DownloadStatsPanel analytics={downloadAnalytics} error={downloadAnalyticsError} onRefresh={() => void loadDownloadAnalytics()} />
           <UserGrowthPanel analytics={userAnalytics} loading={loadingAnalytics} error={analyticsError} onRefresh={() => void loadUserAnalytics()} />
 
           <section className="admin-queue-section">
@@ -558,6 +578,11 @@ function App() {
       </div>
     </div>
   );
+}
+
+function DownloadStatsPanel({ analytics, error, onRefresh }: { analytics: DownloadAnalytics | null; error: string; onRefresh: () => void }) {
+ const cards = [{ label: "Today", value: analytics?.today }, { label: "This week", value: analytics?.thisWeek }, { label: "This month", value: analytics?.thisMonth }];
+ return <section className="mb-6 rounded-3xl border border-white/[0.08] bg-[#11161d]/80 p-5 sm:p-6" aria-labelledby="download-analytics-title"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 id="download-analytics-title" className="text-lg font-bold">App downloads</h2><p className="mt-1 text-xs text-white/40">Download button clicks from the official kinn.ink website</p></div><div className="flex items-center gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-1.5 text-xs font-semibold text-emerald-200"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> LIVE · 15 SEC</span><button type="button" onClick={onRefresh} aria-label="Refresh download statistics" className="rounded-xl border border-white/10 p-2 text-white/60 transition hover:text-white"><RefreshCw className="h-4 w-4" /></button></div></div><div className="grid gap-3 sm:grid-cols-3">{cards.map((card) => <article key={card.label} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"><p className="text-xs font-semibold uppercase tracking-wide text-white/40">{card.label}</p><p className="mt-2 text-3xl font-extrabold tabular-nums text-[#E4C977]">{card.value === undefined ? "—" : card.value.toLocaleString()}</p><p className="mt-1 text-[11px] text-white/35">Official website download clicks</p></article>)}</div>{error && <p role="alert" className="mt-3 text-xs text-rose-300">{error}</p>}{analytics && <p className="mt-3 text-right text-[11px] text-white/35">Updated {new Date(analytics.updatedAt).toLocaleTimeString()}</p>}</section>;
 }
 
 function UserGrowthPanel({

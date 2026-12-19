@@ -6,6 +6,7 @@ import { Download, ExternalLink, Smartphone, Apple, Monitor, Laptop } from "luci
 const LATEST_APK_URL =
   "https://github.com/htuyishi-hub/kin/releases/latest/download/app-release.apk";
 const LATEST_RELEASE_URL = "https://github.com/htuyishi-hub/kin/releases/latest";
+const API_BASE_URL = import.meta.env.VITE_API_URL?.replace(/\\/+$/, "");
 
 const upcomingPlatforms = [
   { name: "Apple", detail: "iPhone and iPad", icon: Apple },
@@ -50,6 +51,7 @@ export default function DownloadPage() {
           </div>
           <a
             href={LATEST_APK_URL}
+            onClick={() => { if (API_BASE_URL) void fetch(`${API_BASE_URL}/api/download-events`, { method: "POST", keepalive: true }).catch(() => undefined); }}
             className="w-full py-4 px-5 rounded-xl bg-gold text-night font-bold text-base flex items-center justify-center gap-2 hover:bg-gold/90 transition-all shadow-lg"
           >
             <Download className="w-5 h-5" />
