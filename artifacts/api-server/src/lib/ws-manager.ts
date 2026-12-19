@@ -1,7 +1,8 @@
 import type { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
-import { verifyTokenAsync } from "./jwt.js";\nimport { touchUserActivity } from "./activity.js";
-import { db, messagesTable, profilesTable, matchesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
+import { verifyTokenAsync } from "./jwt.js";
+import { touchUserActivity } from "./activity.js";
+import { db, messagesTable, matchesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
 import { eq, and, or, ne, isNull } from "drizzle-orm";
 
 const rooms = new Map<string, Set<WebSocket>>();
@@ -34,6 +35,7 @@ export function createWsServer(httpServer: Server) {
     ws.isAlive = true;
     ws.on("pong", () => {
       ws.isAlive = true;
+      if (authedUserId) void touchUserActivity(authedUserId);
     });
 
     let subscribedMatchId: string | null = null;
@@ -48,13 +50,7 @@ export function createWsServer(httpServer: Server) {
           try {
             const payload = await verifyTokenAsync(msg["token"]);
             authedUserId = payload.userId;
-            // A live authenticated app socket is a reliable activity signal.
-            // Refresh lastActive on reconnect so background-tab suspensions do
-            // not leave an otherwise active member incorrectly marked Away.
-            void db.update(profilesTable)
-              .set({ lastActive: new Date() })
-              .where(eq(profilesTable.id, authedUserId))
-              .catch(() => {});
+            void touchUserActivity(authedUserId);
             ws.send(JSON.stringify({ type: "authed", userId: authedUserId }));
           } catch {
             ws.send(JSON.stringify({ type: "error", message: "Invalid token" }));
