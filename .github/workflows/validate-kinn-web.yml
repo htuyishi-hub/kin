@@ -47,5 +47,7 @@ jobs:
         run: pnpm --filter @workspace/kin-admin run build
       - name: Validate group dating E2E script syntax
         run: node --check artifacts/api-server/scripts/group-dating-e2e.mjs
+      - name: Typecheck KINN web
+        run: pnpm --filter @workspace/kin-web run typecheck
       - name: Build KINN web
         run: pnpm --filter @workspace/kin-web run build
