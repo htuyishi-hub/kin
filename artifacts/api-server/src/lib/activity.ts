@@ -8,7 +8,12 @@ export async function touchUserActivity(userId: string): Promise<void> {
   const now = Date.now();
   const previous = lastWriteByUser.get(userId) ?? 0;
   if (now - previous < ACTIVITY_WRITE_INTERVAL_MS) return;
-  lastWriteByUser.set(userId, now);\n  if (lastWriteByUser.size > 10_000) {\n    for (const [id, writtenAt] of lastWriteByUser) {\n      if (now - writtenAt > 5 * 60_000) lastWriteByUser.delete(id);\n    }\n  }
+  lastWriteByUser.set(userId, now);
+  if (lastWriteByUser.size > 10_000) {
+    for (const [id, writtenAt] of lastWriteByUser) {
+      if (now - writtenAt > 5 * 60_000) lastWriteByUser.delete(id);
+    }
+  }
   try {
     await db.update(profilesTable)
       .set({ lastActive: new Date(now) })
