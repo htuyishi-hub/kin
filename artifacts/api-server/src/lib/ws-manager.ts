@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
-import { verifyTokenAsync } from "./jwt.js";
+import { verifyTokenAsync } from "./jwt.js";\nimport { touchUserActivity } from "./activity.js";
 import { db, messagesTable, profilesTable, matchesTable, datingGroupMatchesTable, datingGroupMembersTable } from "@workspace/db";
 import { eq, and, or, ne, isNull } from "drizzle-orm";
 

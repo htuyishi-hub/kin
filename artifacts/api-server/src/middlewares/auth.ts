@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db, profilePhotosTable } from "@workspace/db";
-import { verifyTokenAsync } from "../lib/jwt.js";
+import { verifyTokenAsync } from "../lib/jwt.js";\nimport { touchUserActivity } from "../lib/activity.js";
 
 export interface AuthedRequest extends Request {
   userId: string;
@@ -63,7 +63,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   (req as AuthedRequest).userId = verified.userId;
   (req as AuthedRequest).userEmail = verified.email;
   (req as AuthedRequest).userPhone = verified.phone;
-  (req as AuthedRequest).userName = verified.fullName;
+  (req as AuthedRequest).userName = verified.fullName;\n  void touchUserActivity(verified.userId);
 
   try {
     (req as any).log?.info?.({ userId: verified.userId }, "requireAuth: verified token");
