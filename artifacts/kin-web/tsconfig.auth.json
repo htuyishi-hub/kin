@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/pages/EmailScreen.tsx",
+    "src/pages/SignInScreen.tsx"
+  ],
+  "exclude": [],
+  "compilerOptions": {
+    "incremental": false,
+    "noEmit": true
+  }
+}
