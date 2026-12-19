@@ -32,7 +32,8 @@ import moderationAdminRouter from "./moderationAdmin.js";
 import notificationsRouter from "./notifications.js";
 import profilePromptsRouter from "./profilePrompts.js";
 import groupDatingRouter from "./groupDating.js";
-import callsRouter from "./calls.js";\nimport systemMonitorRouter from "./systemMonitor.js";
+import callsRouter from "./calls.js";
+import systemMonitorRouter from "./systemMonitor.js";
 
 const router: IRouter = Router();
 
@@ -41,7 +42,8 @@ router.use(authRouter);
 router.use(auth0AuthRouter);
 router.use(meRouter);
 router.use(verificationRouter);
-router.use(moderationAdminRouter);\nrouter.use(systemMonitorRouter);
+router.use(moderationAdminRouter);
+router.use(systemMonitorRouter);
 router.use(notificationsRouter);
 router.use(profilePromptsRouter);
 router.use(groupDatingRouter);
