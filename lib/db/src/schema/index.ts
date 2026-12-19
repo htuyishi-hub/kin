@@ -19,6 +19,7 @@ export * from "./requests";
 
 
 
+
 export * from "./calls";
 
 export * from "./groupDating";
@@ -27,5 +28,3 @@ export * from "./videos";
 export * from "./adminAudit";
 
 export * from "./pushSubscriptions";
-
-export * from "./downloadEvents";
