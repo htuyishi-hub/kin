@@ -207,18 +207,18 @@ export default function WelcomeScreen() {
                 <RevealText
                   text="Connection,"
                   startDelay={0}
-                  style={[styles.headlineText, { fontSize: titleSize }]}
+                  style={[styles.headlineText, { fontSize: titleSize, lineHeight: titleSize * 1.05 }]}
                 />
                 <RevealText
                   text="with"
                   startDelay={520}
-                  style={[styles.headlineText, styles.headlineGold, { fontSize: titleSize }]}
+                  style={[styles.headlineText, styles.headlineGold, { fontSize: titleSize, lineHeight: titleSize * 1.05 }]}
                 />
               </View>
               <RevealText
                 text="intention."
                 startDelay={850}
-                style={[styles.headlineText, { fontSize: titleSize }]}
+                style={[styles.headlineText, { fontSize: titleSize, lineHeight: titleSize * 1.05 }]}
               />
             </View>
 
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     color: Colors.bone,
     fontFamily: 'Fraunces_700Bold',
     letterSpacing: -1.6,
-    lineHeight: 1.08,
+    lineHeight: 42,
     includeFontPadding: false,
   },
   headlineGold: {
