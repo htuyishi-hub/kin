@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import {
-  AlertCircle,
+  AlertCircle,\n  Activity,\n  Database,\n  HardDrive,
   ArrowUpRight,
   Check,
   ChevronRight,
