@@ -79,7 +79,7 @@ router.get("/admin/system/overview", requireAuth, async (req, res) => {
 
   const memory = process.memoryUsage();
   const snapshot = {
-    status: database.status === "healthy" ? "healthy" : "degraded",
+    status: database.status === "healthy" && storage.status === "healthy" ? "healthy" : "degraded",
     checkedAt,
     onlineUsers,
     totalUsers,
