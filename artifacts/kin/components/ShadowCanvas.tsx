@@ -166,7 +166,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
             dynamicPicture.value = rec.finishRecordingAsPicture();
             runSequence();
           }
-        }, C.fadeOutDuration + 200);
+        }, C.fadeOutDuration + 3800);
       }, loopEnd);
     };
 
@@ -221,7 +221,7 @@ export function ShadowCanvas({ textOpacity, screenWidth: W, screenHeight: H }: S
     return () => cancelAnimationFrame(rafId);
   }, [W, H, groundY]);
 
-  const boomY = groundY + WELCOME_CONFIG.bloom.sourceYOffset;
+  const boomY = logoCenterY;
 
   return (
     <Canvas style={styles.canvas}>
