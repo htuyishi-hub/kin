@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import {
-  AlertCircle,\n  Activity,\n  Database,\n  HardDrive,
+  AlertCircle,
+  Activity,
+  Database,
+  HardDrive,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -69,7 +72,17 @@ type AuditEntry = {
   details: Record<string, unknown> | null;
   createdAt: string;
 };
-type SystemSnapshot = {\n  status: "healthy" | "degraded";\n  checkedAt: string;\n  onlineUsers: number;\n  totalUsers: number;\n  database: { status: "healthy" | "unavailable"; sizeBytes: number | null; latencyMs: number | null };\n  storage: { status: "healthy" | "unavailable"; sizeBytes: number | null; objectCount: number | null; buckets: Array<{ name: string; sizeBytes: number; objectCount: number }> };\n  server: { status: "healthy"; uptimeSeconds: number; memoryRssBytes: number; memoryHeapUsedBytes: number; memoryHeapTotalBytes: number; nodeVersion: string };\n};\n\ntype UserAnalytics = {
+type SystemSnapshot = {
+  status: "healthy" | "degraded";
+  checkedAt: string;
+  onlineUsers: number;
+  totalUsers: number;
+  database: { status: "healthy" | "unavailable"; sizeBytes: number | null; latencyMs: number | null };
+  storage: { status: "healthy" | "unavailable"; sizeBytes: number | null; objectCount: number | null; buckets: Array<{ name: string; sizeBytes: number; objectCount: number }> };
+  server: { status: "healthy"; uptimeSeconds: number; memoryRssBytes: number; memoryHeapUsedBytes: number; memoryHeapTotalBytes: number; nodeVersion: string };
+};
+
+type UserAnalytics = {
   totalUsers: number;
   points: Array<{ date: string; userCount: number }>;
   updatedAt: string;
@@ -300,7 +313,14 @@ function App() {
     return () => window.clearInterval(intervalId);
   }, [access, loadUserAnalytics]);
 
-  useEffect(() => {\n    if (access !== "allowed" || session?.user.id !== "cec4c60c-9899-4605-929a-7ed95db21ee0") return;\n    void loadSystemSnapshot();\n    const intervalId = window.setInterval(() => void loadSystemSnapshot(), 10_000);\n    return () => window.clearInterval(intervalId);\n  }, [access, loadSystemSnapshot, session?.user.id]);\n\n  async function signIn(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (access !== "allowed" || session?.user.id !== "cec4c60c-9899-4605-929a-7ed95db21ee0") return;
+    void loadSystemSnapshot();
+    const intervalId = window.setInterval(() => void loadSystemSnapshot(), 10_000);
+    return () => window.clearInterval(intervalId);
+  }, [access, loadSystemSnapshot, session?.user.id]);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
     setAuthError("");
@@ -492,9 +512,12 @@ function App() {
         </div>
         <div className="admin-workspace-label">WORKSPACE</div>
         <nav className="admin-nav" aria-label="Admin sections">
-          <button type="button" className="admin-nav-item active" aria-current="page">
+          <button type="button" onClick={() => setActiveSection("overview")} className={`admin-nav-item ${activeSection === "overview" ? "active" : ""}`} aria-current={activeSection === "overview" ? "page" : undefined}>
             <Shield className="h-4 w-4" /> Overview
           </button>
+          {session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" && <button type="button" onClick={() => setActiveSection("system")} className={`admin-nav-item ${activeSection === "system" ? "active" : ""}`} aria-current={activeSection === "system" ? "page" : undefined}>
+            <Activity className="h-4 w-4" /> System Monitor <span className="ml-auto rounded-full bg-[#C9A84C]/15 px-2 py-0.5 text-[10px] font-bold text-[#E4C977]">SUPER</span>
+          </button>}
           {tabs.map((tab) => (
             <button key={tab.key} type="button" onClick={() => { setQueue(tab.key); setActiveSection("overview"); }} className={`admin-nav-item ${queue === tab.key ? "selected" : ""}`} aria-pressed={queue === tab.key}>
               <span className="admin-nav-icon">{tab.icon}</span>
@@ -535,7 +558,11 @@ function App() {
               </form>
             </section>
           )}
-          {activeSection === "system" && session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" ? (\n            <SystemMonitorPanel snapshot={systemSnapshot} loading={systemLoading} error={systemError} onRefresh={() => void loadSystemSnapshot()} />\n          ) : (\n          <>\n          <section className="admin-welcome">
+          {activeSection === "system" && session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" ? (
+            <SystemMonitorPanel snapshot={systemSnapshot} loading={systemLoading} error={systemError} onRefresh={() => void loadSystemSnapshot()} />
+          ) : (
+          <>
+          <section className="admin-welcome">
             <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
             <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
           </section>
@@ -575,7 +602,9 @@ function App() {
               {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
           </section>
-          </>\n          )}\n          <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
+          </>
+          )}
+          <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
         </main>
       </div>
     </div>
