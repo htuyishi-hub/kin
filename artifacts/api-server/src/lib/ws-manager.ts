@@ -33,14 +33,14 @@ export function createWsServer(httpServer: Server) {
   wss.on("connection", (rawWs: WebSocket, _req: IncomingMessage) => {
     const ws = rawWs as ExtWebSocket;
     ws.isAlive = true;
+    let subscribedMatchId: string | null = null;
+    let subscribedGroupMatchId: string | null = null;
+    let authedUserId: string | null = null;
+
     ws.on("pong", () => {
       ws.isAlive = true;
       if (authedUserId) void touchUserActivity(authedUserId);
     });
-
-    let subscribedMatchId: string | null = null;
-    let subscribedGroupMatchId: string | null = null;
-    let authedUserId: string | null = null;
 
     ws.on("message", async (raw) => {
       try {
