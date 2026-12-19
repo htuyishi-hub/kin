@@ -4,7 +4,7 @@
     "slug": "kin",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/kinn-launcher.png",
     "scheme": "kin",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -23,7 +23,7 @@
     "android": {
       "package": "rw.kin.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
+        "foregroundImage": "./assets/images/kinn-launcher.png",
         "backgroundColor": "#0D1117"
       },
       "permissions": [
