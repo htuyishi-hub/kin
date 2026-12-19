@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import {
   AlertCircle,
+  Activity,
+  Database,
+  HardDrive,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -69,6 +72,16 @@ type AuditEntry = {
   details: Record<string, unknown> | null;
   createdAt: string;
 };
+type SystemSnapshot = {
+  status: "healthy" | "degraded";
+  checkedAt: string;
+  onlineUsers: number;
+  totalUsers: number;
+  database: { status: "healthy" | "unavailable"; sizeBytes: number | null; latencyMs: number | null };
+  storage: { status: "healthy" | "unavailable"; sizeBytes: number | null; objectCount: number | null; buckets: Array<{ name: string; sizeBytes: number; objectCount: number }> };
+  server: { status: "healthy"; uptimeSeconds: number; memoryRssBytes: number; memoryHeapUsedBytes: number; memoryHeapTotalBytes: number; nodeVersion: string };
+};
+
 type UserAnalytics = {
   totalUsers: number;
   points: Array<{ date: string; userCount: number }>;
@@ -154,6 +167,10 @@ function App() {
   const [passwordUpdateError, setPasswordUpdateError] = useState("");
   const [passwordUpdating, setPasswordUpdating] = useState(false);
   const [queue, setQueue] = useState<AdminQueue>("payments");
+  const [activeSection, setActiveSection] = useState<"overview" | "system">("overview");
+  const [systemSnapshot, setSystemSnapshot] = useState<SystemSnapshot | null>(null);
+  const [systemLoading, setSystemLoading] = useState(false);
+  const [systemError, setSystemError] = useState("");
   const [items, setItems] = useState<QueueItem[]>([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [workingId, setWorkingId] = useState<string | null>(null);
@@ -214,6 +231,24 @@ function App() {
       active = false;
     };
   }, [session, t]);
+
+  const loadSystemSnapshot = useCallback(async () => {
+    if (!session || !API_BASE_URL) return;
+    setSystemLoading(true);
+    setSystemError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/system/overview`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`System monitor request failed (${response.status})`);
+      setSystemSnapshot(await response.json() as SystemSnapshot);
+    } catch {
+      setSystemError("System telemetry is temporarily unavailable. The dashboard will retry automatically.");
+    } finally {
+      setSystemLoading(false);
+    }
+  }, [session]);
 
   const loadQueue = useCallback(async () => {
     if (!session || !API_BASE_URL) return;
@@ -277,6 +312,13 @@ function App() {
     const intervalId = window.setInterval(() => void loadUserAnalytics(), 15_000);
     return () => window.clearInterval(intervalId);
   }, [access, loadUserAnalytics]);
+
+  useEffect(() => {
+    if (access !== "allowed" || session?.user.id !== "cec4c60c-9899-4605-929a-7ed95db21ee0") return;
+    void loadSystemSnapshot();
+    const intervalId = window.setInterval(() => void loadSystemSnapshot(), 10_000);
+    return () => window.clearInterval(intervalId);
+  }, [access, loadSystemSnapshot, session?.user.id]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -470,11 +512,14 @@ function App() {
         </div>
         <div className="admin-workspace-label">WORKSPACE</div>
         <nav className="admin-nav" aria-label="Admin sections">
-          <button type="button" className="admin-nav-item active" aria-current="page">
+          <button type="button" onClick={() => setActiveSection("overview")} className={`admin-nav-item ${activeSection === "overview" ? "active" : ""}`} aria-current={activeSection === "overview" ? "page" : undefined}>
             <Shield className="h-4 w-4" /> Overview
           </button>
+          {session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" && <button type="button" onClick={() => setActiveSection("system")} className={`admin-nav-item ${activeSection === "system" ? "active" : ""}`} aria-current={activeSection === "system" ? "page" : undefined}>
+            <Activity className="h-4 w-4" /> System Monitor <span className="ml-auto rounded-full bg-[#C9A84C]/15 px-2 py-0.5 text-[10px] font-bold text-[#E4C977]">SUPER</span>
+          </button>}
           {tabs.map((tab) => (
-            <button key={tab.key} type="button" onClick={() => setQueue(tab.key)} className={`admin-nav-item ${queue === tab.key ? "selected" : ""}`} aria-pressed={queue === tab.key}>
+            <button key={tab.key} type="button" onClick={() => { setQueue(tab.key); setActiveSection("overview"); }} className={`admin-nav-item ${queue === tab.key ? "selected" : ""}`} aria-pressed={queue === tab.key}>
               <span className="admin-nav-icon">{tab.icon}</span>
               <span>{tab.label}</span>
               <ChevronRight className="admin-nav-chevron h-4 w-4" />
@@ -513,6 +558,10 @@ function App() {
               </form>
             </section>
           )}
+          {activeSection === "system" && session?.user.id === "cec4c60c-9899-4605-929a-7ed95db21ee0" ? (
+            <SystemMonitorPanel snapshot={systemSnapshot} loading={systemLoading} error={systemError} onRefresh={() => void loadSystemSnapshot()} />
+          ) : (
+          <>
           <section className="admin-welcome">
             <div><div className="admin-eyebrow"><i /> CONTROL CENTRE</div><h1>Good to see you.</h1><p>Here’s what’s happening across the KINN community.</p></div>
             <button type="button" onClick={() => { void loadQueue(); void loadUserAnalytics(); }} disabled={loadingQueue || loadingAnalytics} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loadingQueue || loadingAnalytics ? "animate-spin" : ""}`} /> Refresh data</button>
@@ -553,10 +602,64 @@ function App() {
               {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
           </section>
+          </>
+          )}
           <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
         </main>
       </div>
     </div>
+  );
+}
+
+
+function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes)) return "Unavailable";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let index = 1; value >= 1024 && index < units.length; index += 1) {
+    value /= 1024;
+    unit = units[index];
+  }
+  return `${value.toFixed(1)} ${unit}`;
+}
+
+function SystemMonitorPanel({ snapshot, loading, error, onRefresh }: {
+  snapshot: SystemSnapshot | null;
+  loading: boolean;
+  error: string;
+  onRefresh: () => void;
+}) {
+  const age = snapshot ? Math.max(0, Math.round((Date.now() - new Date(snapshot.checkedAt).getTime()) / 1000)) : null;
+  const card = "rounded-2xl border border-white/[0.08] bg-[#11161d]/85 p-5";
+  const metric = "mt-2 text-3xl font-extrabold tabular-nums text-[#E4C977]";
+  const statusClass = (ok: boolean) => ok ? "text-emerald-300" : "text-rose-300";
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div><div className="admin-eyebrow"><i /> SUPER ADMIN / INFRASTRUCTURE</div><h1 className="mt-2 text-3xl font-extrabold">System Monitor</h1><p className="mt-2 text-sm text-white/50">Live platform activity, database capacity and service health.</p></div>
+        <div className="flex items-center gap-3"><span className="admin-live"><i /> AUTO-REFRESH · 10 SEC</span><button type="button" onClick={onRefresh} disabled={loading} className="admin-refresh"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh</button></div>
+      </div>
+      {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm text-rose-200">{error}</div>}
+      {!snapshot && loading && <div className="admin-empty">Connecting to KINN infrastructure…</div>}
+      {snapshot && <>
+        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${snapshot.status === "healthy" ? "border-emerald-400/20 bg-emerald-400/[0.05]" : "border-amber-400/20 bg-amber-400/[0.05]"}`}>
+          <div className="flex items-center gap-3"><span className={`h-2.5 w-2.5 rounded-full ${snapshot.status === "healthy" ? "bg-emerald-400" : "bg-amber-400"}`} /><div><strong>{snapshot.status === "healthy" ? "KINN systems operational" : "Some telemetry needs attention"}</strong><p className="text-xs text-white/45">Checked {age === null ? "—" : age < 5 ? "just now" : `${age}s ago`}</p></div></div>
+          <span className="text-xs text-white/40">Server timestamp: {new Date(snapshot.checkedAt).toLocaleTimeString()}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className={card}><div className="flex items-center justify-between text-sm text-white/55"><span>Online now</span><Activity className="h-4 w-4 text-emerald-300" /></div><strong className={metric}>{snapshot.onlineUsers.toLocaleString()}</strong><p className="mt-1 text-xs text-white/40">Active within the last 2 minutes</p></article>
+          <article className={card}><div className="flex items-center justify-between text-sm text-white/55"><span>Registered users</span><UsersRound className="h-4 w-4" /></div><strong className={metric}>{snapshot.totalUsers.toLocaleString()}</strong><p className="mt-1 text-xs text-white/40">Total member accounts</p></article>
+          <article className={card}><div className="flex items-center justify-between text-sm text-white/55"><span>Database size</span><Database className="h-4 w-4" /></div><strong className={metric}>{formatBytes(snapshot.database.sizeBytes)}</strong><p className={`mt-1 text-xs ${statusClass(snapshot.database.status === "healthy")}`}>{snapshot.database.latencyMs === null ? "Database check unavailable" : `Database query · ${snapshot.database.latencyMs} ms`}</p></article>
+          <article className={card}><div className="flex items-center justify-between text-sm text-white/55"><span>Storage used</span><HardDrive className="h-4 w-4" /></div><strong className={metric}>{formatBytes(snapshot.storage.sizeBytes)}</strong><p className="mt-1 text-xs text-white/40">{snapshot.storage.objectCount === null ? "Storage usage unavailable" : `${snapshot.storage.objectCount.toLocaleString()} stored objects`}</p></article>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className={card}><h2 className="font-bold">Database & file storage</h2><p className="mt-1 text-xs text-white/40">Usage values are measured from Postgres metadata and may differ slightly from provider billing totals.</p><div className="mt-5 space-y-3"><div className="flex justify-between text-sm"><span className="text-white/55">PostgreSQL database</span><strong>{formatBytes(snapshot.database.sizeBytes)}</strong></div><div className="flex justify-between text-sm"><span className="text-white/55">Supabase Storage</span><strong>{formatBytes(snapshot.storage.sizeBytes)}</strong></div><div className="flex justify-between text-sm"><span className="text-white/55">Objects stored</span><strong>{snapshot.storage.objectCount?.toLocaleString() ?? "—"}</strong></div></div><div className="mt-5 border-t border-white/[0.07] pt-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-white/45">Storage by bucket</h3>{snapshot.storage.buckets.length ? snapshot.storage.buckets.map(bucket => <div key={bucket.name} className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="truncate text-white/65">{bucket.name} <span className="text-white/30">({bucket.objectCount})</span></span><strong className="tabular-nums">{formatBytes(bucket.sizeBytes)}</strong></div>) : <p className="text-xs text-white/40">No bucket usage data returned.</p>}</div></section>
+          <section className={card}><h2 className="font-bold">API server</h2><div className="mt-4 flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-emerald-400" /><strong className="text-emerald-300">Responding</strong></div><div className="mt-5 space-y-3 text-sm"><div className="flex justify-between"><span className="text-white/50">Process uptime</span><strong>{Math.floor(snapshot.server.uptimeSeconds / 3600)}h {Math.floor((snapshot.server.uptimeSeconds % 3600) / 60)}m</strong></div><div className="flex justify-between"><span className="text-white/50">Memory in use (RSS)</span><strong>{formatBytes(snapshot.server.memoryRssBytes)}</strong></div><div className="flex justify-between"><span className="text-white/50">Node heap</span><strong>{formatBytes(snapshot.server.memoryHeapUsedBytes)} / {formatBytes(snapshot.server.memoryHeapTotalBytes)}</strong></div><div className="flex justify-between"><span className="text-white/50">Runtime</span><strong>{snapshot.server.nodeVersion}</strong></div><div className="flex justify-between"><span className="text-white/50">Database connectivity</span><strong className={statusClass(snapshot.database.status === "healthy")}>{snapshot.database.status}</strong></div><div className="flex justify-between"><span className="text-white/50">Storage metadata</span><strong className={statusClass(snapshot.storage.status === "healthy")}>{snapshot.storage.status}</strong></div></div><p className="mt-5 border-t border-white/[0.07] pt-4 text-xs leading-5 text-white/35">Memory and uptime describe the Node.js process, not Render host-level CPU or disk limits. Online count is based on recent authenticated activity and is an estimate, not a count of open screens.</p></section>
+        </div>
+      </>}
+    </section>
   );
 }
 
