@@ -25,7 +25,7 @@ import {
 } from "@workspace/i18n";
 import { APP_NAME } from "./config";
 
-type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals" | "members";
+type AdminQueue = "payments" | "selfies" | "posts" | "reports" | "appeals" | "members" | "support";
 type AccessState = "loading" | "signed-out" | "checking" | "allowed" | "denied" | "error";
 type QueueItem = {
   id: string;
@@ -55,6 +55,10 @@ type QueueItem = {
   phoneVerified?: boolean | null;
   institutionVerified?: boolean | null;
   lastActive?: string | null;
+  status?: string;
+  unreadCount?: number;
+  lastSenderRole?: "user" | "support" | null;
+  lastMessageAt?: string;
 };
 type MemberDetails = {
   member: QueueItem & { profilePaused?: boolean; institution?: string | null; campus?: string | null };
@@ -82,6 +86,7 @@ const QUEUE_PATHS: Record<AdminQueue, string> = {
   reports: "/api/admin/reports",
   appeals: "/api/admin/account-appeals",
   members: "/api/admin/members",
+  support: "/api/admin/support/overview",
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -226,7 +231,14 @@ function App() {
       });
       if (!response.ok) throw new Error(`Queue request failed (${response.status})`);
       const data: unknown = await response.json();
-      setItems(Array.isArray(data) ? data as QueueItem[] : []);
+      if (queue === "support") {
+        const conversations = data && typeof data === "object" && "conversations" in data && Array.isArray((data as any).conversations)
+          ? (data as any).conversations
+          : [];
+        setItems(conversations as QueueItem[]);
+      } else {
+        setItems(Array.isArray(data) ? data as QueueItem[] : []);
+      }
     } catch {
       setQueueError(t("admin.loadFailed"));
       setItems([]);
@@ -382,6 +394,7 @@ function App() {
     { key: "reports", label: t("admin.reports"), icon: <ShieldAlert /> },
     { key: "appeals", label: t("admin.appeals"), icon: <UsersRound /> },
     { key: "members", label: "Members", icon: <UsersRound /> },
+    { key: "support", label: "KINN Help", icon: <MessageCircle /> },
   ];
 
   if (!HAS_CONFIG) {
@@ -550,7 +563,7 @@ function App() {
               )}
               <div className="admin-queue-toolbar"><div><strong>{tabs.find((tab) => tab.key === queue)?.label}</strong><span>{loadingQueue ? t("admin.loading") : queue === "members" ? `${items.length} members shown · up to 50 results` : `${items.length} items awaiting review`}</span></div><button type="button" onClick={() => void loadQueue()} disabled={loadingQueue}><RefreshCw className={`h-4 w-4 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh queue</button></div>
               {queueError && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"><AlertCircle className="h-4 w-4 shrink-0" />{queueError}</div>}
-              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
+              {loadingQueue ? <Spinner label={t("admin.loading")} /> : items.length === 0 ? <div className="admin-empty"><div><Check className="h-6 w-6" /></div><strong>{t("admin.empty")}</strong><p>There are no items waiting in this queue right now.</p></div> : queue === "support" ? <div className="divide-y divide-white/[0.07]">{items.map((item) => <article key={item.id} className="p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-bold">{item.fullName || "KINN member"}</h3><p className="mt-1 break-all text-xs text-white/40">{item.email || item.userId}</p><p className="mt-1 text-[11px] text-white/30">Conversation · {item.id}</p></div><div className="flex flex-wrap gap-2"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/65">{item.status || "open"}</span>{Boolean(item.unreadCount) && <span className="rounded-full bg-amber-300/15 px-3 py-1 text-xs font-semibold text-amber-200">{item.unreadCount} unread</span>}</div></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/45"><span>{item.lastSenderRole === "user" ? "Latest message from member" : item.lastSenderRole === "support" ? "Latest reply from KINN" : "No messages yet"}</span><span>{item.lastMessageAt ? new Date(item.lastMessageAt).toLocaleString() : "No activity"}</span></div><p className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-xs text-white/45">Message content remains encrypted. Opened conversation and reply tools are being connected; no ciphertext is displayed here.</p></article>)}</div> : <div className="divide-y divide-white/[0.07]">{items.map((item) => <ReviewCard key={item.id} item={item} accessToken={session?.access_token ?? ""} queue={queue} busy={workingId === item.id || workingId === item.userId} onApprovePayment={() => void approvePayment(item)} onReview={(endpoint, body) => void review(item, endpoint, body)} />)}</div>}
             </div>
           </section>
           <footer className="admin-footer"><Shield className="h-3.5 w-3.5" /> KINN Admin · Access is monitored and protected</footer>
