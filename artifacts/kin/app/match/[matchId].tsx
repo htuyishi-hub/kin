@@ -496,6 +496,15 @@ export default function MatchScreen() {
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
   const [decryptionErrors, setDecryptionErrors] = useState<Record<string, boolean>>({});
+  const getReadableMessageText = (message: Pick<MessageItem, "id" | "content">): string => {
+    if (decryptedMap[message.id] !== undefined) return decryptedMap[message.id];
+    if (message.content.startsWith("e2ee:v1:")) {
+      return decryptionErrors[message.id]
+        ? "This encrypted message could not be decrypted on this device."
+        : "Decrypting message…";
+    }
+    return message.content;
+  };
   const [optimisticMessages, setOptimisticMessages] = useState<OptimisticMessage[]>([]);
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [showNewMessagesPill, setShowNewMessagesPill] = useState(false);
@@ -1406,13 +1415,7 @@ export default function MatchScreen() {
               const isDeleted = Boolean(item.message.deletedAt);
               const textContent = isDeleted
                 ? t("chat.deletedMessage")
-                : item.message.localPlaintext ??
-                  decryptedMap[item.message.id] ??
-                  (decryptionErrors[item.message.id]
-                    ? "This encrypted message could not be decrypted on this device."
-                    : item.message.content.startsWith("e2ee:v1:")
-                      ? "Decrypting message…"
-                      : item.message.content);
+                : item.message.localPlaintext ?? getReadableMessageText(item.message);
 
               return (
                 <View style={[styles.messageRow, { marginBottom: item.isLastInGroup ? 8 : 2 }]}>
@@ -1474,7 +1477,7 @@ export default function MatchScreen() {
                             : item.message.replyTo.mediaType === "voice"
                               ? "🎤 Voice message"
                               : item.message.replyTo.id
-                                ? decryptedMap[item.message.replyTo.id] || item.message.replyTo.content
+                                ? getReadableMessageText({ id: item.message.replyTo.id, content: item.message.replyTo.content })
                                 : item.message.replyTo.content}
                         </Text>
                       </View>
@@ -1724,7 +1727,7 @@ export default function MatchScreen() {
                 {t("chat.replyingTo")}
               </Text>
               <Text style={[styles.inputBannerSubtitle, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {replyingToMessage.mediaType === "voice" ? "🎤 Voice message" : decryptedMap[replyingToMessage.id] || replyingToMessage.content}
+                {replyingToMessage.mediaType === "voice" ? "🎤 Voice message" : getReadableMessageText(replyingToMessage)}
               </Text>
             </View>
             <TouchableOpacity onPress={() => setReplyingToMessage(null)} style={styles.bannerCloseBtn}>
@@ -2207,7 +2210,7 @@ export default function MatchScreen() {
                   const target = actionTargetMessage;
                   setActionTargetMessage(null);
                   if (!target) return;
-                  const messageText = decryptedMap[target.id] || target.content;
+                  const messageText = getReadableMessageText(target);
                   try {
                     if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
                       await navigator.clipboard.writeText(messageText);
@@ -2254,7 +2257,7 @@ export default function MatchScreen() {
                     if (target) {
                       setReplyingToMessage(null);
                       setEditingMessage(target);
-                      setContent(decryptedMap[target.id] || target.content);
+                      setContent(getReadableMessageText(target));
                       inputRef.current?.focus();
                     }
                   }}
