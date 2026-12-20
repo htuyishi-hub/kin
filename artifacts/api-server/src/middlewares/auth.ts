@@ -82,7 +82,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       .filter(Boolean),
   );
   const isAllowlistedAdminRoute =
-    (path === "/admin" || path.startsWith("/admin/")) &&
+    (path === "/admin" || path.startsWith("/admin/") || path === "/support/devices") &&
     adminIds.has(verified.userId);
 
   // Members must save two profile photos before using KINN's protected features.
