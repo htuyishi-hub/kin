@@ -9,12 +9,6 @@ const b64 = (bytes: Uint8Array) => {
   return btoa(binary);
 };
 const unb64 = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
-const concat = (...parts: Uint8Array[]) => {
-  const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) { result.set(part, offset); offset += part.length; }
-  return result;
-};
 const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 async function deriveAesKey(shared: Uint8Array, salt: Uint8Array, info: string) {
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
