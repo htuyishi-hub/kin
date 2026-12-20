@@ -108,7 +108,8 @@ async function getMatchKey(matchId: string): Promise<CryptoKey> {
  * Output format: `e2ee:v1:<iv_base64>:<ciphertext_base64>`
  */
 export async function encryptMessage(plaintext: string, matchId: string): Promise<string> {
-  if (!plaintext || !matchId) return plaintext;
+  if (!plaintext) return plaintext;
+  if (!matchId) throw new Error('Cannot encrypt a message without its conversation context.');
 
   try {
     const crypto = getCrypto();
@@ -137,8 +138,9 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
  * If the message is unencrypted (legacy), returns it as-is.
  */
 export async function decryptMessage(content: string, matchId: string): Promise<string> {
-  if (!content || !matchId) return content;
+  if (!content) return content;
   if (!content.startsWith(PREFIX)) return content;
+  if (!matchId) throw new Error('Cannot decrypt this encrypted message without its conversation context.');
 
   try {
     const crypto = getCrypto();
