@@ -6,6 +6,8 @@ on:
     paths:
       - "artifacts/kin-admin/**"
       - "artifacts/api-server/src/middlewares/auth.ts"
+      - "artifacts/api-server/src/routes/support.ts"
+      - "artifacts/kin/**"
       - "lib/i18n/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -47,6 +49,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Typecheck API server
+        run: pnpm --filter @workspace/api-server run typecheck
+      - name: Typecheck Android app
+        run: pnpm --filter @workspace/kin run typecheck
       - name: Typecheck admin
         run: pnpm --filter @workspace/kin-admin run typecheck
       - name: Build admin
