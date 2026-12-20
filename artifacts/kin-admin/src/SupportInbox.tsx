@@ -21,6 +21,25 @@ export default function SupportInbox({ apiBase, accessToken, conversations, onRe
     return data;
   },[apiBase,accessToken]);
   useEffect(()=>{ let active=true; registerAdminSupportDevice(apiBase,accessToken).then(value=>{if(active)setDevice(value)}).catch(e=>{if(active)setDeviceError(e instanceof Error?e.message:"Secure device registration failed.")}); return ()=>{active=false}; },[apiBase,accessToken]);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      onRefresh();
+      if (!selected || !conversationKey) return;
+      void (async () => {
+        try {
+          const data = await request(`/api/admin/support/${selected.id}/messages`);
+          const readable: Array<{id:string;senderRole:string;text:string;createdAt:string}> = [];
+          for (const message of (data.messages || []) as Message[]) {
+            try { readable.push({ id: message.id, senderRole: message.senderRole, text: await decryptAdminMessage(message.ciphertext, conversationKey), createdAt: message.createdAt }); }
+            catch { readable.push({ id: message.id, senderRole: message.senderRole, text: "Unable to decrypt this message on this device.", createdAt: message.createdAt }); }
+          }
+          setMessages(readable);
+        } catch { /* Keep the last successfully loaded conversation visible while offline. */ }
+      })();
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [selected, conversationKey, request, onRefresh]);
+
   const openConversation = async (item:Conversation) => {
     if(!device) return;
     setSelected(item); setMessages([]); setConversationKey(null); setError(""); setBusy(true);
