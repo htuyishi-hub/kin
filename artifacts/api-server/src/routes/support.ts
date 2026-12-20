@@ -3,7 +3,7 @@ import { pool } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
-const adminIds = new Set((process.env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+const adminIds = new Set([...(process.env.ADMIN_USER_IDS ?? "").split(","), process.env.KINN_SUPPORT_ADMIN_USER_ID ?? ""].map((id) => id.trim()).filter(Boolean));
 let schemaReady: Promise<void> | null = null;
 
 async function ensureSupportSchema() {
