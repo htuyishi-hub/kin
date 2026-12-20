@@ -89,7 +89,7 @@ export async function decryptAdminMessage(ciphertext: string, keyBytes: Uint8Arr
 }
 export async function encryptAdminMessage(plaintext: string, keyBytes: Uint8Array) {
   const nonce = random(12);
-  const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+  const key = await crypto.subtle.importKey("raw", asBuffer(keyBytes), "AES-GCM", false, ["encrypt"]);
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: asBuffer(nonce), tagLength: 128 }, key, asBuffer(encoder.encode(plaintext)));
   return "kinn-support:v1:" + b64(nonce) + ":" + b64(new Uint8Array(encrypted));
 }
