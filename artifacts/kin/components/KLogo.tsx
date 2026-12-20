@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -16,10 +16,8 @@ type Props = {
 };
 
 /**
- * Official KINN mark.
- * Geometry is redrawn from the approved welcome-screen logo:
- * three angular yellow pieces on a pure-black tile.
- * Keep this as the single reusable mark for app branding and support avatars.
+ * Official KINN mark, traced from the approved clean master artwork.
+ * Transparent vector component: surrounding screens own their backgrounds.
  */
 export function KLogo({
   size = 40,
@@ -50,20 +48,10 @@ export function KLogo({
 
   return (
     <Animated.View style={animStyle}>
-      <Svg width={size} height={size} viewBox="0 0 660 660" fill="none">
-        <Rect x="0" y="0" width="660" height="660" rx="0" fill="#000000" />
-        <Path
-          d="M115 156 H213 V279 L115 368 Z"
-          fill={color}
-        />
-        <Path
-          d="M383 156 H512 L350 331 L286 261 Z"
-          fill={color}
-        />
-        <Path
-          d="M55 515 L256 297 L359 410 L465 294 H596 L396 515 L293 401 L185 515 Z"
-          fill={color}
-        />
+      <Svg width={size} height={size * 628 / 1023} viewBox="0 0 1023 628">
+        <Path d="M 998 241 L 774 241 L 580 423 L 578 423 L 397 249 L 170 462 L 24 603 L 244 603 L 441 419 L 443 419 L 627 602 L 803 429 Z" fill={color} />
+        <Path d="M 863 25 L 626 25 L 444 201 L 545 295 L 559 306 Z" fill={color} />
+        <Path d="M 325 24 L 150 25 L 150 390 L 325 222 Z" fill={color} />
       </Svg>
     </Animated.View>
   );
