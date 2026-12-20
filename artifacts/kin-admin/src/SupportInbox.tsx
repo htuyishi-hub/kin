@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, LockKeyhole, MessageCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { LockKeyhole, MessageCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { decryptAdminEnvelope, decryptAdminMessage, encryptAdminMessage, registerAdminSupportDevice } from "./supportCrypto";
 
 type Conversation = { id: string; userId: string; fullName?: string | null; email?: string | null; status: string; unreadCount?: number; lastSenderRole?: string | null; lastMessageAt?: string };
