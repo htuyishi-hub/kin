@@ -79,7 +79,7 @@ router.use(async (_req, res, next) => {
   }
 });
 
-function userId(req: AuthedRequest) { return req.userId; }
+function userId(req: Request) { return (req as AuthedRequest).userId; }
 function isAdmin(id: string) { return adminIds.has(id); }
 function requireAdmin(req: AuthedRequest, res: any): boolean {
   if (!isAdmin(userId(req))) { res.status(403).json({ error: "forbidden" }); return false; }
