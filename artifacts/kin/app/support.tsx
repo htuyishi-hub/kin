@@ -54,7 +54,11 @@ export default function SupportScreen() {
     setConversationId(conversation.id);
     const devicesResult = await request("/support/devices");
     const supportDevices = (devicesResult.devices || []).filter((d: any) => d.userId !== undefined && d.userId !== null);
-    const adminDevices = supportDevices.filter((d: any) => d.userId !== userId);
+    const adminDevices = supportDevices.filter((d: any) => d.userId !== userId && d.keyAlgorithm === "X25519");
+    if (adminDevices.length === 0) {
+      setEncryptionReady(false);
+      throw new Error("KINN support is preparing its secure device. Please retry in a moment.");
+    }
     // The API intentionally returns the member's own and allowlisted support devices.
     // The member's device id is excluded; the remaining entries are support recipients.
     const recipients = supportDevices.filter((d: any) => d.userId !== userId && d.keyAlgorithm === "X25519");
@@ -146,7 +150,7 @@ export default function SupportScreen() {
           const mine = item.senderRole === "user";
           return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}><Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
         }} />
-        {error ? <Text style={{ color: colors.mutedForeground, fontSize: 11, paddingHorizontal: 16 }}>{error}</Text> : null}
+        {error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}><Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{error}</Text><TouchableOpacity onPress={() => void (async () => { try { setError(null); const ready = await prepare(); await refresh(ready.id); } catch (e) { setError(e instanceof Error ? e.message : "Secure setup could not be completed."); } })()}><Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Retry secure setup</Text></TouchableOpacity></View> : null}
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
           <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || !encryptionReady} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
