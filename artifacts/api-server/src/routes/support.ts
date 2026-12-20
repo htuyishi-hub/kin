@@ -287,7 +287,7 @@ router.get("/admin/support/overview", requireAuth, async (req, res) => {
     pool.query(`SELECT c.id, c.user_id AS "userId", p.full_name AS "fullName",
       p.email, c.status, c.last_message_at AS "lastMessageAt",
       (SELECT COUNT(*)::int FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='user' AND m.read_at IS NULL) AS "unreadCount",
-      (SELECT ciphertext FROM support_messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) AS "latestCiphertext"
+      (SELECT sender_role FROM support_messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) AS "lastSenderRole"
       FROM support_conversations c JOIN profiles p ON p.id=c.user_id
       ORDER BY c.last_message_at DESC LIMIT 100`)
   ]);
