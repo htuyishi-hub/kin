@@ -125,9 +125,9 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
     const cipherB64 = bytesToBase64(new Uint8Array(ciphertextBuffer));
 
     return `${PREFIX}${ivB64}:${cipherB64}`;
-  } catch (err) {
-    console.warn('[E2EE] Encryption failed, falling back to plaintext:', err);
-    return plaintext;
+  } catch {
+    // Fail closed: never send readable plaintext when encryption is unavailable.
+    throw new Error('MESSAGE_ENCRYPTION_FAILED');
   }
 }
 
@@ -142,7 +142,7 @@ export async function decryptMessage(content: string, matchId: string): Promise<
   try {
     const crypto = getCrypto();
     const parts = content.slice(PREFIX.length).split(':');
-    if (parts.length !== 2) return content;
+    if (parts.length !== 2) return 'Message unavailable';
 
     const [ivB64, cipherB64] = parts;
     const iv = base64ToBytes(ivB64);
@@ -157,9 +157,9 @@ export async function decryptMessage(content: string, matchId: string): Promise<
 
     const decoder = new TextDecoder();
     return decoder.decode(decryptedBuffer);
-  } catch (err) {
-    console.warn('[E2EE] Decryption failed for message in match', matchId, err);
-    return content;
+  } catch {
+    // Never pass ciphertext to the chat UI when a message cannot be decrypted.
+    return 'Message unavailable';
   }
 }
 

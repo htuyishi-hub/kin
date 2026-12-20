@@ -1044,7 +1044,7 @@ export default function MatchScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         refetchMessages();
       } catch {
-        // non-fatal
+        Alert.alert("KINN", "This message could not be secured and was not updated. Please try again.");
       }
       return;
     }
@@ -1469,7 +1469,8 @@ export default function MatchScreen() {
                             : item.message.replyTo.mediaType === "voice"
                               ? "🎤 Voice message"
                               : item.message.replyTo.id
-                                ? decryptedMap[item.message.replyTo.id] || item.message.replyTo.content
+                                ? decryptedMap[item.message.replyTo.id] ||
+                                  (item.message.replyTo.content.startsWith("e2ee:v1:") ? "Message unavailable" : item.message.replyTo.content)
                                 : item.message.replyTo.content}
                         </Text>
                       </View>
