@@ -72,12 +72,17 @@ async function ensureSupportSchema() {
   await schemaReady;
 }
 
-router.use(async (_req, res, next) => {
+const supportSchemaMiddleware = async (_req: any, res: any, next: any) => {
   try { await ensureSupportSchema(); next(); }
-  catch (error) {
-    (res as any).status(503).json({ error: "support_unavailable", message: "Support is temporarily unavailable." });
+  catch {
+    res.status(503).json({ error: "support_unavailable", message: "Support is temporarily unavailable." });
   }
-});
+};
+
+// Keep support schema initialization scoped to support endpoints so unrelated
+// API routes remain available if support storage is unavailable.
+router.use("/support", supportSchemaMiddleware);
+router.use("/admin/support", supportSchemaMiddleware);
 
 function userId(req: any): string { return req.userId as string; }
 function isAdmin(id: string) { return adminIds.has(id); }
