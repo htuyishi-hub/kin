@@ -162,6 +162,65 @@ router.post("/support/devices", requireAuth, async (req, res) => {
 });
 
 
+router.get("/support/devices", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const adminUserIds = [...adminIds];
+  const result = await pool.query(
+    `SELECT user_id AS "userId", device_id AS "deviceId", public_key AS "publicKey",
+       key_algorithm AS "keyAlgorithm", device_label AS "deviceLabel", created_at AS "createdAt"
+     FROM support_devices
+     WHERE revoked_at IS NULL AND (user_id=$1 OR user_id = ANY($2::uuid[]))
+     ORDER BY created_at ASC`,
+    [id, adminUserIds],
+  );
+  res.json({ devices: result.rows });
+});
+
+router.get("/admin/support/:conversationId/devices", requireAuth, async (req, res) => {
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const result = await pool.query(
+    `SELECT d.user_id AS "userId", d.device_id AS "deviceId", d.public_key AS "publicKey",
+       d.key_algorithm AS "keyAlgorithm", d.device_label AS "deviceLabel", d.created_at AS "createdAt"
+     FROM support_devices d
+     JOIN support_conversations c ON c.user_id=d.user_id
+     WHERE c.id=$1 AND d.revoked_at IS NULL
+     ORDER BY d.created_at ASC`,
+    [String(req.params.conversationId)],
+  );
+  res.json({ devices: result.rows });
+});
+
+router.post("/admin/support/:conversationId/key-envelopes", requireAuth, async (req, res) => {
+  const adminId = userId(req);
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const { recipientDeviceId, wrappedKey, wrappingAlgorithm, keyVersion = 1 } = req.body ?? {};
+  if (typeof recipientDeviceId !== "string" || recipientDeviceId.length < 8 || recipientDeviceId.length > 160 ||
+      typeof wrappedKey !== "string" || wrappedKey.length < 32 || wrappedKey.length > 8192 ||
+      typeof wrappingAlgorithm !== "string" || wrappingAlgorithm.length > 60 ||
+      !Number.isInteger(keyVersion) || keyVersion < 1) {
+    res.status(400).json({ error: "invalid_key_envelope" }); return;
+  }
+  const conversation = await pool.query(
+    "SELECT id, user_id FROM support_conversations WHERE id=$1",
+    [String(req.params.conversationId)],
+  );
+  if (!conversation.rowCount) { res.status(404).json({ error: "conversation_not_found" }); return; }
+  const ownerId = conversation.rows[0].user_id as string;
+  const device = await pool.query(
+    "SELECT id FROM support_devices WHERE user_id=$1 AND device_id=$2 AND revoked_at IS NULL",
+    [ownerId, recipientDeviceId],
+  );
+  if (!device.rowCount) { res.status(404).json({ error: "recipient_device_not_found" }); return; }
+  await pool.query(
+    `INSERT INTO support_key_envelopes(conversation_id,recipient_user_id,recipient_device_id,key_version,wrapped_key,wrapping_algorithm)
+     VALUES($1,$2,$3,$4,$5,$6)
+     ON CONFLICT(conversation_id,recipient_user_id,recipient_device_id,key_version)
+     DO UPDATE SET wrapped_key=EXCLUDED.wrapped_key,wrapping_algorithm=EXCLUDED.wrapping_algorithm`,
+    [conversation.rows[0].id,ownerId,recipientDeviceId,keyVersion,wrappedKey,wrappingAlgorithm],
+  );
+  res.status(201).json({ success: true, createdBy: adminId });
+});
+
 router.post("/support/key-envelopes", requireAuth, async (req, res) => {
   const ownerId = userId(req);
   const { recipientUserId, recipientDeviceId, wrappedKey, wrappingAlgorithm, keyVersion = 1 } = req.body ?? {};
