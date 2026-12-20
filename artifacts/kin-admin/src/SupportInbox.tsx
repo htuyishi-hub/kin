@@ -6,7 +6,7 @@ type Conversation = { id: string; userId: string; fullName?: string | null; emai
 type Message = { id: string; senderRole: "user" | "support"; ciphertext: string; createdAt: string };
 type Props = { apiBase: string; accessToken: string; conversations: Conversation[]; onRefresh: () => void };
 export default function SupportInbox({ apiBase, accessToken, conversations, onRefresh }: Props) {
-  const [device, setDevice] = useState<{deviceId:string;privateKey:string}|null>(null);
+  const [device, setDevice] = useState<{deviceId:string;privateKey:CryptoKey}|null>(null);
   const [deviceError, setDeviceError] = useState("");
   const [selected, setSelected] = useState<Conversation|null>(null);
   const [messages, setMessages] = useState<Array<{id:string;senderRole:string;text:string;createdAt:string}>>([]);
