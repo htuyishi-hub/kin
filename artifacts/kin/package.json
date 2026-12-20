@@ -86,6 +86,10 @@
     "@livekit/react-native-expo-plugin": "1.2.0",
     "@config-plugins/react-native-webrtc": "13.0.0",
     "livekit-client": "^2.23.0",
-    "expo-video": "~3.0.16"
+    "expo-video": "~3.0.16",
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "expo-crypto": "~15.0.8",
+    "@noble/curves": "2.5.0"
   }
 }

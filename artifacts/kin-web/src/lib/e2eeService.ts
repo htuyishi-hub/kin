@@ -1,6 +1,7 @@
 /**
  * End-to-End Encryption (E2EE) Service for Kinn Web Matches.
- * Uses AES-GCM (256-bit) with fresh random 12-byte IV per message and PBKDF2 key derivation.
+ * Legacy v1 compatibility only. New messages must use authenticated per-device sessions.
+ * Encryption/decryption fail closed; plaintext is never used as a fallback.
  */
 
 const keyCache = new Map<string, CryptoKey>();
@@ -75,7 +76,8 @@ async function getMatchKey(matchId: string): Promise<CryptoKey> {
  * Output format: `e2ee:v1:<iv_base64>:<ciphertext_base64>`
  */
 export async function encryptMessage(plaintext: string, matchId: string): Promise<string> {
-  if (!plaintext || !matchId) return plaintext;
+  if (!plaintext) return plaintext;
+  if (!matchId) throw new Error('Cannot encrypt a message without its conversation context.');
 
   try {
     const crypto = getCrypto();
@@ -94,8 +96,8 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
 
     return `${PREFIX}${ivB64}:${cipherB64}`;
   } catch (err) {
-    console.warn('[E2EE] Encryption failed, falling back to plaintext:', err);
-    return plaintext;
+    console.error('[E2EE] Encryption failed; refusing plaintext fallback.', err);
+    throw new Error('Message encryption failed. Please retry; the message was not sent.');
   }
 }
 
@@ -104,13 +106,14 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
  * If the message is unencrypted (legacy), returns it as-is.
  */
 export async function decryptMessage(content: string, matchId: string): Promise<string> {
-  if (!content || !matchId) return content;
+  if (!content) return content;
   if (!content.startsWith(PREFIX)) return content;
+  if (!matchId) throw new Error('Cannot decrypt this encrypted message without its conversation context.');
 
   try {
     const crypto = getCrypto();
     const parts = content.slice(PREFIX.length).split(':');
-    if (parts.length !== 2) return content;
+    if (parts.length !== 2) throw new Error('Malformed encrypted message.');
 
     const [ivB64, cipherB64] = parts;
     const iv = base64ToBytes(ivB64);
@@ -126,8 +129,8 @@ export async function decryptMessage(content: string, matchId: string): Promise<
     const decoder = new TextDecoder();
     return decoder.decode(decryptedBuffer);
   } catch (err) {
-    console.warn('[E2EE] Decryption failed for message in match', matchId, err);
-    return content;
+    console.error('[E2EE] Message decryption failed.', err);
+    throw new Error('This encrypted message could not be decrypted on this device.');
   }
 }
 

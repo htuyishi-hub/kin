@@ -33,6 +33,7 @@ import notificationsRouter from "./notifications.js";
 import profilePromptsRouter from "./profilePrompts.js";
 import groupDatingRouter from "./groupDating.js";
 import callsRouter from "./calls.js";
+import supportRouter from "./support.js";
 
 const router: IRouter = Router();
 
@@ -46,6 +47,7 @@ router.use(notificationsRouter);
 router.use(profilePromptsRouter);
 router.use(groupDatingRouter);
 router.use(callsRouter);
+router.use(supportRouter);
 router.use(photosRouter);
 router.use(mediaRouter);
 router.use(invitesRouter);

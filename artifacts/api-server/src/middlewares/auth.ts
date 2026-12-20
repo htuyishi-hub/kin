@@ -76,13 +76,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   // two-photo requirement for ordinary member endpoints.
   const path = req.originalUrl.split("?")[0].replace(/^\/api(?=\/)/, "");
   const adminIds = new Set(
-    (process.env.ADMIN_USER_IDS ?? "")
-      .split(",")
+    [...(process.env.ADMIN_USER_IDS ?? "").split(","), process.env.KINN_SUPPORT_ADMIN_USER_ID ?? ""]
       .map((id) => id.trim())
       .filter(Boolean),
   );
   const isAllowlistedAdminRoute =
-    (path === "/admin" || path.startsWith("/admin/")) &&
+    (path === "/admin" || path.startsWith("/admin/") || path === "/support/devices") &&
     adminIds.has(verified.userId);
 
   // Members must save two profile photos before using KINN's protected features.
