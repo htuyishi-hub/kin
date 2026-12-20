@@ -495,6 +495,7 @@ export default function MatchScreen() {
   const [pendingVoiceUri, setPendingVoiceUri] = useState<string | null>(null);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
+  const [decryptionErrors, setDecryptionErrors] = useState<Record<string, boolean>>({});
   const [optimisticMessages, setOptimisticMessages] = useState<OptimisticMessage[]>([]);
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [showNewMessagesPill, setShowNewMessagesPill] = useState(false);
@@ -984,22 +985,22 @@ export default function MatchScreen() {
     let isMounted = true;
     async function decryptAll() {
       const updates: Record<string, string> = {};
-      for (const m of messages) {
-        if (m.content && !decryptedMap[m.id] && !m.deletedAt) {
+      const failures: Record<string, boolean> = {};
+      await Promise.all(messages.filter((m) => m.content && !m.deletedAt && !decryptedMap[m.id] && !decryptionErrors[m.id]).map(async (m) => {
+        try {
           updates[m.id] = await decryptMessage(m.content, String(matchId));
+        } catch {
+          failures[m.id] = true;
         }
-      }
-      if (isMounted && Object.keys(updates).length > 0) {
-        setDecryptedMap((prev) => ({ ...prev, ...updates }));
+      }));
+      if (isMounted) {
+        if (Object.keys(updates).length) setDecryptedMap((prev) => ({ ...prev, ...updates }));
+        if (Object.keys(failures).length) setDecryptionErrors((prev) => ({ ...prev, ...failures }));
       }
     }
-    if (messages.length > 0) {
-      decryptAll();
-    }
-    return () => {
-      isMounted = false;
-    };
-  }, [messages, matchId]);
+    if (messages.length > 0) void decryptAll();
+    return () => { isMounted = false; };
+  }, [messages, matchId, decryptedMap, decryptionErrors]);
 
   const { mutate: markPhaseComplete, isPending: isPhasing } = useMarkPhaseComplete({
     mutation: {
@@ -1407,7 +1408,11 @@ export default function MatchScreen() {
                 ? t("chat.deletedMessage")
                 : item.message.localPlaintext ??
                   decryptedMap[item.message.id] ??
-                  (item.message.content.startsWith("e2ee:v1:") ? "..." : item.message.content);
+                  (decryptionErrors[item.message.id]
+                    ? "This encrypted message could not be decrypted on this device."
+                    : item.message.content.startsWith("e2ee:v1:")
+                      ? "Decrypting message…"
+                      : item.message.content);
 
               return (
                 <View style={[styles.messageRow, { marginBottom: item.isLastInGroup ? 8 : 2 }]}>
