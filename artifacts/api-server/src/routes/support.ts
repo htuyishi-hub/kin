@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
 const adminIds = new Set((process.env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
@@ -79,9 +79,9 @@ router.use(async (_req, res, next) => {
   }
 });
 
-function userId(req: Request) { return (req as AuthedRequest).userId; }
+function userId(req: any): string { return req.userId as string; }
 function isAdmin(id: string) { return adminIds.has(id); }
-function requireAdmin(req: AuthedRequest, res: any): boolean {
+function requireAdmin(req: any, res: any): boolean {
   if (!isAdmin(userId(req))) { res.status(403).json({ error: "forbidden" }); return false; }
   return true;
 }
@@ -177,7 +177,7 @@ router.get("/support/devices", requireAuth, async (req, res) => {
 });
 
 router.get("/admin/support/:conversationId/devices", requireAuth, async (req, res) => {
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const result = await pool.query(
     `SELECT d.user_id AS "userId", d.device_id AS "deviceId", d.public_key AS "publicKey",
        d.key_algorithm AS "keyAlgorithm", d.device_label AS "deviceLabel", d.created_at AS "createdAt"
@@ -192,7 +192,7 @@ router.get("/admin/support/:conversationId/devices", requireAuth, async (req, re
 
 router.post("/admin/support/:conversationId/key-envelopes", requireAuth, async (req, res) => {
   const adminId = userId(req);
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const { recipientDeviceId, wrappedKey, wrappingAlgorithm, keyVersion = 1 } = req.body ?? {};
   if (typeof recipientDeviceId !== "string" || recipientDeviceId.length < 8 || recipientDeviceId.length > 160 ||
       typeof wrappedKey !== "string" || wrappedKey.length < 32 || wrappedKey.length > 8192 ||
@@ -267,7 +267,7 @@ router.get("/support/key-envelopes", requireAuth, async (req, res) => {
 
 router.get("/admin/support/:conversationId/key-envelopes", requireAuth, async (req, res) => {
   const adminId = userId(req);
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const result = await pool.query(
     `SELECT recipient_device_id AS "deviceId", key_version AS "keyVersion",
       wrapped_key AS "wrappedKey", wrapping_algorithm AS "wrappingAlgorithm"
@@ -277,7 +277,7 @@ router.get("/admin/support/:conversationId/key-envelopes", requireAuth, async (r
 });
 
 router.get("/admin/support/overview", requireAuth, async (req, res) => {
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const [counts, conversations] = await Promise.all([
     pool.query(`SELECT COUNT(*)::int AS total,
       COUNT(*) FILTER (WHERE status='open')::int AS open,
@@ -295,7 +295,7 @@ router.get("/admin/support/overview", requireAuth, async (req, res) => {
 });
 
 router.get("/admin/support/:conversationId/messages", requireAuth, async (req, res) => {
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const cid = String(req.params.conversationId);
   const messages = await pool.query(
     `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
@@ -310,7 +310,7 @@ router.get("/admin/support/:conversationId/messages", requireAuth, async (req, r
 
 router.post("/admin/support/:conversationId/messages", requireAuth, async (req, res) => {
   const adminId = userId(req);
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const cid = String(req.params.conversationId);
   const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
   if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
@@ -328,7 +328,7 @@ router.post("/admin/support/:conversationId/messages", requireAuth, async (req, 
 
 router.post("/admin/support/:conversationId/notes", requireAuth, async (req, res) => {
   const adminId = userId(req);
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const cid = String(req.params.conversationId);
   const note = req.body?.note;
   if (typeof note !== "string" || note.trim().length < 1 || note.length > 4000) {
@@ -341,7 +341,7 @@ router.post("/admin/support/:conversationId/notes", requireAuth, async (req, res
 });
 
 router.post("/admin/support/:conversationId/status", requireAuth, async (req, res) => {
-  if (!requireAdmin(req as AuthedRequest, res)) return;
+  if (!requireAdmin(req, res)) return;
   const status = req.body?.status;
   if (!["open","awaiting_reply","resolved"].includes(status)) {
     res.status(400).json({ error: "invalid_status" }); return;
