@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LockKeyhole, MessageCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { decryptAdminEnvelope, decryptAdminMessage, encryptAdminMessage, registerAdminSupportDevice } from "./supportCrypto";
 
-type Conversation = { id: string; userId: string; fullName?: string | null; email?: string | null; status: string; unreadCount?: number; lastSenderRole?: string | null; lastMessageAt?: string };
+type Conversation = { id: string; userId?: string; fullName?: string | null; email?: string | null; status: string; unreadCount?: number; lastSenderRole?: string | null; lastMessageAt?: string };
 type Message = { id: string; senderRole: "user" | "support"; ciphertext: string; createdAt: string };
 type Props = { apiBase: string; accessToken: string; conversations: Conversation[]; onRefresh: () => void };
 export default function SupportInbox({ apiBase, accessToken, conversations, onRefresh }: Props) {
