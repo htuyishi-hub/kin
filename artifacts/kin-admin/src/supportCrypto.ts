@@ -1,6 +1,8 @@
 const DEVICE_ID = "kinn.support.admin.device.v1";
-const PRIVATE_KEY = "kinn.support.admin.private.v1";
 const PUBLIC_KEY = "kinn.support.admin.public.v1";
+const DB_NAME = "kinn-support-crypto-v1";
+const STORE_NAME = "device-keys";
+const PRIVATE_KEY_ID = "admin-x25519-private-v1";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const b64 = (bytes: Uint8Array) => {
@@ -10,6 +12,31 @@ const b64 = (bytes: Uint8Array) => {
 };
 const unb64 = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+function openKeyDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Secure key storage is unavailable."));
+  });
+}
+async function loadPrivateKey(): Promise<CryptoKey | null> {
+  const db = await openKeyDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(PRIVATE_KEY_ID);
+    request.onsuccess = () => { db.close(); resolve((request.result as CryptoKey | undefined) || null); };
+    request.onerror = () => { db.close(); reject(request.error || new Error("Could not read the support device key.")); };
+  });
+}
+async function savePrivateKey(key: CryptoKey): Promise<void> {
+  const db = await openKeyDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    transaction.objectStore(STORE_NAME).put(key, PRIVATE_KEY_ID);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onerror = () => { db.close(); reject(transaction.error || new Error("Could not save the support device key.")); };
+  });
+}
 async function deriveAesKey(shared: Uint8Array, salt: Uint8Array, info: string) {
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
@@ -18,17 +45,18 @@ async function deriveAesKey(shared: Uint8Array, salt: Uint8Array, info: string) 
   );
 }
 export async function registerAdminSupportDevice(apiBase: string, token: string) {
-  if (!crypto?.subtle) throw new Error("This browser does not support secure KINN Help encryption.");
+  if (!crypto?.subtle || !globalThis.indexedDB) throw new Error("This browser does not support secure KINN Help key storage.");
   let deviceId = localStorage.getItem(DEVICE_ID);
-  let privateKey = localStorage.getItem(PRIVATE_KEY);
   let publicKey = localStorage.getItem(PUBLIC_KEY);
-  if (!deviceId || !privateKey || !publicKey) {
+  let privateKey = await loadPrivateKey();
+  if (!deviceId || !publicKey || !privateKey) {
     const pair = await crypto.subtle.generateKey({ name: "X25519" } as Algorithm, true, ["deriveBits"]) as CryptoKeyPair;
     publicKey = b64(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
-    privateKey = b64(new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)));
+    const privateDer = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+    privateKey = await crypto.subtle.importKey("pkcs8", privateDer, { name: "X25519" } as Algorithm, false, ["deriveBits"]);
     deviceId = b64(random(24)).replace(/=/g, "");
+    await savePrivateKey(privateKey);
     localStorage.setItem(DEVICE_ID, deviceId);
-    localStorage.setItem(PRIVATE_KEY, privateKey);
     localStorage.setItem(PUBLIC_KEY, publicKey);
   }
   const response = await fetch(`${apiBase}/api/support/devices`, {
@@ -37,12 +65,11 @@ export async function registerAdminSupportDevice(apiBase: string, token: string)
     body: JSON.stringify({ deviceId, publicKey, keyAlgorithm: "X25519", deviceLabel: "KINN Admin browser" }),
   });
   if (!response.ok) throw new Error("Could not register this KINN support device.");
-  return { deviceId: deviceId!, privateKey: privateKey! };
+  return { deviceId: deviceId!, privateKey };
 }
-export async function decryptAdminEnvelope(wrappedKey: string, conversationId: string, deviceId: string, privateKeyB64: string) {
+export async function decryptAdminEnvelope(wrappedKey: string, conversationId: string, deviceId: string, privateKey: CryptoKey) {
   const envelope = JSON.parse(wrappedKey) as { v: number; ephemeralPublicKey: string; nonce: string; ciphertext: string };
   if (envelope.v !== 1) throw new Error("Unsupported support key version.");
-  const privateKey = await crypto.subtle.importKey("pkcs8", unb64(privateKeyB64), { name: "X25519" } as Algorithm, false, ["deriveBits"]);
   const ephemeral = await crypto.subtle.importKey("raw", unb64(envelope.ephemeralPublicKey), { name: "X25519" } as Algorithm, false, []);
   const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "X25519", public: ephemeral } as Algorithm, privateKey, 256));
   const salt = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(`kinn-support-envelope:${conversationId}:${deviceId}`)));
