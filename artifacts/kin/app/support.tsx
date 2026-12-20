@@ -1,0 +1,179 @@
+import { Feather } from "@expo/vector-icons";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet,
+  Text, TextInput, TouchableOpacity, View, Alert,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { useAuth } from "@/contexts/AuthContext";
+import { useColors } from "@/hooks/useColors";
+import { KLogo } from "@/components/KLogo";
+import {
+  encryptSupportMessage, decryptSupportMessage, getSupportDeviceIdentity,
+  getOrCreateSupportConversationKey, wrapSupportConversationKey,
+  SUPPORT_ENVELOPE_ALGORITHM, SUPPORT_MESSAGE_ALGORITHM,
+} from "@/services/supportCryptoService";
+
+const API = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ??
+  (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
+
+type ChatMessage = { id: string; senderRole: "user" | "support"; text: string; createdAt: string };
+type ApiMessage = { id: string; senderRole: "user" | "support"; ciphertext: string; algorithm: string; createdAt: string };
+
+export default function SupportScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { token } = useAuth();
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [encryptionReady, setEncryptionReady] = useState(false);
+
+  const request = useCallback(async (path: string, init: RequestInit = {}) => {
+    if (!token) throw new Error("Please sign in again to contact KINN Help.");
+    const response = await fetch(`${API}/api${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || `Request failed (${response.status}).`);
+    return data;
+  }, [token]);
+
+  const prepare = useCallback(async () => {
+    const identity = await getSupportDeviceIdentity();
+    await request("/support/devices", { method: "POST", body: JSON.stringify({
+      ...identity, deviceLabel: Platform.OS === "android" ? "Android phone" : "KINN app",
+    }) });
+    const conversation = await request("/support/conversation", { method: "POST", body: "{}" });
+    setConversationId(conversation.id);
+    const devicesResult = await request("/support/devices");
+    const supportDevices = (devicesResult.devices || []).filter((d: any) => d.userId !== undefined && d.userId !== null);
+    const adminDevices = supportDevices.filter((d: any) => d.userId !== (conversation.userId || "__current_user__"));
+    // The API intentionally returns the member's own and allowlisted support devices.
+    // The member's device id is excluded; the remaining entries are support recipients.
+    const recipients = supportDevices.filter((d: any) => d.deviceId !== identity.deviceId && d.keyAlgorithm === "X25519");
+    const key = await getOrCreateSupportConversationKey(conversation.id);
+    for (const device of recipients) {
+      if (!device.userId || !device.deviceId || !device.publicKey) continue;
+      const wrappedKey = await wrapSupportConversationKey(key, device.publicKey, conversation.id, device.deviceId);
+      await request("/support/key-envelopes", { method: "POST", body: JSON.stringify({
+        recipientUserId: device.userId, recipientDeviceId: device.deviceId,
+        wrappedKey, wrappingAlgorithm: SUPPORT_ENVELOPE_ALGORITHM, keyVersion: 1,
+      }) });
+    }
+    setEncryptionReady(true);
+    return { id: conversation.id, key };
+  }, [request]);
+
+  const refresh = useCallback(async (cid: string) => {
+    const result = await request("/support/messages");
+    const key = await getOrCreateSupportConversationKey(cid);
+    const readable: ChatMessage[] = [];
+    for (const message of (result.messages || []) as ApiMessage[]) {
+      try {
+        readable.push({ id: message.id, senderRole: message.senderRole, text: await decryptSupportMessage(message.ciphertext, key), createdAt: message.createdAt });
+      } catch {
+        readable.push({ id: message.id, senderRole: message.senderRole, text: "This message needs secure key setup on this device.", createdAt: message.createdAt });
+      }
+    }
+    setMessages(readable);
+    setError(null);
+  }, [request]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        setLoading(true);
+        const ready = await prepare();
+        if (active) await refresh(ready.id);
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "KINN Help could not be opened.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [prepare, refresh]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    const timer = setInterval(() => { void refresh(conversationId).catch(() => {}); }, 7000);
+    return () => clearInterval(timer);
+  }, [conversationId, refresh]);
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending || !conversationId || !encryptionReady) return;
+    setSending(true);
+    try {
+      const key = await getOrCreateSupportConversationKey(conversationId);
+      const ciphertext = await encryptSupportMessage(text, key);
+      await request("/support/messages", { method: "POST", body: JSON.stringify({
+        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM,
+        clientMessageId: `android-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      }) });
+      setDraft("");
+      await refresh(conversationId);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+    } catch (e) {
+      Alert.alert("KINN Help", e instanceof Error ? e.message : "Message could not be sent.");
+    } finally { setSending(false); }
+  };
+
+  return (
+    <KeyboardAvoidingView style={[styles.root, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={0}>
+      <View style={[styles.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityRole="button" accessibilityLabel="Back to chats">
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+        <View style={styles.logo}><KLogo size={34} color="#FFC629" /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.foreground }]}>KINN</Text>
+          <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Official support</Text>
+        </View>
+        <View style={styles.secure}><Feather name="lock" size={13} color="#FFC629" /><Text style={styles.secureText}>Private</Text></View>
+      </View>
+      {loading ? <View style={styles.center}><ActivityIndicator color={colors.primary} /><Text style={{ color: colors.mutedForeground, marginTop: 12 }}>Preparing secure support chat…</Text></View> : error && !conversationId ? <View style={styles.center}><Feather name="alert-circle" size={30} color={colors.mutedForeground} /><Text style={[styles.error, { color: colors.foreground }]}>{error}</Text><TouchableOpacity onPress={() => router.back()}><Text style={{ color: colors.primary }}>Back to Chats</Text></TouchableOpacity></View> : <>
+        <View style={styles.notice}><Feather name="shield" size={15} color="#FFC629" /><Text style={{ color: colors.mutedForeground, fontSize: 11, flex: 1 }}>Tell us what happened. Our support team will reply here.</Text></View>
+        <FlatList ref={listRef} data={messages} keyExtractor={m => m.id} contentContainerStyle={{ padding: 16, flexGrow: 1, gap: 10 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })} ListEmptyComponent={<View style={styles.welcome}><View style={styles.bigLogo}><KLogo size={54} color="#FFC629" /></View><Text style={[styles.welcomeTitle, { color: colors.foreground }]}>How can we help?</Text><Text style={{ color: colors.mutedForeground, textAlign: "center", lineHeight: 20 }}>Send us a message about a problem, question, or idea. KINN support will respond in this chat.</Text></View>} renderItem={({ item }) => {
+          const mine = item.senderRole === "user";
+          return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}><Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
+        }} />
+        {error ? <Text style={{ color: colors.mutedForeground, fontSize: 11, paddingHorizontal: 16 }}>{error}</Text> : null}
+        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
+          <TextInput value={draft} onChangeText={setDraft} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
+          <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || !encryptionReady} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
+            {sending ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={18} color={colors.primaryForeground} />}
+          </TouchableOpacity>
+        </View>
+      </>}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  back: { width: 34, height: 42, justifyContent: "center" },
+  logo: { width: 42, height: 42, borderRadius: 12, backgroundColor: "#101010", alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  secure: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255,198,41,0.10)", paddingHorizontal: 9, paddingVertical: 6, borderRadius: 20 },
+  secureText: { color: "#FFC629", fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  notice: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
+  error: { textAlign: "center", marginVertical: 16, lineHeight: 21 },
+  welcome: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 28, gap: 12, minHeight: 300 },
+  bigLogo: { width: 82, height: 82, borderRadius: 24, backgroundColor: "#101010", alignItems: "center", justifyContent: "center", marginBottom: 8 },
+  welcomeTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  bubble: { maxWidth: "82%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 17, borderWidth: 1 },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 9, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1, borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, fontSize: 14 },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+});
