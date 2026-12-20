@@ -1,6 +1,16 @@
 name: KINN Admin Checks
 
 on:
+  push:
+    branches: [fix/android-e2ee-hermes]
+    paths:
+      - "artifacts/kin-admin/**"
+      - "artifacts/api-server/src/middlewares/auth.ts"
+      - "lib/i18n/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/kin-admin-checks.yml"
   pull_request:
     paths:
       - "artifacts/kin-admin/**"
