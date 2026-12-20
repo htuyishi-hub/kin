@@ -10,6 +10,7 @@ import {
   Fingerprint,
   LoaderCircle,
   LogOut,
+  MessageCircle,
   RefreshCw,
   Shield,
   ShieldAlert,
