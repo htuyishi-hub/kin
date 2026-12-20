@@ -1,0 +1,241 @@
+import { Router } from "express";
+import { pool } from "@workspace/db";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+
+const router = Router();
+const adminIds = new Set((process.env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+let schemaReady: Promise<void> | null = null;
+
+async function ensureSupportSchema() {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS support_conversations (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id UUID NOT NULL UNIQUE REFERENCES profiles(id) ON DELETE CASCADE,
+          status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','awaiting_reply','resolved')),
+          last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS support_conversations_status_activity_idx
+          ON support_conversations(status, last_message_at DESC);
+        CREATE TABLE IF NOT EXISTS support_messages (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+          sender_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+          sender_role TEXT NOT NULL CHECK (sender_role IN ('user','support')),
+          ciphertext TEXT NOT NULL,
+          algorithm TEXT NOT NULL DEFAULT 'A256GCM',
+          client_message_id TEXT,
+          delivered_at TIMESTAMPTZ,
+          read_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE(conversation_id, sender_id, client_message_id)
+        );
+        CREATE INDEX IF NOT EXISTS support_messages_conversation_created_idx
+          ON support_messages(conversation_id, created_at);
+        CREATE TABLE IF NOT EXISTS support_key_envelopes (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+          recipient_user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+          recipient_device_id TEXT NOT NULL,
+          key_version INTEGER NOT NULL DEFAULT 1,
+          wrapped_key TEXT NOT NULL,
+          wrapping_algorithm TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE(conversation_id, recipient_user_id, recipient_device_id, key_version)
+        );
+        CREATE TABLE IF NOT EXISTS support_devices (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+          device_id TEXT NOT NULL,
+          public_key TEXT NOT NULL,
+          key_algorithm TEXT NOT NULL,
+          device_label TEXT,
+          revoked_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE(user_id, device_id)
+        );
+        CREATE TABLE IF NOT EXISTS support_internal_notes (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+          admin_user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+          note TEXT NOT NULL CHECK (length(note) BETWEEN 1 AND 4000),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS support_internal_notes_conversation_idx
+          ON support_internal_notes(conversation_id, created_at);
+      `);
+    })().catch((error) => { schemaReady = null; throw error; });
+  }
+  await schemaReady;
+}
+
+router.use(async (_req, res, next) => {
+  try { await ensureSupportSchema(); next(); }
+  catch (error) {
+    (res as any).status(503).json({ error: "support_unavailable", message: "Support is temporarily unavailable." });
+  }
+});
+
+function userId(req: AuthedRequest) { return req.userId; }
+function isAdmin(id: string) { return adminIds.has(id); }
+function requireAdmin(req: AuthedRequest, res: any): boolean {
+  if (!isAdmin(userId(req))) { res.status(403).json({ error: "forbidden" }); return false; }
+  return true;
+}
+function validCiphertext(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 16 && value.length <= 20000;
+}
+
+// Each member has one permanent support conversation; no match is required.
+router.post("/support/conversation", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const result = await pool.query(
+    `INSERT INTO support_conversations(user_id) VALUES($1)
+     ON CONFLICT(user_id) DO UPDATE SET updated_at = support_conversations.updated_at
+     RETURNING id, status, created_at`, [id]);
+  res.json({ id: result.rows[0].id, status: result.rows[0].status, createdAt: result.rows[0].created_at });
+});
+
+router.get("/support/messages", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const conversation = await pool.query(
+    "SELECT id FROM support_conversations WHERE user_id = $1", [id]);
+  if (!conversation.rowCount) { res.json({ conversationId: null, messages: [] }); return; }
+  const cid = conversation.rows[0].id;
+  await pool.query(
+    `UPDATE support_messages SET delivered_at = COALESCE(delivered_at, NOW())
+     WHERE conversation_id = $1 AND sender_role = 'support' AND delivered_at IS NULL`, [cid]);
+  const messages = await pool.query(
+    `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
+            algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+     FROM support_messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT 200`, [cid]);
+  res.json({ conversationId: cid, messages: messages.rows });
+});
+
+router.post("/support/messages", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
+  if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
+      (clientMessageId != null && (typeof clientMessageId !== "string" || clientMessageId.length > 120))) {
+    res.status(400).json({ error: "invalid_encrypted_message" }); return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const conversation = await client.query(
+      `INSERT INTO support_conversations(user_id) VALUES($1)
+       ON CONFLICT(user_id) DO UPDATE SET status = CASE WHEN support_conversations.status = 'resolved' THEN 'open' ELSE support_conversations.status END,
+       updated_at = NOW() RETURNING id`, [id]);
+    const cid = conversation.rows[0].id;
+    const inserted = await client.query(
+      `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,algorithm,client_message_id)
+       VALUES($1,$2,'user',$3,$4,$5)
+       ON CONFLICT(conversation_id,sender_id,client_message_id) DO NOTHING
+       RETURNING id, created_at`, [cid,id,ciphertext,algorithm,clientMessageId ?? null]);
+    await client.query(
+      "UPDATE support_conversations SET status='awaiting_reply', last_message_at=NOW(), updated_at=NOW() WHERE id=$1", [cid]);
+    await client.query("COMMIT");
+    res.status(201).json({ conversationId: cid, message: inserted.rows[0] ?? null });
+  } catch (error) {
+    await client.query("ROLLBACK"); throw error;
+  } finally { client.release(); }
+});
+
+router.post("/support/devices", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const { deviceId, publicKey, keyAlgorithm, deviceLabel } = req.body ?? {};
+  if (typeof deviceId !== "string" || deviceId.length < 8 || deviceId.length > 160 ||
+      typeof publicKey !== "string" || publicKey.length < 32 || publicKey.length > 4096 ||
+      typeof keyAlgorithm !== "string" || keyAlgorithm.length > 40) {
+    res.status(400).json({ error: "invalid_device_key" }); return;
+  }
+  await pool.query(
+    `INSERT INTO support_devices(user_id,device_id,public_key,key_algorithm,device_label)
+     VALUES($1,$2,$3,$4,$5)
+     ON CONFLICT(user_id,device_id) DO UPDATE SET public_key=EXCLUDED.public_key,
+       key_algorithm=EXCLUDED.key_algorithm, device_label=EXCLUDED.device_label, revoked_at=NULL`,
+    [id,deviceId,publicKey,keyAlgorithm,typeof deviceLabel === "string" ? deviceLabel.slice(0,100) : null]);
+  res.status(201).json({ success: true });
+});
+
+router.get("/admin/support/overview", requireAuth, async (req, res) => {
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const [counts, conversations] = await Promise.all([
+    pool.query(`SELECT COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE status='open')::int AS open,
+      COUNT(*) FILTER (WHERE status='awaiting_reply')::int AS awaiting_reply,
+      COUNT(*) FILTER (WHERE status='resolved')::int AS resolved
+      FROM support_conversations`),
+    pool.query(`SELECT c.id, c.user_id AS "userId", p.full_name AS "fullName",
+      p.email, c.status, c.last_message_at AS "lastMessageAt",
+      (SELECT COUNT(*)::int FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='user' AND m.read_at IS NULL) AS "unreadCount",
+      (SELECT ciphertext FROM support_messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) AS "latestCiphertext"
+      FROM support_conversations c JOIN profiles p ON p.id=c.user_id
+      ORDER BY c.last_message_at DESC LIMIT 100`)
+  ]);
+  res.json({ metrics: counts.rows[0], conversations: conversations.rows });
+});
+
+router.get("/admin/support/:conversationId/messages", requireAuth, async (req, res) => {
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const cid = String(req.params.conversationId);
+  const messages = await pool.query(
+    `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
+      algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+     FROM support_messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [cid]);
+  await pool.query("UPDATE support_messages SET read_at=COALESCE(read_at,NOW()) WHERE conversation_id=$1 AND sender_role='user'", [cid]);
+  const notes = await pool.query(
+    `SELECT id, admin_user_id AS "adminUserId", note, created_at AS "createdAt"
+     FROM support_internal_notes WHERE conversation_id=$1 ORDER BY created_at ASC`, [cid]);
+  res.json({ messages: messages.rows, internalNotes: notes.rows });
+});
+
+router.post("/admin/support/:conversationId/messages", requireAuth, async (req, res) => {
+  const adminId = userId(req);
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const cid = String(req.params.conversationId);
+  const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
+  if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
+      (clientMessageId != null && (typeof clientMessageId !== "string" || clientMessageId.length > 120))) {
+    res.status(400).json({ error: "invalid_encrypted_message" }); return;
+  }
+  const result = await pool.query(
+    `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,algorithm,client_message_id)
+     VALUES($1,$2,'support',$3,$4,$5) RETURNING id, created_at`,
+    [cid,adminId,ciphertext,algorithm,clientMessageId ?? null]);
+  await pool.query(
+    "UPDATE support_conversations SET status='open',last_message_at=NOW(),updated_at=NOW() WHERE id=$1", [cid]);
+  res.status(201).json({ message: result.rows[0] });
+});
+
+router.post("/admin/support/:conversationId/notes", requireAuth, async (req, res) => {
+  const adminId = userId(req);
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const cid = String(req.params.conversationId);
+  const note = req.body?.note;
+  if (typeof note !== "string" || note.trim().length < 1 || note.length > 4000) {
+    res.status(400).json({ error: "invalid_note" }); return;
+  }
+  const result = await pool.query(
+    "INSERT INTO support_internal_notes(conversation_id,admin_user_id,note) VALUES($1,$2,$3) RETURNING id,created_at",
+    [cid,adminId,note.trim()]);
+  res.status(201).json({ note: result.rows[0] });
+});
+
+router.post("/admin/support/:conversationId/status", requireAuth, async (req, res) => {
+  if (!requireAdmin(req as AuthedRequest, res)) return;
+  const status = req.body?.status;
+  if (!["open","awaiting_reply","resolved"].includes(status)) {
+    res.status(400).json({ error: "invalid_status" }); return;
+  }
+  const result = await pool.query(
+    "UPDATE support_conversations SET status=$2,updated_at=NOW() WHERE id=$1 RETURNING id,status",
+    [String(req.params.conversationId),status]);
+  if (!result.rowCount) { res.status(404).json({ error: "conversation_not_found" }); return; }
+  res.json(result.rows[0]);
+});
+
+export default router;
