@@ -24,7 +24,7 @@ type ApiMessage = { id: string; senderRole: "user" | "support"; ciphertext: stri
 export default function SupportScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, userId } = useAuth();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -54,10 +54,10 @@ export default function SupportScreen() {
     setConversationId(conversation.id);
     const devicesResult = await request("/support/devices");
     const supportDevices = (devicesResult.devices || []).filter((d: any) => d.userId !== undefined && d.userId !== null);
-    const adminDevices = supportDevices.filter((d: any) => d.userId !== (conversation.userId || "__current_user__"));
+    const adminDevices = supportDevices.filter((d: any) => d.userId !== userId);
     // The API intentionally returns the member's own and allowlisted support devices.
     // The member's device id is excluded; the remaining entries are support recipients.
-    const recipients = supportDevices.filter((d: any) => d.deviceId !== identity.deviceId && d.keyAlgorithm === "X25519");
+    const recipients = supportDevices.filter((d: any) => d.userId !== userId && d.keyAlgorithm === "X25519");
     const key = await getOrCreateSupportConversationKey(conversation.id);
     for (const device of recipients) {
       if (!device.userId || !device.deviceId || !device.publicKey) continue;
@@ -69,7 +69,7 @@ export default function SupportScreen() {
     }
     setEncryptionReady(true);
     return { id: conversation.id, key };
-  }, [request]);
+  }, [request, userId]);
 
   const refresh = useCallback(async (cid: string) => {
     const result = await request("/support/messages");
