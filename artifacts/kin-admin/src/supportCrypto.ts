@@ -1,5 +1,6 @@
 const DEVICE_ID = "kinn.support.admin.device.v1";
 const PRIVATE_KEY = "kinn.support.admin.private.v1";
+const PUBLIC_KEY = "kinn.support.admin.public.v1";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const b64 = (bytes: Uint8Array) => {
@@ -26,28 +27,20 @@ export async function registerAdminSupportDevice(apiBase: string, token: string)
   if (!crypto?.subtle) throw new Error("This browser does not support secure KINN Help encryption.");
   let deviceId = localStorage.getItem(DEVICE_ID);
   let privateKey = localStorage.getItem(PRIVATE_KEY);
-  let publicRaw: Uint8Array;
-  if (!deviceId || !privateKey) {
+  let publicKey = localStorage.getItem(PUBLIC_KEY);
+  if (!deviceId || !privateKey || !publicKey) {
     const pair = await crypto.subtle.generateKey({ name: "X25519" } as Algorithm, true, ["deriveBits"]) as CryptoKeyPair;
-    const publicDer = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
-    const privateDer = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+    publicKey = b64(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
+    privateKey = b64(new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)));
     deviceId = b64(random(24)).replace(/=/g, "");
-    privateKey = b64(privateDer);
     localStorage.setItem(DEVICE_ID, deviceId);
     localStorage.setItem(PRIVATE_KEY, privateKey);
-    publicRaw = publicDer;
-  } else {
-    const privateDer = unb64(privateKey);
-    const privateCryptoKey = await crypto.subtle.importKey("pkcs8", privateDer, { name: "X25519" } as Algorithm, true, ["deriveBits"]);
-    const publicDer = new Uint8Array(await crypto.subtle.exportKey("raw", await crypto.subtle.deriveKey
-      ? Promise.reject(new Error("unreachable")) : Promise.reject(new Error("unreachable"))));
-    void privateCryptoKey; void publicDer;
-    throw new Error("KINN Help admin device key needs one-time re-registration. Clear the saved KINN Help admin device and reload.");
+    localStorage.setItem(PUBLIC_KEY, publicKey);
   }
   const response = await fetch(`${apiBase}/api/support/devices`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ deviceId, publicKey: b64(publicRaw!), keyAlgorithm: "X25519", deviceLabel: "KINN Admin browser" }),
+    body: JSON.stringify({ deviceId, publicKey, keyAlgorithm: "X25519", deviceLabel: "KINN Admin browser" }),
   });
   if (!response.ok) throw new Error("Could not register this KINN support device.");
   return { deviceId: deviceId!, privateKey: privateKey! };
