@@ -1,5 +1,5 @@
-import React, { useEffect, useId } from 'react';
-import Svg, { Defs, LinearGradient, Stop, Path, Rect } from 'react-native-svg';
+import React, { useEffect } from 'react';
+import Svg, { Path } from 'react-native-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -7,27 +7,28 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { Colors } from '../constants/colors';
 
 type Props = {
-  size?:    number;
-  color?:   string;
-  pulse?:   boolean;
+  size?: number;
+  color?: string;
+  pulse?: boolean;
   variant?: 'full' | 'mark';
 };
 
+/**
+ * Official KINN mark, traced from the approved clean master artwork.
+ * Transparent vector component: surrounding screens own their backgrounds.
+ */
 export function KLogo({
-  size    = 40,
-  color,
-  pulse   = false,
+  size = 40,
+  color = '#FFC629',
+  pulse = false,
 }: Props) {
-  const gradId  = useId();
-  const scale   = useSharedValue(1);
+  const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
   useEffect(() => {
     if (!pulse) return;
-    // Single heartbeat: grow → shrink → grow → settle
     scale.value = withSequence(
       withTiming(1.18, { duration: 280, easing: Easing.out(Easing.ease) }),
       withTiming(0.94, { duration: 160, easing: Easing.in(Easing.ease) }),
@@ -45,45 +46,15 @@ export function KLogo({
     opacity: opacity.value,
   }));
 
-  const stroke = color || `url(#${gradId})`;
-
   return (
     <Animated.View style={animStyle}>
-      <Svg width={size} height={size} viewBox="-76 -76 152 152" fill="none">
-        {!color && (
-          <Defs>
-            <LinearGradient id={gradId} x1="-70" y1="0" x2="70" y2="0" gradientUnits="userSpaceOnUse">
-              <Stop offset="0%" stopColor="#38BDF8" />
-              <Stop offset="100%" stopColor="#2563EB" />
-            </LinearGradient>
-          </Defs>
-        )}
-        <Rect x="-76" y="-76" width="152" height="152" rx="28" fill={Colors.night} />
-        <Path
-          d="M -65.73 -50 L -65.73 50"
-          stroke={stroke}
-          strokeWidth={9.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M -57.34 38.11 C -51.75 15.38 -39.86 -3.85 -23.08 -17.13"
-          stroke={stroke}
-          strokeWidth={9.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M -43.71 11.89 C -34.97 25.87 -26.22 46.50 -12.59 46.50 C -1.75 46.50 2.80 27.62 4.20 3.15 C 4.90 -10.84 17.48 -15.73 33.22 -15.73 C 50.70 -15.73 65.73 -8.04 65.73 10.14 L 65.73 49.30"
-          stroke={stroke}
-          strokeWidth={9.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <Svg width={size} height={size * 628 / 1023} viewBox="0 0 1023 628">
+        <Path d="M 998 241 L 774 241 L 580 423 L 578 423 L 397 249 L 170 462 L 24 603 L 244 603 L 441 419 L 443 419 L 627 602 L 803 429 Z" fill={color} />
+        <Path d="M 863 25 L 626 25 L 444 201 L 545 295 L 559 306 Z" fill={color} />
+        <Path d="M 325 24 L 150 25 L 150 390 L 325 222 Z" fill={color} />
       </Svg>
     </Animated.View>
   );
 }
 
 export const KinnLogo = KLogo;
-
