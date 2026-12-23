@@ -81,27 +81,12 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: false
           script: |
-            set -eu
             mkdir -p artifacts/kin-emulator-results
             adb wait-for-device
             sleep 45
             adb shell getprop sys.boot_completed
             adb shell pm list packages > /dev/null
-            installed=0
-            for attempt in 1 2 3; do
-              if adb install -r artifacts/kin/android/app/build/outputs/apk/debug/app-debug.apk; then
-                installed=1
-                break
-              fi
-              echo "Install attempt $attempt failed; reconnecting ADB and retrying."
-              adb reconnect offline || true
-              adb wait-for-device
-              sleep 20
-            done
-            if [ "$installed" -ne 1 ]; then
-              adb logcat -d -t 4000 > artifacts/kin-emulator-results/logcat-install-failure.txt || true
-              exit 1
-            fi
+            adb install -r artifacts/kin/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p rw.kin.app 1
             sleep 20
             adb shell pidof rw.kin.app
