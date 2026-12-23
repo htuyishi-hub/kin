@@ -1,6 +1,9 @@
 name: Android Emulator Smoke Test
 
 on:
+  push:
+    branches:
+      - test/android-emulator-smoke
   pull_request:
     branches:
       - main
