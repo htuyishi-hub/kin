@@ -23,7 +23,7 @@ concurrency:
 jobs:
   android-emulator:
     name: Build, install and launch KINN on Android emulator
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
@@ -70,6 +70,8 @@ jobs:
 
       - name: Run KINN on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 35
           target: google_apis
