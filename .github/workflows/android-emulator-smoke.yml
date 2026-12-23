@@ -75,7 +75,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
           script: |
-            mkdir -p ../../../../artifacts/kin-emulator-results
+            mkdir -p artifacts/kin-emulator-results
             adb install -r artifacts/kin/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p rw.kin.app 1
             for attempt in $(seq 1 30); do
