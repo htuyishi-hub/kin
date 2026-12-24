@@ -133,6 +133,47 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
 }
 
 /**
+ * Encrypts a file with the same per-match E2EE key and a fresh AES-GCM nonce.
+ * Only ciphertext is uploaded; the nonce and file metadata travel inside the
+ * separately encrypted chat message.
+ */
+export async function encryptChatAttachment(fileBytes: Uint8Array, matchId: string): Promise<{ ciphertext: Uint8Array; iv: string }> {
+  if (!fileBytes.length) throw new Error("The selected file is empty.");
+  if (!matchId) throw new Error("Cannot encrypt an attachment without its conversation context.");
+  try {
+    const crypto = getCrypto();
+    const key = await getMatchKey(matchId);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new Uint8Array(fileBytes),
+    );
+    return { ciphertext: new Uint8Array(encrypted), iv: bytesToBase64(iv) };
+  } catch (err) {
+    console.error("[E2EE] Attachment encryption failed; refusing plaintext upload.", err);
+    throw new Error("Attachment encryption failed. The file was not uploaded.");
+  }
+}
+
+export async function decryptChatAttachment(ciphertext: Uint8Array, ivBase64: string, matchId: string): Promise<Uint8Array> {
+  if (!matchId) throw new Error("Cannot decrypt an attachment without its conversation context.");
+  try {
+    const crypto = getCrypto();
+    const key = await getMatchKey(matchId);
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: new Uint8Array(base64ToBytes(ivBase64)) },
+      key,
+      new Uint8Array(ciphertext),
+    );
+    return new Uint8Array(plain);
+  } catch (err) {
+    console.error("[E2EE] Attachment decryption failed.", err);
+    throw new Error("This encrypted attachment could not be decrypted on this device.");
+  }
+}
+
+/**
  * Decrypts an encrypted message (`e2ee:v1:...`).
  * If the message is unencrypted (legacy), returns it as-is.
  */
