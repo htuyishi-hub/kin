@@ -138,7 +138,7 @@ export default function SupportScreen() {
     const encryptedBuffer = encrypted.ciphertext.buffer.slice(encrypted.ciphertext.byteOffset, encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength) as ArrayBuffer;
     const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encryptedBuffer });
     if (!upload.ok) throw new Error("Encrypted image upload failed.");
-    const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
+    const metadata = { kind: "attachment", name: asset.fileName || `${asset.type === "video" ? "video" : "image"}-${Date.now()}.${asset.type === "video" ? "mp4" : "jpg"}`, mimeType: asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"), size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
     const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
     const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
       ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: asset.type === "video" ? "file" : "image", mediaUrl: target.path,
