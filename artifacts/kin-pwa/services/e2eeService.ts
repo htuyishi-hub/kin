@@ -1,6 +1,10 @@
 /**
- * End-to-End Encryption (E2EE) Service for Kinn Mobile Matches.
- * Uses AES-GCM (256-bit) with fresh random 12-byte IV per message and PBKDF2 key derivation.
+ * Legacy match-chat encryption v1.
+ *
+ * IMPORTANT: v1 derives its key from the match ID and a fixed application
+ * string. It encrypts payloads but is NOT genuine end-to-end encryption.
+ * Do not market or describe this service as E2EE until per-device key
+ * exchange and recipient key envelopes replace this derivation.
  */
 
 const keyCache = new Map<string, CryptoKey>();
@@ -133,9 +137,9 @@ export async function encryptMessage(plaintext: string, matchId: string): Promis
 }
 
 /**
- * Encrypts a file with the same per-match E2EE key and a fresh AES-GCM nonce.
- * Only ciphertext is uploaded; the nonce and file metadata travel inside the
- * separately encrypted chat message.
+ * Encrypts a file with the legacy per-match message key and a fresh AES-GCM nonce.
+ * Only ciphertext is uploaded; metadata travels inside the encrypted chat
+ * message. This does not fix the legacy key-derivation security limitation.
  */
 export async function encryptChatAttachment(fileBytes: Uint8Array, matchId: string): Promise<{ ciphertext: Uint8Array; iv: string }> {
   if (!fileBytes.length) throw new Error("The selected file is empty.");
