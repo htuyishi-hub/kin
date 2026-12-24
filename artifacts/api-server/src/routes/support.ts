@@ -139,12 +139,6 @@ router.post("/support/messages", requireAuth, async (req, res) => {
   if (mediaType && (typeof mediaUrl !== "string" || !mediaUrl.startsWith("/") || mediaUrl.includes(".."))) {
     res.status(400).json({ error: "invalid_attachment_path" }); return;
   }
-  if (mediaType != null && !["image", "file", "document"].includes(mediaType)) {
-    res.status(400).json({ error: "invalid_attachment_type" }); return;
-  }
-  if (mediaType && (typeof mediaUrl !== "string" || !mediaUrl.startsWith("/") || mediaUrl.includes(".."))) {
-    res.status(400).json({ error: "invalid_attachment_path" }); return;
-  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -154,8 +148,8 @@ router.post("/support/messages", requireAuth, async (req, res) => {
        updated_at = NOW() RETURNING id`, [id]);
     const cid = conversation.rows[0].id;
     const inserted = await client.query(
-      `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,algorithm,client_message_id)
-       VALUES($1,$2,'user',$3,$4,$5)
+      `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,media_type,media_url,algorithm,client_message_id)
+       VALUES($1,$2,'user',$3,$4,$5,$6,$7)
        ON CONFLICT(conversation_id,sender_id,client_message_id) DO NOTHING
        RETURNING id, created_at`, [cid,id,ciphertext,mediaType ?? null,mediaUrl ?? null,algorithm,clientMessageId ?? null]);
     await client.query(
@@ -335,7 +329,7 @@ router.post("/admin/support/:conversationId/messages", requireAuth, async (req, 
   const adminId = userId(req);
   if (!requireAdmin(req, res)) return;
   const cid = String(req.params.conversationId);
-  const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
+  const { ciphertext, algorithm = "A256GCM", clientMessageId, mediaType, mediaUrl } = req.body ?? {};
   if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
       (clientMessageId != null && (typeof clientMessageId !== "string" || clientMessageId.length > 120))) {
     res.status(400).json({ error: "invalid_encrypted_message" }); return;
