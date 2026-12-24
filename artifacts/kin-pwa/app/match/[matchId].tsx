@@ -1549,6 +1549,14 @@ export default function MatchScreen() {
               const textContent = isDeleted
                 ? t("chat.deletedMessage")
                 : item.message.localPlaintext ?? getReadableMessageText(item.message);
+              const attachmentMeta = item.message.mediaType === "file" && decryptedMap[item.message.id]
+                ? (() => {
+                    try {
+                      const parsed = JSON.parse(decryptedMap[item.message.id]);
+                      return parsed?.kind === "attachment" ? parsed as { name?: string; mimeType?: string; size?: number } : null;
+                    } catch { return null; }
+                  })()
+                : null;
 
               return (
                 <View style={[styles.messageRow, { marginBottom: item.isLastInGroup ? 8 : 2 }]}>
@@ -1609,7 +1617,9 @@ export default function MatchScreen() {
                             ? t("chat.deletedMessage")
                             : item.message.replyTo.mediaType === "voice"
                               ? "🎤 Voice message"
-                              : item.message.replyTo.id
+                              : item.message.replyTo.mediaType === "file"
+                                ? "📎 File attachment"
+                                : item.message.replyTo.id
                                 ? getReadableMessageText({ id: item.message.replyTo.id, content: item.message.replyTo.content })
                                 : item.message.replyTo.content}
                         </Text>
@@ -1627,6 +1637,30 @@ export default function MatchScreen() {
                       </View>
                     ) : item.message.mediaType === "voice" && item.message.mediaUrl ? (
                       <MatchVoicePlayer path={item.message.mediaUrl} colors={colors} token={token} />
+                    ) : item.message.mediaType === "file" ? (
+                      attachmentMeta ? (
+                        <TouchableOpacity
+                          onPress={() => void handleOpenChatAttachment(item.message)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Download ${attachmentMeta.name || "encrypted attachment"}`}
+                          style={{ flexDirection: "row", alignItems: "center", gap: 9, minWidth: 190, paddingVertical: 5 }}
+                        >
+                          <Feather name="file-lock" size={20} color={isMe ? colors.primaryForeground : colors.primary} />
+                          <View style={{ flex: 1 }}>
+                            <Text numberOfLines={1} style={{ color: isMe ? colors.primaryForeground : colors.foreground, fontSize: 12, fontFamily: "Inter_700Bold" }}>
+                              {attachmentMeta.name || "Encrypted attachment"}
+                            </Text>
+                            <Text style={{ color: isMe ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>
+                              End-to-end encrypted · Tap to download
+                            </Text>
+                          </View>
+                          <Feather name="download" size={14} color={isMe ? colors.primaryForeground : colors.primary} />
+                        </TouchableOpacity>
+                      ) : (
+                        <Text style={[styles.bubbleText, { color: isMe ? colors.primaryForeground : colors.foreground }]}>
+                          Encrypted attachment
+                        </Text>
+                      )
                     ) : item.message.mediaType === "date_invite" && item.message.gameData ? (
                       (() => {
                         const status = item.message.gameData.answers?.status || "pending";
@@ -2099,6 +2133,25 @@ export default function MatchScreen() {
                 returnKeyType="default"
               />
               )}
+              <TouchableOpacity
+                onPress={() => void handleSendChatAttachment()}
+                disabled={isSendingAttachment || chatRecorderState.isRecording}
+                accessibilityRole="button"
+                accessibilityLabel="Attach an encrypted file"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: colors.background,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: isSendingAttachment || chatRecorderState.isRecording ? 0.45 : 1,
+                }}
+              >
+                {isSendingAttachment ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={16} color={colors.primary} />}
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleToggleChatVoiceRecord}
                 accessibilityRole="button"
