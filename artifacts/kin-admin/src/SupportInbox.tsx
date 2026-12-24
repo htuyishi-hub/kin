@@ -4,7 +4,23 @@ import { decryptAdminEnvelope, decryptAdminMessage, encryptAdminMessage, registe
 import KinnLogo from "./KinnLogo";
 
 type Conversation = { id: string; userId?: string; fullName?: string | null; email?: string | null; status?: string; unreadCount?: number; lastSenderRole?: string | null; lastMessageAt?: string };
-type AttachmentMeta = { kind: "attachment"; name: string; mimeType: string; size: number; keyEnvelope: string };\ntype Message = { id: string; senderRole: "user" | "support"; ciphertext: string; createdAt: string; mediaType?: string | null; mediaUrl?: string | null };\ntype ViewMessage = { id: string; senderRole: string; text: string; createdAt: string; attachment?: AttachmentMeta; mediaUrl?: string | null };\nasync function decodeSupportInboxMessages(items: Message[], key: Uint8Array): Promise<ViewMessage[]> {\n  const readable: ViewMessage[] = [];\n  for (const message of items) {\n    try {\n      const plain = await decryptAdminMessage(message.ciphertext, key);\n      let attachment: AttachmentMeta | undefined; let text = plain;\n      if (message.mediaType && ["image", "file", "document"].includes(message.mediaType)) {\n        try { const parsed = JSON.parse(plain); if (parsed?.kind === "attachment" && typeof parsed.keyEnvelope === "string") { attachment = parsed; text = ""; } } catch {}\n      }\n      readable.push({ id: message.id, senderRole: message.senderRole, text, createdAt: message.createdAt, attachment, mediaUrl: message.mediaUrl });\n    } catch { readable.push({ id: message.id, senderRole: message.senderRole, text: "Unable to decrypt this message on this device.", createdAt: message.createdAt }); }\n  }\n  return readable;\n}
+type AttachmentMeta = { kind: "attachment"; name: string; mimeType: string; size: number; keyEnvelope: string };
+type Message = { id: string; senderRole: "user" | "support"; ciphertext: string; createdAt: string; mediaType?: string | null; mediaUrl?: string | null };
+type ViewMessage = { id: string; senderRole: string; text: string; createdAt: string; attachment?: AttachmentMeta; mediaUrl?: string | null };
+async function decodeSupportInboxMessages(items: Message[], key: Uint8Array): Promise<ViewMessage[]> {
+  const readable: ViewMessage[] = [];
+  for (const message of items) {
+    try {
+      const plain = await decryptAdminMessage(message.ciphertext, key);
+      let attachment: AttachmentMeta | undefined; let text = plain;
+      if (message.mediaType && ["image", "file", "document"].includes(message.mediaType)) {
+        try { const parsed = JSON.parse(plain); if (parsed?.kind === "attachment" && typeof parsed.keyEnvelope === "string") { attachment = parsed; text = ""; } } catch {}
+      }
+      readable.push({ id: message.id, senderRole: message.senderRole, text, createdAt: message.createdAt, attachment, mediaUrl: message.mediaUrl });
+    } catch { readable.push({ id: message.id, senderRole: message.senderRole, text: "Unable to decrypt this message on this device.", createdAt: message.createdAt }); }
+  }
+  return readable;
+}
 type Props = { apiBase: string; accessToken: string; conversations: Conversation[]; onRefresh: () => void };
 export default function SupportInbox({ apiBase, accessToken, conversations, onRefresh }: Props) {
   const [device, setDevice] = useState<{deviceId:string;privateKey:CryptoKey}|null>(null);
@@ -78,7 +94,7 @@ export default function SupportInbox({ apiBase, accessToken, conversations, onRe
       const metadata: AttachmentMeta = { kind: "attachment", name: file.name, mimeType: file.type || "application/octet-stream", size: file.size, keyEnvelope: encrypted.keyEnvelope };
       const ciphertext = await encryptAdminMessage(JSON.stringify(metadata), conversationKey);
       await request(`/api/admin/support/${selected.id}/messages`, { method: "POST", body: JSON.stringify({
-        ciphertext, algorithm: "A256GCM-HKDF-SHA256-v1", mediaType: "image", mediaUrl: target.path,
+        ciphertext, algorithm: "A256GCM-HKDF-SHA256-v1", mediaType: file.type.startsWith("image/") ? "image" : file.type === "application/pdf" ? "document" : "file", mediaUrl: target.path,
         clientMessageId: `admin-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
       }) });
       const data = await request(`/api/admin/support/${selected.id}/messages`);
