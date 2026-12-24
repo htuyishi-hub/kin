@@ -1,6 +1,9 @@
 name: Build Android APK
 
 on:
+  push:
+    branches:
+      - fix/support-chat-actions
   workflow_dispatch:
     inputs:
       build_type:
