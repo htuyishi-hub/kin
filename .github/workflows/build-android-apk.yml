@@ -11,21 +11,6 @@ on:
         options:
           - debug
           - release
-  push:
-    branches:
-      - main
-      - fix/android-e2ee-hermes
-    paths:
-      - 'artifacts/kin/**'
-      - 'lib/**'
-      - '.github/workflows/build-android-apk.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'artifacts/kin/**'
-      - 'lib/**'
-      - '.github/workflows/build-android-apk.yml'
 
 concurrency:
   group: build-android-apk-${{ github.ref }}
