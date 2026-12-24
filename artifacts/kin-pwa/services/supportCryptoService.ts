@@ -121,7 +121,7 @@ function encode64(bytes: Uint8Array): string {
   return out;
 }
 function decode64(input: string): Uint8Array {
-  const value = input.replace(/\\s/g, "");
+  const value = input.replace(/\s/g, "");
   if (!value || value.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error("Invalid support encryption data.");
   const out: number[] = [];
   for (let i = 0; i < value.length; i += 4) {
