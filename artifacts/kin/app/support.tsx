@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import * as FileSystemLegacy from "expo-file-system/legacy";
+import * as ImagePicker from "expo-image-picker";
 import {
   ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet,
-  Text, TextInput, TouchableOpacity, View, Alert,
+  Text, TextInput, TouchableOpacity, View, Alert, Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -13,14 +15,15 @@ import { usePreventScreenCapture } from "expo-screen-capture";
 import {
   encryptSupportMessage, decryptSupportMessage, getSupportDeviceIdentity,
   getOrCreateSupportConversationKey, wrapSupportConversationKey,
-  SUPPORT_ENVELOPE_ALGORITHM, SUPPORT_MESSAGE_ALGORITHM,
+  SUPPORT_ENVELOPE_ALGORITHM, SUPPORT_MESSAGE_ALGORITHM, encryptSupportAttachment, decryptSupportAttachment, encodeSupportBase64, decodeSupportBase64,
 } from "@/services/supportCryptoService";
 
 const API = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ??
   (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
 
-type ChatMessage = { id: string; senderRole: "user" | "support"; text: string; createdAt: string };
-type ApiMessage = { id: string; senderRole: "user" | "support"; ciphertext: string; algorithm: string; createdAt: string };
+type AttachmentMeta = { name: string; mimeType: string; size: number; keyEnvelope: string };
+type ChatMessage = { id: string; senderRole: "user" | "support"; text: string; createdAt: string; attachment?: AttachmentMeta; mediaUrl?: string | null };
+type ApiMessage = { id: string; senderRole: "user" | "support"; ciphertext: string; algorithm: string; createdAt: string; mediaType?: string | null; mediaUrl?: string | null };
 
 export default function SupportScreen() {
   usePreventScreenCapture();
@@ -33,6 +36,7 @@ export default function SupportScreen() {
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [sendingAttachment, setSendingAttachment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [encryptionReady, setEncryptionReady] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -84,7 +88,13 @@ export default function SupportScreen() {
     const readable: ChatMessage[] = [];
     for (const message of (result.messages || []) as ApiMessage[]) {
       try {
-        readable.push({ id: message.id, senderRole: message.senderRole, text: await decryptSupportMessage(message.ciphertext, key), createdAt: message.createdAt });
+        const plain = await decryptSupportMessage(message.ciphertext, key);
+        let attachment: AttachmentMeta | undefined;
+        let text = plain;
+        if (message.mediaType && ["image", "file", "document"].includes(message.mediaType)) {
+          try { const parsed = JSON.parse(plain); if (parsed?.kind === "attachment" && typeof parsed.keyEnvelope === "string") { attachment = parsed; text = ""; } } catch {}
+        }
+        readable.push({ id: message.id, senderRole: message.senderRole, text, createdAt: message.createdAt, attachment, mediaUrl: message.mediaUrl });
       } catch {
         readable.push({ id: message.id, senderRole: message.senderRole, text: "This message needs secure key setup on this device.", createdAt: message.createdAt });
       }
@@ -106,7 +116,55 @@ export default function SupportScreen() {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    const sendAttachment = async () => {
+    if (!conversationId || !encryptionReady || sendingAttachment) return;
+    setSendingAttachment(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false, quality: 1, exif: false });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      const asset = picked.assets[0];
+      if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
+      const key = await getOrCreateSupportConversationKey(conversationId);
+      const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
+      const plainBytes = decodeSupportBase64(base64);
+      if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
+      const encrypted = await encryptSupportAttachment(plainBytes, key);
+      const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
+      const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encrypted.ciphertext });
+      if (!upload.ok) throw new Error("Encrypted image upload failed.");
+      const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
+      const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
+      const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
+        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: "image", mediaUrl: target.path,
+        clientMessageId: `android-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
+      }) });
+      const createdAt = new Date().toISOString();
+      setMessages((current) => [...current, { id: result.message?.id || `file-${Date.now()}`, senderRole: "user", text: "", createdAt, attachment: metadata, mediaUrl: target.path }]);
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+      void refresh(conversationId).catch(() => {});
+    } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent."); }
+    finally { setSendingAttachment(false); }
+  };
+
+  const openAttachment = async (message: ChatMessage) => {
+    if (!conversationId || !message.mediaUrl || !message.attachment) return;
+    try {
+      const key = await getOrCreateSupportConversationKey(conversationId);
+      const signed = await request(`/support/attachments/url?path=${encodeURIComponent(message.mediaUrl)}`);
+      const response = await fetch(signed.url);
+      if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
+      const plain = await decryptSupportAttachment(new Uint8Array(await response.arrayBuffer()), message.attachment.keyEnvelope, key);
+      const safeName = message.attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "kinn-support-file";
+      const localUri = `${FileSystemLegacy.cacheDirectory}${Date.now()}-${safeName}`;
+      await FileSystemLegacy.writeAsStringAsync(localUri, encodeSupportBase64(plain), { encoding: FileSystemLegacy.EncodingType.Base64 });
+      const contentUri = Platform.OS === "android" ? await FileSystemLegacy.getContentUriAsync(localUri) : localUri;
+      await Linking.openURL(contentUri);
+    } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "Could not open this attachment."); }
+  };
+
+  return () => { active = false; };
   }, [prepare, refresh]);
 
   useEffect(() => {
@@ -168,10 +226,20 @@ export default function SupportScreen() {
         <View style={styles.notice}><Feather name="shield" size={15} color="#FFC629" /><Text style={{ color: colors.mutedForeground, fontSize: 11, flex: 1 }}>Tell us what happened. Our support team will reply here.</Text></View>
         <FlatList ref={listRef} data={messages} keyExtractor={m => m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} contentContainerStyle={{ padding: 16, flexGrow: 1, gap: 10 }} onContentSizeChange={() => { if (keyboardVisible) listRef.current?.scrollToEnd({ animated: true }); }} onLayout={() => { if (keyboardVisible) listRef.current?.scrollToEnd({ animated: false }); }} ListEmptyComponent={<View style={styles.welcome}><View style={styles.bigLogo}><KLogo size={54} color="#FFC629" /></View><Text style={[styles.welcomeTitle, { color: colors.foreground }]}>How can we help?</Text><Text style={{ color: colors.mutedForeground, textAlign: "center", lineHeight: 20 }}>Send us a message about a problem, question, or idea. KINN support will respond in this chat.</Text></View>} renderItem={({ item }) => {
           const mine = item.senderRole === "user";
-          return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}><Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
+          return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}>
+            {item.attachment ? <TouchableOpacity onPress={() => void openAttachment(item)} style={{ flexDirection: "row", alignItems: "center", gap: 9, minWidth: 190 }}>
+              <Feather name="lock" size={18} color={mine ? colors.primaryForeground : colors.primary} />
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 12, fontWeight: "700" }}>{item.attachment.name}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>Encrypted image · Tap to open</Text></View>
+              <Feather name="download" size={14} color={mine ? colors.primaryForeground : colors.primary} />
+            </TouchableOpacity> : <Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text>}
+            <Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+          </View>;
         }} />
         {error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}><Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{error}</Text><TouchableOpacity onPress={() => void (async () => { try { setError(null); const ready = await prepare(); await refresh(ready.id); } catch (e) { setError(e instanceof Error ? e.message : "Secure setup could not be completed."); } })()}><Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Retry secure setup</Text></TouchableOpacity></View> : null}
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
+          <TouchableOpacity onPress={() => void sendAttachment()} disabled={!encryptionReady || sendingAttachment || sending} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: sendingAttachment ? 0.5 : 1 }} accessibilityRole="button" accessibilityLabel="Attach an encrypted image">
+            {sendingAttachment ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={18} color={colors.primary} />}
+          </TouchableOpacity>
           <TextInput value={draft} onChangeText={setDraft} onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 250)} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
           <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || !encryptionReady} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
             {sending ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={18} color={colors.primaryForeground} />}
