@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet,
+  ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet,
   Text, TextInput, TouchableOpacity, View, Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +33,7 @@ export default function SupportScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [encryptionReady, setEncryptionReady] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     if (!token) throw new Error("Please sign in again to contact KINN Help.");
@@ -107,6 +108,17 @@ export default function SupportScreen() {
   }, [prepare, refresh]);
 
   useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  useEffect(() => {
     if (!conversationId) return;
     const timer = setInterval(() => { void refresh(conversationId).catch(() => {}); }, 7000);
     return () => clearInterval(timer);
@@ -119,20 +131,26 @@ export default function SupportScreen() {
     try {
       const key = await getOrCreateSupportConversationKey(conversationId);
       const ciphertext = await encryptSupportMessage(text, key);
-      await request("/support/messages", { method: "POST", body: JSON.stringify({
-        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM,
-        clientMessageId: `android-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      const clientMessageId = `android-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
+        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, clientMessageId,
       }) });
+      const sentAt = new Date().toISOString();
+      setMessages((current) => [...current, {
+        id: result.message?.id || clientMessageId, senderRole: "user", text, createdAt: sentAt,
+      }]);
       setDraft("");
-      await refresh(conversationId);
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+      // A successful POST is a successful send; a subsequent refresh failure
+      // must not make the composer look as though the message was rejected.
+      void refresh(conversationId).catch(() => {});
     } catch (e) {
       Alert.alert("KINN Help", e instanceof Error ? e.message : "Message could not be sent.");
     } finally { setSending(false); }
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.root, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={0}>
+    <KeyboardAvoidingView style={[styles.root, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
       <View style={[styles.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityRole="button" accessibilityLabel="Back to chats">
           <Feather name="arrow-left" size={22} color={colors.foreground} />
@@ -146,13 +164,13 @@ export default function SupportScreen() {
       </View>
       {loading ? <View style={styles.center}><ActivityIndicator color={colors.primary} /><Text style={{ color: colors.mutedForeground, marginTop: 12 }}>Preparing secure support chat…</Text></View> : error && !conversationId ? <View style={styles.center}><Feather name="alert-circle" size={30} color={colors.mutedForeground} /><Text style={[styles.error, { color: colors.foreground }]}>{error}</Text><TouchableOpacity onPress={() => router.back()}><Text style={{ color: colors.primary }}>Back to Chats</Text></TouchableOpacity></View> : <>
         <View style={styles.notice}><Feather name="shield" size={15} color="#FFC629" /><Text style={{ color: colors.mutedForeground, fontSize: 11, flex: 1 }}>Tell us what happened. Our support team will reply here.</Text></View>
-        <FlatList ref={listRef} data={messages} keyExtractor={m => m.id} contentContainerStyle={{ padding: 16, flexGrow: 1, gap: 10 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })} ListEmptyComponent={<View style={styles.welcome}><View style={styles.bigLogo}><KLogo size={54} color="#FFC629" /></View><Text style={[styles.welcomeTitle, { color: colors.foreground }]}>How can we help?</Text><Text style={{ color: colors.mutedForeground, textAlign: "center", lineHeight: 20 }}>Send us a message about a problem, question, or idea. KINN support will respond in this chat.</Text></View>} renderItem={({ item }) => {
+        <FlatList ref={listRef} data={messages} keyExtractor={m => m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} contentContainerStyle={{ padding: 16, flexGrow: 1, gap: 10 }} onContentSizeChange={() => { if (keyboardVisible) listRef.current?.scrollToEnd({ animated: true }); }} onLayout={() => { if (keyboardVisible) listRef.current?.scrollToEnd({ animated: false }); }} ListEmptyComponent={<View style={styles.welcome}><View style={styles.bigLogo}><KLogo size={54} color="#FFC629" /></View><Text style={[styles.welcomeTitle, { color: colors.foreground }]}>How can we help?</Text><Text style={{ color: colors.mutedForeground, textAlign: "center", lineHeight: 20 }}>Send us a message about a problem, question, or idea. KINN support will respond in this chat.</Text></View>} renderItem={({ item }) => {
           const mine = item.senderRole === "user";
           return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}><Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
         }} />
         {error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}><Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{error}</Text><TouchableOpacity onPress={() => void (async () => { try { setError(null); const ready = await prepare(); await refresh(ready.id); } catch (e) { setError(e instanceof Error ? e.message : "Secure setup could not be completed."); } })()}><Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Retry secure setup</Text></TouchableOpacity></View> : null}
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
+          <TextInput value={draft} onChangeText={setDraft} onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 250)} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
           <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || !encryptionReady} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
             {sending ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={18} color={colors.primaryForeground} />}
           </TouchableOpacity>
