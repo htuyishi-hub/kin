@@ -1645,7 +1645,7 @@ export default function MatchScreen() {
                           accessibilityLabel={`Download ${attachmentMeta.name || "encrypted attachment"}`}
                           style={{ flexDirection: "row", alignItems: "center", gap: 9, minWidth: 190, paddingVertical: 5 }}
                         >
-                          <Feather name="file-lock" size={20} color={isMe ? colors.primaryForeground : colors.primary} />
+                          <Feather name="file" size={20} color={isMe ? colors.primaryForeground : colors.primary} />
                           <View style={{ flex: 1 }}>
                             <Text numberOfLines={1} style={{ color: isMe ? colors.primaryForeground : colors.foreground, fontSize: 12, fontFamily: "Inter_700Bold" }}>
                               {attachmentMeta.name || "Encrypted attachment"}
