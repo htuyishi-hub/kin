@@ -1014,6 +1014,112 @@ router.delete("/media/voice", requireAuth, async (req, res) => {
   res.json({ success: true, message: "Voice intro deleted" });
 });
 
+// End-to-end encrypted user-to-user chat attachments.
+const CHAT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+const CHAT_ATTACHMENT_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "text/plain": "txt",
+};
+
+async function getChatAttachmentMatch(matchId: string, userId: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId)) return null;
+  const [match] = await db.select({ id: matchesTable.id, userA: matchesTable.userA, userB: matchesTable.userB, status: matchesTable.status })
+    .from(matchesTable)
+    .where(and(eq(matchesTable.id, matchId), or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId))))
+    .limit(1);
+  return match ?? null;
+}
+
+function isChatAttachmentPathForMatch(path: string, match: { id: string; userA: string; userB: string }) {
+  const [matchId, fileName, ...extra] = path.split("/");
+  return matchId === match.id && extra.length === 0 &&
+    /^(?:[a-zA-Z0-9-]+)-[0-9a-f-]{36}\.(?:jpg|png|webp|pdf|docx|txt)$/.test(fileName || "") &&
+    (fileName.startsWith(`${match.userA}-`) || fileName.startsWith(`${match.userB}-`));
+}
+
+router.post("/media/chat-attachment/upload-url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId.trim() : "";
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType.toLowerCase().trim() : "";
+  const size = Number(req.body?.size);
+  const extension = CHAT_ATTACHMENT_TYPES[mimeType];
+  if (!extension || !Number.isFinite(size) || size <= 0 || size > CHAT_ATTACHMENT_MAX_BYTES) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_CHAT_ATTACHMENT", message: "Choose a supported image or document no larger than 10 MB." });
+    return;
+  }
+  const match = await getChatAttachmentMatch(matchId, userId);
+  if (!match || match.status !== "active") {
+    res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const path = `${matchId}/${userId}-${randomUUID()}.${extension}`;
+  const { data, error } = await admin.storage.from("chat-media").createSignedUploadUrl(path);
+  if (error || !data) {
+    res.status(500).json({ error: "storage_error", message: error?.message });
+    return;
+  }
+  res.json({ uploadUrl: data.signedUrl, path, maxBytes: CHAT_ATTACHMENT_MAX_BYTES, expiresIn: 120 });
+});
+
+router.post("/media/chat-attachment/confirm", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const path = typeof req.body?.path === "string" ? req.body.path : "";
+  const [matchId] = path.split("/");
+  const match = await getChatAttachmentMatch(matchId, userId);
+  if (!match || !isChatAttachmentPathForMatch(path, match)) {
+    res.status(404).json({ error: "not_found", code: "CHAT_ATTACHMENT_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const { data: blob, error } = await admin.storage.from("chat-media").download(path);
+  if (error || !blob) {
+    res.status(400).json({ error: "file_not_found", code: "CHAT_ATTACHMENT_UPLOAD_MISSING" });
+    return;
+  }
+  const size = blob.size;
+  if (size < 17 || size > CHAT_ATTACHMENT_MAX_BYTES + 16) {
+    await admin.storage.from("chat-media").remove([path]);
+    res.status(400).json({ error: "invalid_size", code: "CHAT_ATTACHMENT_SIZE_INVALID", message: "The encrypted attachment is empty or too large." });
+    return;
+  }
+  res.json({ path, confirmed: true, encryptedSize: size });
+});
+
+router.get("/media/chat-attachment/url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
+  const [matchId] = path.split("/");
+  const match = await getChatAttachmentMatch(matchId, userId);
+  if (!match || !isChatAttachmentPathForMatch(path, match)) {
+    res.status(404).json({ error: "not_found", code: "CHAT_ATTACHMENT_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured", code: "STORAGE_NOT_CONFIGURED" });
+    return;
+  }
+  const { data, error } = await admin.storage.from("chat-media").createSignedUrl(path, 300);
+  if (error || !data) {
+    res.status(404).json({ error: "not_found", code: "CHAT_ATTACHMENT_NOT_FOUND" });
+    return;
+  }
+  res.json({ url: data.signedUrl, expiresIn: 300 });
+});
+
 // POST /media/voice-upload — Pre-signed upload URL for 60s chat voice notes
 router.post("/media/voice-upload", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
