@@ -122,7 +122,7 @@ export default function SupportScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false, quality: 1, exif: false });
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: false, quality: 1, exif: false });
       if (picked.canceled || !picked.assets?.[0]?.uri) return;
       const asset = picked.assets[0];
       if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
@@ -137,7 +137,7 @@ export default function SupportScreen() {
       const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
       const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
       const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
-        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: "image", mediaUrl: target.path,
+        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: asset.type === "video" ? "file" : "image", mediaUrl: target.path,
         clientMessageId: `android-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
       }) });
       const createdAt = new Date().toISOString();
@@ -229,7 +229,7 @@ export default function SupportScreen() {
           return <View style={[styles.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? colors.primary : colors.card, borderColor: mine ? colors.primary : colors.border }]}>
             {item.attachment ? <TouchableOpacity onPress={() => void openAttachment(item)} style={{ flexDirection: "row", alignItems: "center", gap: 9, minWidth: 190 }}>
               <Feather name="lock" size={18} color={mine ? colors.primaryForeground : colors.primary} />
-              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 12, fontWeight: "700" }}>{item.attachment.name}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>Encrypted image · Tap to open</Text></View>
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 12, fontWeight: "700" }}>{item.attachment.name}</Text><Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>Encrypted attachment · Tap to open</Text></View>
               <Feather name="download" size={14} color={mine ? colors.primaryForeground : colors.primary} />
             </TouchableOpacity> : <Text style={{ color: mine ? colors.primaryForeground : colors.foreground, fontSize: 14, lineHeight: 20 }}>{item.text}</Text>}
             <Text style={{ color: mine ? colors.primaryForeground : colors.mutedForeground, fontSize: 9, marginTop: 5, opacity: 0.75 }}>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
