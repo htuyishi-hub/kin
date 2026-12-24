@@ -136,7 +136,7 @@ router.post("/support/messages", requireAuth, async (req, res) => {
   if (mediaType != null && !["image", "file", "document"].includes(mediaType)) {
     res.status(400).json({ error: "invalid_attachment_type" }); return;
   }
-  if (mediaType && (typeof mediaUrl !== "string" || !mediaUrl.startsWith("/") || mediaUrl.includes(".."))) {
+  if (mediaType && (typeof mediaUrl !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(mediaUrl))) {
     res.status(400).json({ error: "invalid_attachment_path" }); return;
   }
   const client = await pool.connect();
@@ -147,6 +147,7 @@ router.post("/support/messages", requireAuth, async (req, res) => {
        ON CONFLICT(user_id) DO UPDATE SET status = CASE WHEN support_conversations.status = 'resolved' THEN 'open' ELSE support_conversations.status END,
        updated_at = NOW() RETURNING id`, [id]);
     const cid = conversation.rows[0].id;
+    if (mediaType && !mediaUrl.startsWith(`${cid}/`)) { await client.query("ROLLBACK"); res.status(400).json({ error: "invalid_attachment_path" }); return; }
     const inserted = await client.query(
       `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,media_type,media_url,algorithm,client_message_id)
        VALUES($1,$2,'user',$3,$4,$5,$6,$7)
@@ -340,6 +341,7 @@ router.post("/admin/support/:conversationId/messages", requireAuth, async (req, 
   if (mediaType && (typeof mediaUrl !== "string" || !mediaUrl.startsWith("/") || mediaUrl.includes(".."))) {
     res.status(400).json({ error: "invalid_attachment_path" }); return;
   }
+  if (mediaType && !mediaUrl.startsWith(`${cid}/`)) { res.status(400).json({ error: "invalid_attachment_path" }); return; }
   const result = await pool.query(
     `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,media_type,media_url,algorithm,client_message_id)
      VALUES($1,$2,'support',$3,$4,$5,$6,$7) RETURNING id, created_at`,
