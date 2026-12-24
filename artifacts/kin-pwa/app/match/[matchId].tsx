@@ -1652,7 +1652,7 @@ export default function MatchScreen() {
                               {attachmentMeta.name || "Encrypted attachment"}
                             </Text>
                             <Text style={{ color: isMe ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>
-                              End-to-end encrypted · Tap to download
+                              Encrypted attachment · Tap to download
                             </Text>
                           </View>
                           <Feather name="download" size={14} color={isMe ? colors.primaryForeground : colors.primary} />
