@@ -3,55 +3,6 @@ import { pool } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
-let schemaReady: Promise<void> | null = null;
-
-async function ensureChatCryptoSchema() {
-  if (!schemaReady) {
-    schemaReady = (async () => {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS chat_devices (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-          device_id TEXT NOT NULL,
-          public_key TEXT NOT NULL,
-          key_algorithm TEXT NOT NULL CHECK (key_algorithm = 'X25519'),
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          revoked_at TIMESTAMPTZ,
-          UNIQUE(user_id, device_id)
-        );
-        CREATE INDEX IF NOT EXISTS chat_devices_user_active_idx
-          ON chat_devices(user_id, created_at) WHERE revoked_at IS NULL;
-        CREATE TABLE IF NOT EXISTS match_key_envelopes (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
-          recipient_user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-          recipient_device_id TEXT NOT NULL,
-          key_version INTEGER NOT NULL CHECK (key_version > 0),
-          wrapped_key TEXT NOT NULL,
-          wrapping_algorithm TEXT NOT NULL CHECK (wrapping_algorithm = 'X25519-HKDF-SHA256-A256GCM'),
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          UNIQUE(match_id, recipient_user_id, recipient_device_id, key_version)
-        );
-        CREATE INDEX IF NOT EXISTS match_key_envelopes_recipient_idx
-          ON match_key_envelopes(match_id, recipient_user_id, key_version DESC);
-        ALTER TABLE chat_devices ENABLE ROW LEVEL SECURITY;
-        ALTER TABLE match_key_envelopes ENABLE ROW LEVEL SECURITY;
-        REVOKE ALL ON TABLE chat_devices FROM anon, authenticated;
-        REVOKE ALL ON TABLE match_key_envelopes FROM anon, authenticated;
-      `);
-    })().catch((error) => { schemaReady = null; throw error; });
-  }
-  await schemaReady;
-}
-
-router.use("/matches/:matchId/crypto", async (_req, res, next) => {
-  try { await ensureChatCryptoSchema(); next(); }
-  catch {
-    res.status(503).json({ error: "chat_crypto_unavailable" });
-  }
-});
-
 async function getParticipantMatch(matchId: string, userId: string) {
   const result = await pool.query(
     `SELECT id, user_a AS "userA", user_b AS "userB"
