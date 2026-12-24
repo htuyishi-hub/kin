@@ -135,7 +135,8 @@ export default function SupportScreen() {
     if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
     const encrypted = await encryptSupportAttachment(plainBytes, key);
     const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
-    const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encrypted.ciphertext });
+    const encryptedBuffer = encrypted.ciphertext.buffer.slice(encrypted.ciphertext.byteOffset, encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength) as ArrayBuffer;
+    const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encryptedBuffer });
     if (!upload.ok) throw new Error("Encrypted image upload failed.");
     const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
     const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
