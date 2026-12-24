@@ -595,7 +595,7 @@ async function ensureDatabaseSchema() {
         { name: "profile-videos", fileSizeLimit: 6 * 1024 * 1024, allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm"] },
         { name: "post-photos", fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/jpg"] },
         { name: "chat-media", fileSizeLimit: 20 * 1024 * 1024 },
-        { name: "chat-attachments", fileSizeLimit: 10 * 1024 * 1024, allowedMimeTypes: ["application/octet-stream"] },
+        { name: "chat-attachments", fileSizeLimit: 11 * 1024 * 1024, allowedMimeTypes: ["application/octet-stream"] },
         { name: "selfie-verifications", fileSizeLimit: 512 * 1024, allowedMimeTypes: ["image/jpeg"] },
       ] as const;
       for (const bucket of requiredBuckets) {
