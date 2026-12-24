@@ -225,5 +225,13 @@ export async function decryptMatchAttachment(
   return gcm(fileKey, decode64(envelope.fileNonce)).decrypt(ciphertext);
 }
 
+export function encodeMatchBase64(bytes: Uint8Array): string {
+  return encode64(bytes);
+}
+
+export function decodeMatchBase64(value: string): Uint8Array {
+  return decode64(value);
+}
+
 export const MATCH_ENVELOPE_ALGORITHM = ENVELOPE_ALGORITHM;
 export const MATCH_ATTACHMENT_ALGORITHM = ATTACHMENT_ALGORITHM;
