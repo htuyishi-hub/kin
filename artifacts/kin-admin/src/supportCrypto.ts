@@ -87,6 +87,25 @@ export async function decryptAdminMessage(ciphertext: string, keyBytes: Uint8Arr
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: asBuffer(unb64(nonce)), tagLength: 128 }, key, asBuffer(unb64(body)));
   return decoder.decode(plain);
 }
+
+export async function encryptAdminAttachment(fileBytes: Uint8Array, conversationKey: Uint8Array) {
+  if (!fileBytes.length || conversationKey.length !== 32) throw new Error("Invalid support attachment.");
+  const fileKeyBytes = random(32), fileNonce = random(12), keyNonce = random(12);
+  const fileKey = await crypto.subtle.importKey("raw", asBuffer(fileKeyBytes), "AES-GCM", false, ["encrypt"]);
+  const conversationAesKey = await crypto.subtle.importKey("raw", asBuffer(conversationKey), "AES-GCM", false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: asBuffer(fileNonce), tagLength: 128 }, fileKey, asBuffer(fileBytes)));
+  const wrappedFileKey = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: asBuffer(keyNonce), tagLength: 128 }, conversationAesKey, asBuffer(fileKeyBytes)));
+  return { ciphertext, keyEnvelope: JSON.stringify({ v: 1, algorithm: "A256GCM-HKDF-SHA256-v1", fileNonce: b64(fileNonce), keyNonce: b64(keyNonce), wrappedFileKey: b64(wrappedFileKey) }) };
+}
+export async function decryptAdminAttachment(ciphertext: Uint8Array, keyEnvelope: string, conversationKey: Uint8Array) {
+  const envelope = JSON.parse(keyEnvelope) as { v: number; algorithm: string; fileNonce: string; keyNonce: string; wrappedFileKey: string };
+  if (envelope.v !== 1 || envelope.algorithm !== "A256GCM-HKDF-SHA256-v1" || conversationKey.length !== 32) throw new Error("Unsupported support attachment.");
+  const conversationAesKey = await crypto.subtle.importKey("raw", asBuffer(conversationKey), "AES-GCM", false, ["decrypt"]);
+  const fileKeyBytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: asBuffer(unb64(envelope.keyNonce)), tagLength: 128 }, conversationAesKey, asBuffer(unb64(envelope.wrappedFileKey))));
+  const fileKey = await crypto.subtle.importKey("raw", asBuffer(fileKeyBytes), "AES-GCM", false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: asBuffer(unb64(envelope.fileNonce)), tagLength: 128 }, fileKey, asBuffer(ciphertext)));
+}
+
 export async function encryptAdminMessage(plaintext: string, keyBytes: Uint8Array) {
   const nonce = random(12);
   const key = await crypto.subtle.importKey("raw", asBuffer(keyBytes), "AES-GCM", false, ["encrypt"]);
