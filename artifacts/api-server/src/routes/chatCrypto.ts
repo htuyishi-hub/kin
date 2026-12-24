@@ -105,13 +105,18 @@ router.get("/matches/:matchId/crypto/devices", requireAuth, async (req: any, res
     [[match.userA, match.userB]],
   );
   res.setHeader("Cache-Control", "no-store");
-  res.json({ devices: result.rows });
+  res.json({ keyOwnerUserId: match.userA, devices: result.rows });
 });
 
 router.post("/matches/:matchId/crypto/key-envelopes", requireAuth, async (req: any, res) => {
   const userId = req.userId as string;
   const match = await getParticipantMatch(String(req.params.matchId), userId);
   if (!match) { res.status(404).json({ error: "match_not_found" }); return; }
+
+  // The stable match owner (userA) is the sole key-envelope authority.
+  // This prevents either participant from replacing the peer's envelope with
+  // an unrelated key and silently breaking the conversation.
+  if (userId !== match.userA) { res.status(403).json({ error: "key_envelope_authority_required" }); return; }
 
   const { recipientUserId, recipientDeviceId, wrappedKey, wrappingAlgorithm, keyVersion = 1 } = req.body ?? {};
   const allowedRecipients = [match.userA, match.userB];
