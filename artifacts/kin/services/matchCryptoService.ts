@@ -125,7 +125,7 @@ export async function initializeMatchConversationCrypto(
   accessToken: string,
   apiBaseUrl: string,
 ): Promise<Uint8Array> {
-  const base = apiBaseUrl.replace(/\\/+$/, "");
+  const base = apiBaseUrl.replace(/\/+$/, "");
   const endpoint = `${base}/api/matches/${encodeURIComponent(matchId)}/crypto`;
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` };
 
