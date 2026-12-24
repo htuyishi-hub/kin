@@ -122,8 +122,8 @@ function TeaserCardImage({
     setUri(directUrl);
 
     const resolve = async () => {
-      if (directUrl || !photoRef) return;
-      const signed = await getPhotoSignedUrl(photoId || photoRef);
+      if (directUrl || (!photoRef && !photoId)) return;
+      const signed = await getPhotoSignedUrl(photoId || photoRef!);
       if (active) setUri(signed ?? null);
     };
 
