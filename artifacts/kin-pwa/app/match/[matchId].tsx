@@ -6,6 +6,7 @@ import {
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
 import * as FileSystem from "expo-file-system";
+import * as DocumentPicker from "expo-document-picker";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,7 +41,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState, RecordingPresets, AudioModule } from "expo-audio";
 import { getChatVoiceSignedUrl } from "@/services/voiceIntroService";
-import { encryptMessage, decryptMessage } from "@/services/e2eeService";
+import { encryptMessage, decryptMessage, encryptChatAttachment, decryptChatAttachment } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 
 // Keep voice-note playback exclusive across every message bubble and the recording preview.
@@ -56,7 +57,7 @@ type MessageItem = {
   promptKey?: string | null;
   promptText?: string | null;
   isSystem: boolean;
-  mediaType?: "text" | "voice" | "gift" | "game_prompt" | "date_invite";
+  mediaType?: "text" | "voice" | "file" | "gift" | "game_prompt" | "date_invite";
   mediaUrl?: string | null;
   reactions?: Record<string, string[]>;
   gameData?: { question: string; answers: Record<string, string> } | null;
@@ -73,6 +74,15 @@ type OptimisticMessage = MessageItem & {
   status: "sending" | "sent" | "failed";
   localPlaintext: string;
 };
+
+function encodeBytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+}
 
 function getDateKey(isoDateStr: string): string {
   const d = new Date(isoDateStr);
@@ -494,6 +504,7 @@ export default function MatchScreen() {
   const [content, setContent] = useState("");
   const [pendingVoiceUri, setPendingVoiceUri] = useState<string | null>(null);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
+  const [isSendingAttachment, setIsSendingAttachment] = useState(false);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
   const [decryptionErrors, setDecryptionErrors] = useState<Record<string, boolean>>({});
   const getReadableMessageText = (message: Pick<MessageItem, "id" | "content">): string => {
@@ -1141,6 +1152,128 @@ export default function MatchScreen() {
       );
     }
   }
+
+  const handleSendChatAttachment = async () => {
+    if (!token || !matchId || isSendingAttachment || chatRecorderState.isRecording) return;
+    setIsSendingAttachment(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ["image/jpeg", "image/png", "image/webp", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      if (!asset.mimeType || !asset.size || asset.size <= 0 || asset.size > 10 * 1024 * 1024) {
+        throw new Error("Choose a supported image or document no larger than 10 MB.");
+      }
+      let plainBytes: Uint8Array;
+      const webFile = (asset as typeof asset & { file?: File }).file;
+      if (Platform.OS === "web") {
+        if (!webFile) throw new Error("This browser could not read the selected file. Please choose another one.");
+        plainBytes = new Uint8Array(await webFile.arrayBuffer());
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: "base64" });
+        plainBytes = Uint8Array.from(atob(base64).split("").map((character) => character.charCodeAt(0)));
+      }
+      if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) {
+        throw new Error("Choose a non-empty file no larger than 10 MB.");
+      }
+
+      // Encrypt before requesting storage; plaintext is never uploaded.
+      const encrypted = await encryptChatAttachment(plainBytes, String(matchId));
+      const uploadTarget = await fetch(`${mobileApiBaseUrl}/api/media/chat-attachment/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ matchId: String(matchId), mimeType: asset.mimeType, size: plainBytes.length }),
+      });
+      const target = await uploadTarget.json().catch(() => ({}));
+      if (!uploadTarget.ok || typeof target.uploadUrl !== "string" || typeof target.path !== "string") {
+        throw new Error(target.message || "Could not prepare secure file upload.");
+      }
+      const encryptedBody = encrypted.ciphertext.buffer.slice(
+        encrypted.ciphertext.byteOffset,
+        encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength,
+      ) as ArrayBuffer;
+      const put = await fetch(target.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" },
+        body: encryptedBody,
+      });
+      if (!put.ok) throw new Error("Encrypted file upload failed.");
+      const confirm = await fetch(`${mobileApiBaseUrl}/api/media/chat-attachment/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ path: target.path }),
+      });
+      if (!confirm.ok) throw new Error("The uploaded file could not be verified.");
+
+      const metadata = {
+        kind: "attachment",
+        name: asset.name.slice(0, 120),
+        mimeType: asset.mimeType,
+        size: plainBytes.length,
+        iv: encrypted.iv,
+      };
+      const encryptedMetadata = await encryptMessage(JSON.stringify(metadata), String(matchId));
+      const message = await fetch(`${mobileApiBaseUrl}/api/matches/${matchId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          content: encryptedMetadata,
+          mediaType: "file",
+          mediaUrl: target.path,
+          replyToId: replyingToMessage?.id ?? null,
+          clientMessageId: `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        }),
+      });
+      const result = await message.json().catch(() => ({}));
+      if (!message.ok) throw new Error(result.message || "The attachment message could not be sent.");
+      setReplyingToMessage(null);
+      refetchMessages();
+      Haptics.notificationAsync?.(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      Alert.alert("KINN", error instanceof Error ? error.message : "The attachment could not be sent.");
+    } finally {
+      setIsSendingAttachment(false);
+    }
+  };
+
+  const handleOpenChatAttachment = async (message: MessageItem) => {
+    if (!token || !message.mediaUrl) return;
+    try {
+      const metadata = JSON.parse(decryptedMap[message.id] || "") as {
+        kind?: string; name?: string; mimeType?: string; iv?: string;
+      };
+      if (metadata.kind !== "attachment" || !metadata.iv) throw new Error("Attachment details are not available on this device.");
+      const signed = await fetch(`${mobileApiBaseUrl}/api/media/chat-attachment/url?path=${encodeURIComponent(message.mediaUrl)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const signedData = await signed.json().catch(() => ({}));
+      if (!signed.ok || typeof signedData.url !== "string") throw new Error("The encrypted attachment could not be opened.");
+      const response = await fetch(signedData.url);
+      if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
+      const plain = await decryptChatAttachment(new Uint8Array(await response.arrayBuffer()), metadata.iv, String(matchId));
+      const safeName = (metadata.name || "kinn-attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
+      if (Platform.OS === "web") {
+        const objectUrl = URL.createObjectURL(new Blob([plain], { type: metadata.mimeType || "application/octet-stream" }));
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = safeName;
+        anchor.rel = "noopener";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      } else {
+        const localUri = `${FileSystem.cacheDirectory || ""}${Date.now()}-${safeName}`;
+        await FileSystem.writeAsStringAsync(localUri, encodeBytesToBase64(plain), { encoding: "base64" });
+        await Linking.openURL(localUri);
+      }
+    } catch (error) {
+      Alert.alert("KINN", error instanceof Error ? error.message : "Could not open this attachment.");
+    }
+  };
 
   const handleDeleteMessage = async (msgId: string) => {
     setActionTargetMessage(null);
