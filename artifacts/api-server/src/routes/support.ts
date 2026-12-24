@@ -338,7 +338,7 @@ router.post("/admin/support/:conversationId/messages", requireAuth, async (req, 
   if (mediaType != null && !["image", "file", "document"].includes(mediaType)) {
     res.status(400).json({ error: "invalid_attachment_type" }); return;
   }
-  if (mediaType && (typeof mediaUrl !== "string" || !mediaUrl.startsWith("/") || mediaUrl.includes(".."))) {
+  if (mediaType && (typeof mediaUrl !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(mediaUrl))) {
     res.status(400).json({ error: "invalid_attachment_path" }); return;
   }
   if (mediaType && !mediaUrl.startsWith(`${cid}/`)) { res.status(400).json({ error: "invalid_attachment_path" }); return; }
