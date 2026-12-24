@@ -1052,7 +1052,7 @@ router.post("/media/chat-attachment/upload-url", requireAuth, async (req, res) =
     return;
   }
   const match = await getChatAttachmentMatch(matchId, userId);
-  if (!match || match.status !== "active") {
+  if (!match) {
     res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
     return;
   }
