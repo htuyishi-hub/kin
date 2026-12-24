@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as FileSystemLegacy from "expo-file-system/legacy";
-import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import {
   ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet,
   Text, TextInput, TouchableOpacity, View, Alert, Linking,
@@ -128,45 +128,85 @@ export default function SupportScreen() {
   };
 
   const sendAttachment = async () => {
-  if (sendingAttachment || sending) return;
-  setSendingAttachment(true);
-  try {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: false, quality: 1, exif: false });
-    if (picked.canceled || !picked.assets?.[0]?.uri) return;
-    const asset = picked.assets[0];
-    if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
-    const activeConversationId = await ensureConversationReady();
-    const key = await getOrCreateSupportConversationKey(activeConversationId);
-    const webFile = (asset as ImagePicker.ImagePickerAsset & { file?: File }).file;
-    let plainBytes: Uint8Array;
-    if (Platform.OS === "web") {
-      if (!webFile) throw new Error("This browser could not read the selected attachment. Please choose another file.");
-      plainBytes = new Uint8Array(await webFile.arrayBuffer());
-    } else {
-      const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
-      plainBytes = decodeSupportBase64(base64);
+    if (sendingAttachment || sending) return;
+    setSendingAttachment(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: "*/*",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      const asset = picked.assets[0];
+      if (asset.size && asset.size > 10 * 1024 * 1024) {
+        throw new Error("Choose a file smaller than 10 MB.");
+      }
+
+      const activeConversationId = await ensureConversationReady();
+      const key = await getOrCreateSupportConversationKey(activeConversationId);
+      const webFile = (asset as DocumentPicker.DocumentPickerAsset & { file?: File }).file;
+      let plainBytes: Uint8Array;
+      if (Platform.OS === "web") {
+        if (!webFile) throw new Error("This browser could not read the selected file. Please choose another file.");
+        plainBytes = new Uint8Array(await webFile.arrayBuffer());
+      } else {
+        const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, {
+          encoding: FileSystemLegacy.EncodingType.Base64,
+        });
+        plainBytes = decodeSupportBase64(base64);
+      }
+      if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) {
+        throw new Error("The selected file is empty or too large.");
+      }
+
+      const encrypted = await encryptSupportAttachment(plainBytes, key);
+      const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
+      const encryptedBuffer = encrypted.ciphertext.buffer.slice(
+        encrypted.ciphertext.byteOffset,
+        encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength,
+      ) as ArrayBuffer;
+      const upload = await fetch(target.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" },
+        body: encryptedBuffer,
+      });
+      if (!upload.ok) throw new Error("Encrypted file upload failed.");
+
+      const metadata = {
+        kind: "attachment",
+        name: asset.name || `file-${Date.now()}`,
+        mimeType: asset.mimeType || "application/octet-stream",
+        size: plainBytes.length,
+        keyEnvelope: encrypted.keyEnvelope,
+      };
+      const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
+      const clientMessageId = `pwa-file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const result = await request("/support/messages", {
+        method: "POST",
+        body: JSON.stringify({
+          ciphertext,
+          algorithm: SUPPORT_MESSAGE_ALGORITHM,
+          mediaType: asset.mimeType?.startsWith("image/") ? "image" : "file",
+          mediaUrl: target.path,
+          clientMessageId,
+        }),
+      });
+      setMessages((current) => [...current, {
+        id: result.message?.id || clientMessageId,
+        senderRole: "user",
+        text: "",
+        createdAt: new Date().toISOString(),
+        attachment: metadata,
+        mediaUrl: target.path,
+      }]);
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+      void refresh(activeConversationId).catch(() => {});
+    } catch (e) {
+      Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent.");
+    } finally {
+      setSendingAttachment(false);
     }
-    if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
-    const encrypted = await encryptSupportAttachment(plainBytes, key);
-    const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
-    const encryptedBuffer = encrypted.ciphertext.buffer.slice(encrypted.ciphertext.byteOffset, encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength) as ArrayBuffer;
-    const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encryptedBuffer });
-    if (!upload.ok) throw new Error("Encrypted image upload failed.");
-    const metadata = { kind: "attachment", name: asset.fileName || `${asset.type === "video" ? "video" : "image"}-${Date.now()}.${asset.type === "video" ? "mp4" : "jpg"}`, mimeType: asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"), size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
-    const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
-    const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
-      ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: asset.type === "video" ? "file" : "image", mediaUrl: target.path,
-      clientMessageId: `android-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
-    }) });
-    const createdAt = new Date().toISOString();
-    setMessages((current) => [...current, { id: result.message?.id || `file-${Date.now()}`, senderRole: "user", text: "", createdAt, attachment: metadata, mediaUrl: target.path }]);
-    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-    void refresh(activeConversationId).catch(() => {});
-  } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent."); }
-  finally { setSendingAttachment(false); }
-};
+  };
 
 const openAttachment = async (message: ChatMessage) => {
   if (!conversationId || !message.mediaUrl || !message.attachment) return;
@@ -269,7 +309,7 @@ const openAttachment = async (message: ChatMessage) => {
         }} />
         {error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}><Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{error}</Text><TouchableOpacity onPress={() => void (async () => { try { setError(null); const ready = await prepare(); await refresh(ready.id); } catch (e) { setError(e instanceof Error ? e.message : "Secure setup could not be completed."); } })()}><Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Retry secure setup</Text></TouchableOpacity></View> : null}
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
-          <TouchableOpacity onPress={() => void sendAttachment()} disabled={sendingAttachment || sending} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: sendingAttachment ? 0.5 : 1 }} accessibilityRole="button" accessibilityLabel="Attach an encrypted image">
+          <TouchableOpacity onPress={() => void sendAttachment()} disabled={sendingAttachment || sending} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: sendingAttachment ? 0.5 : 1 }} accessibilityRole="button" accessibilityLabel="Attach an encrypted file">
             {sendingAttachment ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={18} color={colors.primary} />}
           </TouchableOpacity>
           <TextInput value={draft} onChangeText={setDraft} onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 250)} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
