@@ -139,8 +139,15 @@ export default function SupportScreen() {
     if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
     const activeConversationId = await ensureConversationReady();
     const key = await getOrCreateSupportConversationKey(activeConversationId);
-    const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
-    const plainBytes = decodeSupportBase64(base64);
+    const webFile = (asset as ImagePicker.ImagePickerAsset & { file?: File }).file;
+    let plainBytes: Uint8Array;
+    if (Platform.OS === "web") {
+      if (!webFile) throw new Error("This browser could not read the selected attachment. Please choose another file.");
+      plainBytes = new Uint8Array(await webFile.arrayBuffer());
+    } else {
+      const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
+      plainBytes = decodeSupportBase64(base64);
+    }
     if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
     const encrypted = await encryptSupportAttachment(plainBytes, key);
     const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
@@ -170,6 +177,18 @@ const openAttachment = async (message: ChatMessage) => {
     if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
     const plain = await decryptSupportAttachment(new Uint8Array(await response.arrayBuffer()), message.attachment.keyEnvelope, key);
     const safeName = message.attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "kinn-support-file";
+    if (Platform.OS === "web") {
+      const objectUrl = URL.createObjectURL(new Blob([plain], { type: message.attachment.mimeType || "application/octet-stream" }));
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = safeName;
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      return;
+    }
     const localUri = `${FileSystemLegacy.cacheDirectory}${Date.now()}-${safeName}`;
     await FileSystemLegacy.writeAsStringAsync(localUri, encodeSupportBase64(plain), { encoding: FileSystemLegacy.EncodingType.Base64 });
     const contentUri = Platform.OS === "android" ? await FileSystemLegacy.getContentUriAsync(localUri) : localUri;
