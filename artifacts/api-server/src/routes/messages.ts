@@ -181,6 +181,202 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     clientMessageId?: string;
   };
 
+  const isEncryptedAttachment = ["file", "image", "document"].includes(mediaType ?? "");
+  if (isEncryptedAttachment) {
+    const expectedPath = new RegExp(`^${String(matchId).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  if (!content || content.trim().length === 0) {
+    res.status(400).json({ error: "bad_request", message: "content is required" });
+    return;
+  }
+")}/${userId}-[0-9a-f-]{36}\\\\.encimport { Router } from "express";
+import { eq, and, or, desc, ne, isNull, inArray, sql } from "drizzle-orm";
+import { db, messagesTable, messageEditsTable, matchesTable, profilesTable, chatGiftsTable } from "@workspace/db";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { broadcastToMatch } from "../lib/ws-manager.js";
+import { sendPushNotification, sendWebPushNotification } from "../lib/notifications.js";
+import { containsExternalLink } from "../lib/contentPolicy.js";
+
+const router = Router();
+
+const PHASE1_PROMPTS = [
+  "What does a good home mean to you?",
+  "What did you learn about relationships from your family?",
+  "What values matter most to you in a partner?",
+];
+
+const PHASE2_PROMPTS = [
+  "Where do you want to be in five years?",
+  "What role does faith or community play in how you make decisions?",
+  "What is one thing you want to build in your life?",
+];
+
+interface ReplyPreview {
+  id: string;
+  senderId: string;
+  content: string;
+  mediaType?: string | null;
+}
+
+function mapMessage(
+  m: typeof messagesTable.$inferSelect,
+  viewerId?: string,
+  bothReadReceiptsEnabled: boolean = false,
+  replyMap?: Map<string, ReplyPreview>
+) {
+  const isDeleted = Boolean(m.deletedAt);
+  const isSender = viewerId && m.senderId === viewerId;
+
+  // Read receipts: if viewing own message as sender, only reveal readAt if BOTH users have read receipts enabled
+  let exposedReadAt: string | null = null;
+  if (m.readAt) {
+    if (!isSender) {
+      exposedReadAt = m.readAt.toISOString();
+    } else if (bothReadReceiptsEnabled) {
+      exposedReadAt = m.readAt.toISOString();
+    }
+  }
+
+  const replyTo = m.replyToId ? replyMap?.get(m.replyToId) ?? null : null;
+
+  return {
+    id: m.id,
+    matchId: m.matchId,
+    senderId: m.senderId,
+    content: isDeleted ? "" : m.content,
+    phase: m.phase ?? 1,
+    promptKey: m.promptKey ?? null,
+    promptText: null as string | null,
+    isSystem: m.isSystem ?? false,
+    mediaType: (m as any).mediaType ?? "text",
+    mediaUrl: (m as any).mediaUrl ?? null,
+    reactions: ((m as any).reactions as Record<string, string[]>) ?? {},
+    gameData: ((m as any).gameData as { question: string; answers: Record<string, string> } | null) ?? null,
+    readAt: exposedReadAt,
+    replyToId: m.replyToId ?? null,
+    replyTo,
+    editedAt: m.editedAt?.toISOString() ?? null,
+    deletedAt: m.deletedAt?.toISOString() ?? null,
+    deliveredAt: m.deliveredAt?.toISOString() ?? null,
+    createdAt: m.createdAt?.toISOString() ?? new Date().toISOString(),
+  };
+}
+
+// GET /matches/:matchId/messages
+router.get("/matches/:matchId/messages", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const { matchId } = req.params;
+  const limit = Math.min(Number(req.query["limit"] ?? 50), 100);
+
+  const [match] = await db
+    .select()
+    .from(matchesTable)
+    .where(
+      and(
+        eq(matchesTable.id, String(matchId)),
+        or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId))
+      )
+    )
+    .limit(1);
+
+  if (!match) {
+    res.status(404).json({ error: "not_found", message: "Match not found" });
+    return;
+  }
+
+  // Fetch both users' profiles to determine mutual read receipt preference
+  const [profileA, profileB] = await Promise.all([
+    db.select({ readReceiptsEnabled: profilesTable.readReceiptsEnabled }).from(profilesTable).where(eq(profilesTable.id, match.userA)).limit(1),
+    db.select({ readReceiptsEnabled: profilesTable.readReceiptsEnabled }).from(profilesTable).where(eq(profilesTable.id, match.userB)).limit(1),
+  ]);
+
+  const bothReadReceiptsEnabled = Boolean(
+    profileA[0]?.readReceiptsEnabled && profileB[0]?.readReceiptsEnabled
+  );
+
+  // Delivery receipt: mark un-delivered messages sent to the current user as delivered
+  const now = new Date();
+  const deliveryResult = await db
+    .update(messagesTable)
+    .set({ deliveredAt: now })
+    .where(
+      and(
+        eq(messagesTable.matchId, String(matchId)),
+        ne(messagesTable.senderId, userId),
+        isNull(messagesTable.deliveredAt)
+      )
+    )
+    .returning({ id: messagesTable.id });
+
+  if (deliveryResult.length > 0) {
+    broadcastToMatch(String(matchId), {
+      type: "messages_delivered",
+      matchId: String(matchId),
+      deliveredAt: now.toISOString(),
+    });
+  }
+
+  const messages = await db
+    .select()
+    .from(messagesTable)
+    .where(eq(messagesTable.matchId, String(matchId)))
+    .orderBy(desc(messagesTable.createdAt))
+    .limit(limit);
+
+  // Collect replyToIds to resolve reply previews
+  const replyToIds = messages
+    .map((m) => m.replyToId)
+    .filter((id): id is string => Boolean(id));
+
+  const replyMap = new Map<string, ReplyPreview>();
+  if (replyToIds.length > 0) {
+    const parentMessages = await db
+      .select({
+        id: messagesTable.id,
+        senderId: messagesTable.senderId,
+        content: messagesTable.content,
+        deletedAt: messagesTable.deletedAt,
+        mediaType: messagesTable.mediaType,
+      })
+      .from(messagesTable)
+      .where(inArray(messagesTable.id, replyToIds));
+
+    for (const pm of parentMessages) {
+      replyMap.set(pm.id, {
+        id: pm.id,
+        senderId: pm.senderId,
+        content: pm.deletedAt ? "" : pm.content,
+        mediaType: pm.mediaType ?? "text",
+      });
+    }
+  }
+
+  res.json(
+    messages
+      .reverse()
+      .map((m) => mapMessage(m, userId, bothReadReceiptsEnabled, replyMap))
+  );
+});
+
+// POST /matches/:matchId/messages
+router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const { matchId } = req.params;
+  const { content, promptKey, replyToId, mediaType, mediaUrl, gameData, clientMessageId } = req.body as {
+    content?: string;
+    promptKey?: string;
+    replyToId?: string;
+    mediaType?: string;
+    mediaUrl?: string;
+    gameData?: { question: string; answers: Record<string, string> } | null;
+    clientMessageId?: string;
+  };
+
+, "i");
+    if (typeof mediaUrl !== "string" || !expectedPath.test(mediaUrl)) {
+      res.status(400).json({ error: "bad_request", code: "INVALID_ATTACHMENT_PATH" });
+      return;
+    }
+  }
+
   if (!content || content.trim().length === 0) {
     res.status(400).json({ error: "bad_request", message: "content is required" });
     return;
