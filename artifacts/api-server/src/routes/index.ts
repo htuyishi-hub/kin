@@ -34,6 +34,7 @@ import profilePromptsRouter from "./profilePrompts.js";
 import groupDatingRouter from "./groupDating.js";
 import callsRouter from "./calls.js";
 import supportRouter from "./support.js";
+import chatCryptoRouter from "./chatCrypto.js";
 
 const router: IRouter = Router();
 
@@ -56,6 +57,7 @@ router.use(matchQueueRouter);
 router.use(interestsRouter);
 router.use(matchesRouter);
 router.use(messagesRouter);
+router.use(chatCryptoRouter);
 router.use(reportsRouter);
 router.use(paymentsRouter);
 router.use(postsRouter);
