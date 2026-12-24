@@ -110,7 +110,8 @@ export default function SupportInbox({ apiBase, accessToken, conversations, onRe
       const response = await fetch(signed.url);
       if (!response.ok) throw new Error("Encrypted attachment download failed.");
       const plain = await decryptAdminAttachment(new Uint8Array(await response.arrayBuffer()), message.attachment.keyEnvelope, conversationKey);
-      const blob = new Blob([plain], { type: message.attachment.mimeType || "application/octet-stream" });
+      const plainBuffer = plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength) as ArrayBuffer;
+      const blob = new Blob([plainBuffer], { type: message.attachment.mimeType || "application/octet-stream" });
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl; anchor.download = message.attachment.name || "kinn-support-attachment";
