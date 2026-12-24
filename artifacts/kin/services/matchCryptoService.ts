@@ -146,6 +146,10 @@ export async function initializeMatchConversationCrypto(
   }
 
   if (currentUserId === deviceData.keyOwnerUserId) {
+    const peerUserId = deviceData.devices.find((device) => device.userId !== currentUserId)?.userId;
+    if (!peerUserId || !deviceData.devices.some((device) => device.userId === peerUserId && device.keyAlgorithm === "X25519")) {
+      throw new Error("CHAT_PEER_DEVICE_NOT_REGISTERED");
+    }
     let conversationKey = await getStoredMatchConversationKey(matchId);
     if (!conversationKey) {
       conversationKey = random32();
