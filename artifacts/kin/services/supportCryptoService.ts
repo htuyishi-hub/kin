@@ -133,5 +133,36 @@ export async function decryptSupportMessage(payload: string, conversationKey: Ui
   return fromUtf8(plaintext);
 }
 
+const SUPPORT_ATTACHMENT_ALGORITHM = "A256GCM-HKDF-SHA256-v1";
+
+export async function encryptSupportAttachment(fileBytes: Uint8Array, conversationKey: Uint8Array) {
+  if (!fileBytes.length || conversationKey.length !== 32) throw new Error("Invalid support attachment.");
+  const fileKey = random32();
+  const fileNonce = random12();
+  const ciphertext = gcm(fileKey, fileNonce).encrypt(fileBytes);
+  const keyNonce = random12();
+  const wrappedFileKey = gcm(conversationKey, keyNonce).encrypt(fileKey);
+  return {
+    ciphertext,
+    keyEnvelope: JSON.stringify({
+      v: 1, algorithm: SUPPORT_ATTACHMENT_ALGORITHM,
+      fileNonce: encode64(fileNonce), keyNonce: encode64(keyNonce),
+      wrappedFileKey: encode64(wrappedFileKey),
+    }),
+  };
+}
+
+export async function decryptSupportAttachment(ciphertext: Uint8Array, keyEnvelope: string, conversationKey: Uint8Array) {
+  const envelope = JSON.parse(keyEnvelope) as { v: number; algorithm: string; fileNonce: string; keyNonce: string; wrappedFileKey: string };
+  if (envelope.v !== 1 || envelope.algorithm !== SUPPORT_ATTACHMENT_ALGORITHM || conversationKey.length !== 32) {
+    throw new Error("Unsupported or invalid KINN Help attachment.");
+  }
+  const fileKey = gcm(conversationKey, decode64(envelope.keyNonce)).decrypt(decode64(envelope.wrappedFileKey));
+  return gcm(fileKey, decode64(envelope.fileNonce)).decrypt(ciphertext);
+}
+
+export function encodeSupportBase64(bytes: Uint8Array): string { return encode64(bytes); }
+export function decodeSupportBase64(value: string): Uint8Array { return decode64(value); }
+
 export const SUPPORT_ENVELOPE_ALGORITHM = ENVELOPE_ALGORITHM;
 export const SUPPORT_MESSAGE_ALGORITHM = MESSAGE_ALGORITHM;

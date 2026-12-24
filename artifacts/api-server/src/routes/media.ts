@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { eq, and, or, gte, asc, sql } from "drizzle-orm";
-import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable, blockedContactsTable } from "@workspace/db";
+import { db, profilesTable, profilePhotosTable, profileVideosTable, matchesTable, messagesTable, interestsTable as profileInterestsTable, reportsTable, hiddenProfilesTable, blockedContactsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getStorageAdmin } from "../lib/storage.js";
 import { normalizePhoneNumber } from "./contacts.js";
@@ -1106,6 +1106,99 @@ router.get("/media/chat-voice/url", requireAuth, async (req, res) => {
     return;
   }
 
+  res.json({ url: data.signedUrl, expiresIn: 300 });
+});
+
+
+/* =============================================================================
+ * ENCRYPTED MEMBER CHAT ATTACHMENTS
+ * The client encrypts file bytes before upload. This API issues short-lived
+ * upload/download URLs and only returns downloads for files referenced by a
+ * message in a match the requester belongs to.
+ * ============================================================================= */
+const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+router.post("/media/chat-attachment/upload-url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const matchId = typeof req.body?.matchId === "string" ? req.body.matchId.trim() : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_MATCH_ID" });
+    return;
+  }
+  const [match] = await db.select({ id: matchesTable.id })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      eq(matchesTable.status, "active"),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    )).limit(1);
+  if (!match) {
+    res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured" });
+    return;
+  }
+  const path = `${matchId}/${userId}-${randomUUID()}.enc`;
+  const { data, error } = await admin.storage.from("chat-attachments").createSignedUploadUrl(path);
+  if (error || !data) {
+    res.status(500).json({ error: "storage_error", message: error?.message });
+    return;
+  }
+  res.json({
+    uploadUrl: data.signedUrl,
+    token: data.token,
+    path,
+    maxBytes: MAX_CHAT_ATTACHMENT_BYTES,
+    expiresIn: 120,
+    contentType: "application/octet-stream",
+  });
+});
+
+router.get("/media/chat-attachment/url", requireAuth, async (req, res) => {
+  const userId = (req as AuthedRequest).userId;
+  const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
+  const [matchId, fileName, ...extra] = path.split("/");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) ||
+      !fileName || extra.length > 0 || !/^[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(fileName)) {
+    res.status(400).json({ error: "bad_request", code: "INVALID_ATTACHMENT_PATH" });
+    return;
+  }
+  const [match] = await db.select({ id: matchesTable.id })
+    .from(matchesTable)
+    .where(and(
+      eq(matchesTable.id, matchId),
+      or(eq(matchesTable.userA, userId), eq(matchesTable.userB, userId)),
+    )).limit(1);
+  if (!match) {
+    res.status(404).json({ error: "not_found", code: "MATCH_NOT_FOUND" });
+    return;
+  }
+  const [message] = await db.select({
+    id: messagesTable.id,
+    senderId: messagesTable.senderId,
+  }).from(messagesTable).where(and(
+    eq(messagesTable.matchId, matchId),
+    eq(messagesTable.mediaUrl, path),
+    sql`${messagesTable.mediaType} IN ('file','image','document')`,
+  )).limit(1);
+  if (!message || !fileName.startsWith(`${message.senderId}-`)) {
+    res.status(404).json({ error: "not_found", code: "ATTACHMENT_NOT_FOUND" });
+    return;
+  }
+  const admin = getStorageAdmin();
+  if (!admin) {
+    res.status(503).json({ error: "storage_not_configured" });
+    return;
+  }
+  const { data, error } = await admin.storage.from("chat-attachments").createSignedUrl(path, 300);
+  if (error || !data) {
+    res.status(404).json({ error: "not_found", code: "ATTACHMENT_NOT_FOUND" });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
   res.json({ url: data.signedUrl, expiresIn: 300 });
 });
 

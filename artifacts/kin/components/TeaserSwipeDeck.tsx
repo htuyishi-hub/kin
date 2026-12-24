@@ -27,6 +27,7 @@ import Animated, {
 import { useTranslation } from "@workspace/i18n";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { VideoView, useVideoPlayer } from "expo-video";
+import { usePreventScreenCapture } from "expo-screen-capture";
 
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -111,27 +112,32 @@ function TeaserCardImage({
     return null;
   });
 
-  const loadUrl = async (forceRefresh = false) => {
-    if (photoId) {
-      const signed = await getPhotoSignedUrl(photoId, forceRefresh);
-      if (signed) setUri(signed);
-      return;
-    }
-    if (!photoRef) {
-      setUri(null);
-      return;
-    }
-    if (photoRef.startsWith("http://") || photoRef.startsWith("https://")) {
-      setUri(photoRef);
-      return;
-    }
-    const signed = await getPhotoSignedUrl(photoRef, forceRefresh);
+  useEffect(() => {
+    let active = true;
+    const directUrl = photoRef?.startsWith("http://") || photoRef?.startsWith("https://")
+      ? photoRef
+      : null;
+
+    // Clear the previous card's image immediately so a slow signed-URL
+    // response can never leave the previous member's photo on this card.
+    setUri(directUrl);
+
+    const resolve = async () => {
+      if (directUrl || (!photoRef && !photoId)) return;
+      const signed = await getPhotoSignedUrl(photoId || photoRef!);
+      if (active) setUri(signed ?? null);
+    };
+
+    void resolve();
+    return () => { active = false; };
+  }, [photoRef, photoId]);
+
+  const refreshUrl = async () => {
+    const reference = photoId || photoRef;
+    if (!reference) return;
+    const signed = await getPhotoSignedUrl(reference, true);
     if (signed) setUri(signed);
   };
-
-  useEffect(() => {
-    loadUrl();
-  }, [photoRef, photoId]);
 
   if (!uri) {
     return (
@@ -146,7 +152,7 @@ function TeaserCardImage({
       source={{ uri }}
       style={style}
       resizeMode="cover"
-      onError={() => loadUrl(true)}
+      onError={() => { void refreshUrl(); }}
     />
   );
 }
@@ -230,6 +236,7 @@ export function TeaserSwipeDeck({
   showControls = false,
   browseOnly = false,
 }: TeaserSwipeDeckProps) {
+  usePreventScreenCapture();
   const { t } = useTranslation();
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -851,8 +858,8 @@ export function TeaserSwipeDeck({
         </TouchableOpacity>
       </View>}
       {showControls && isBrowseOnly && <View style={[styles.actionButtonsRow, immersive && { position: "absolute", bottom: bottomInset + 14, left: 0, right: 0, zIndex: 40 }]}>
-        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev - 1 + deckCandidates.length) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Previous profile"><Feather name="chevron-left" size={22} color={Colors.bone} /><Text style={{ color: Colors.bone, fontSize: 11 }}>Previous</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setCurrentIndex((prev) => (prev + 1) % deckCandidates.length)} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Next profile"><Text style={{ color: Colors.bone, fontSize: 11 }}>Next</Text><Feather name="chevron-right" size={22} color={Colors.bone} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => { setCurrentIndex((prev) => (prev - 1 + deckCandidates.length) % deckCandidates.length); setPhotoIndex(0); setInfoModalVisible(false); }} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Previous profile"><Feather name="chevron-left" size={22} color={Colors.bone} /><Text style={{ color: Colors.bone, fontSize: 11 }}>Previous</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => { setCurrentIndex((prev) => (prev + 1) % deckCandidates.length); setPhotoIndex(0); setInfoModalVisible(false); }} style={styles.actionBtn} accessibilityRole="button" accessibilityLabel="Next profile"><Text style={{ color: Colors.bone, fontSize: 11 }}>Next</Text><Feather name="chevron-right" size={22} color={Colors.bone} /></TouchableOpacity>
       </View>}
 
       {/* Free photo compliment modal */}
