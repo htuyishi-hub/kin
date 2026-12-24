@@ -5,7 +5,7 @@ import {
   useMarkPhaseComplete,
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as DocumentPicker from "expo-document-picker";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
@@ -1256,7 +1256,8 @@ export default function MatchScreen() {
       const plain = await decryptChatAttachment(new Uint8Array(await response.arrayBuffer()), metadata.iv, String(matchId));
       const safeName = (metadata.name || "kinn-attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
       if (Platform.OS === "web") {
-        const objectUrl = URL.createObjectURL(new Blob([plain], { type: metadata.mimeType || "application/octet-stream" }));
+        const plainBuffer = plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength) as ArrayBuffer;
+        const objectUrl = URL.createObjectURL(new Blob([plainBuffer], { type: metadata.mimeType || "application/octet-stream" }));
         const anchor = document.createElement("a");
         anchor.href = objectUrl;
         anchor.download = safeName;
