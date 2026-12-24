@@ -1076,7 +1076,7 @@ export default function MatchScreen() {
       });
       if (!uploadResponse.ok) throw new Error("Encrypted image upload failed.");
 
-      const metadata = { name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
+      const metadata = { name: asset.fileName || `${asset.type === "video" ? "video" : "image"}-${Date.now()}.${asset.type === "video" ? "mp4" : "jpg"}`, mimeType: asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"), size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
       const saved = await fetch(`${apiBaseUrl}/api/matches/${matchId}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
