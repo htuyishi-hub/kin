@@ -1011,7 +1011,7 @@ export default function MatchScreen() {
     async function decryptAll() {
       const updates: Record<string, string> = {};
       const failures: Record<string, boolean> = {};
-      await Promise.all(messages.filter((m) => m.content && !["image", "file", "document"].includes(m.mediaType ?? "") && !m.deletedAt && !decryptedMap[m.id] && !decryptionErrors[m.id]).map(async (m) => {
+      await Promise.all(messages.filter((m) => m.content && !["image", "file", "document"].includes((m as any).mediaType ?? "") && !m.deletedAt && !decryptedMap[m.id] && !decryptionErrors[m.id]).map(async (m) => {
         try {
           updates[m.id] = await decryptMessage(m.content, String(matchId));
         } catch {
@@ -1069,9 +1069,10 @@ export default function MatchScreen() {
       });
       if (!uploadUrlResponse.ok) throw new Error("Could not prepare a private upload. Please try again.");
       const uploadTarget = await uploadUrlResponse.json();
+      const encryptedBuffer = encrypted.ciphertext.buffer.slice(encrypted.ciphertext.byteOffset, encrypted.ciphertext.byteOffset + encrypted.ciphertext.byteLength) as ArrayBuffer;
       const uploadResponse = await fetch(uploadTarget.uploadUrl, {
         method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" },
-        body: encrypted.ciphertext,
+        body: encryptedBuffer,
       });
       if (!uploadResponse.ok) throw new Error("Encrypted image upload failed.");
 
