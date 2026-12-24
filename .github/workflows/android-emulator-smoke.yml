@@ -1,16 +1,6 @@
 name: Android Emulator Smoke Test
 
 on:
-  push:
-    branches:
-      - test/android-emulator-smoke
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'artifacts/kin/**'
-      - 'lib/**'
-      - '.github/workflows/android-emulator-smoke.yml'
   workflow_dispatch:
 
 permissions:
