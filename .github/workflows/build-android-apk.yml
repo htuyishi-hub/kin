@@ -1,6 +1,9 @@
 name: Build Android APK
 
 on:
+  push:
+    branches:
+      - fix/google-oauth-callback-recovery
   workflow_dispatch:
     inputs:
       build_type:
