@@ -1142,7 +1142,7 @@ router.post("/media/chat-attachment/upload-url", requireAuth, async (req, res) =
     return;
   }
   const path = `${matchId}/${userId}-${randomUUID()}.enc`;
-  const { data, error } = await admin.storage.from("chat-media").createSignedUploadUrl(path);
+  const { data, error } = await admin.storage.from("chat-attachments").createSignedUploadUrl(path);
   if (error || !data) {
     res.status(500).json({ error: "storage_error", message: error?.message });
     return;
@@ -1193,7 +1193,7 @@ router.get("/media/chat-attachment/url", requireAuth, async (req, res) => {
     res.status(503).json({ error: "storage_not_configured" });
     return;
   }
-  const { data, error } = await admin.storage.from("chat-media").createSignedUrl(path, 300);
+  const { data, error } = await admin.storage.from("chat-attachments").createSignedUrl(path, 300);
   if (error || !data) {
     res.status(404).json({ error: "not_found", code: "ATTACHMENT_NOT_FOUND" });
     return;
