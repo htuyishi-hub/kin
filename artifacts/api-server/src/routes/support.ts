@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { randomUUID } from "crypto";
 import { pool } from "@workspace/db";
+import { getStorageAdmin } from "../lib/storage.js";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
@@ -26,6 +28,8 @@ async function ensureSupportSchema() {
           sender_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
           sender_role TEXT NOT NULL CHECK (sender_role IN ('user','support')),
           ciphertext TEXT NOT NULL,
+          media_type TEXT,
+          media_url TEXT,
           algorithm TEXT NOT NULL DEFAULT 'A256GCM',
           client_message_id TEXT,
           delivered_at TIMESTAMPTZ,
@@ -33,6 +37,8 @@ async function ensureSupportSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           UNIQUE(conversation_id, sender_id, client_message_id)
         );
+        ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS media_type TEXT;
+        ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS media_url TEXT;
         CREATE INDEX IF NOT EXISTS support_messages_conversation_created_idx
           ON support_messages(conversation_id, created_at);
         CREATE TABLE IF NOT EXISTS support_key_envelopes (
@@ -115,17 +121,23 @@ router.get("/support/messages", requireAuth, async (req, res) => {
      WHERE conversation_id = $1 AND sender_role = 'support' AND delivered_at IS NULL`, [cid]);
   const messages = await pool.query(
     `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
-            algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+            media_type AS "mediaType", media_url AS "mediaUrl", algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
      FROM support_messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT 200`, [cid]);
   res.json({ conversationId: cid, messages: messages.rows });
 });
 
 router.post("/support/messages", requireAuth, async (req, res) => {
   const id = userId(req);
-  const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
+  const { ciphertext, algorithm = "A256GCM", clientMessageId, mediaType, mediaUrl } = req.body ?? {};
   if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
       (clientMessageId != null && (typeof clientMessageId !== "string" || clientMessageId.length > 120))) {
     res.status(400).json({ error: "invalid_encrypted_message" }); return;
+  }
+  if (mediaType != null && !["image", "file", "document"].includes(mediaType)) {
+    res.status(400).json({ error: "invalid_attachment_type" }); return;
+  }
+  if (mediaType && (typeof mediaUrl !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(mediaUrl))) {
+    res.status(400).json({ error: "invalid_attachment_path" }); return;
   }
   const client = await pool.connect();
   try {
@@ -135,11 +147,12 @@ router.post("/support/messages", requireAuth, async (req, res) => {
        ON CONFLICT(user_id) DO UPDATE SET status = CASE WHEN support_conversations.status = 'resolved' THEN 'open' ELSE support_conversations.status END,
        updated_at = NOW() RETURNING id`, [id]);
     const cid = conversation.rows[0].id;
+    if (mediaType && !mediaUrl.startsWith(`${cid}/`)) { await client.query("ROLLBACK"); res.status(400).json({ error: "invalid_attachment_path" }); return; }
     const inserted = await client.query(
-      `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,algorithm,client_message_id)
-       VALUES($1,$2,'user',$3,$4,$5)
+      `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,media_type,media_url,algorithm,client_message_id)
+       VALUES($1,$2,'user',$3,$4,$5,$6,$7)
        ON CONFLICT(conversation_id,sender_id,client_message_id) DO NOTHING
-       RETURNING id, created_at`, [cid,id,ciphertext,algorithm,clientMessageId ?? null]);
+       RETURNING id, created_at`, [cid,id,ciphertext,mediaType ?? null,mediaUrl ?? null,algorithm,clientMessageId ?? null]);
     await client.query(
       "UPDATE support_conversations SET status='awaiting_reply', last_message_at=NOW(), updated_at=NOW() WHERE id=$1", [cid]);
     await client.query("COMMIT");
@@ -304,7 +317,7 @@ router.get("/admin/support/:conversationId/messages", requireAuth, async (req, r
   const cid = String(req.params.conversationId);
   const messages = await pool.query(
     `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
-      algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+      media_type AS "mediaType", media_url AS "mediaUrl", algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
      FROM support_messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [cid]);
   await pool.query("UPDATE support_messages SET read_at=COALESCE(read_at,NOW()) WHERE conversation_id=$1 AND sender_role='user'", [cid]);
   const notes = await pool.query(
@@ -317,15 +330,22 @@ router.post("/admin/support/:conversationId/messages", requireAuth, async (req, 
   const adminId = userId(req);
   if (!requireAdmin(req, res)) return;
   const cid = String(req.params.conversationId);
-  const { ciphertext, algorithm = "A256GCM", clientMessageId } = req.body ?? {};
+  const { ciphertext, algorithm = "A256GCM", clientMessageId, mediaType, mediaUrl } = req.body ?? {};
   if (!validCiphertext(ciphertext) || typeof algorithm !== "string" || algorithm.length > 40 ||
       (clientMessageId != null && (typeof clientMessageId !== "string" || clientMessageId.length > 120))) {
     res.status(400).json({ error: "invalid_encrypted_message" }); return;
   }
+  if (mediaType != null && !["image", "file", "document"].includes(mediaType)) {
+    res.status(400).json({ error: "invalid_attachment_type" }); return;
+  }
+  if (mediaType && (typeof mediaUrl !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(mediaUrl))) {
+    res.status(400).json({ error: "invalid_attachment_path" }); return;
+  }
+  if (mediaType && !mediaUrl.startsWith(`${cid}/`)) { res.status(400).json({ error: "invalid_attachment_path" }); return; }
   const result = await pool.query(
-    `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,algorithm,client_message_id)
-     VALUES($1,$2,'support',$3,$4,$5) RETURNING id, created_at`,
-    [cid,adminId,ciphertext,algorithm,clientMessageId ?? null]);
+    `INSERT INTO support_messages(conversation_id,sender_id,sender_role,ciphertext,media_type,media_url,algorithm,client_message_id)
+     VALUES($1,$2,'support',$3,$4,$5,$6,$7) RETURNING id, created_at`,
+    [cid,adminId,ciphertext,mediaType ?? null,mediaUrl ?? null,algorithm,clientMessageId ?? null]);
   await pool.query(
     "UPDATE support_conversations SET status='open',last_message_at=NOW(),updated_at=NOW() WHERE id=$1", [cid]);
   res.status(201).json({ message: result.rows[0] });
@@ -356,6 +376,77 @@ router.post("/admin/support/:conversationId/status", requireAuth, async (req, re
     [String(req.params.conversationId),status]);
   if (!result.rowCount) { res.status(404).json({ error: "conversation_not_found" }); return; }
   res.json(result.rows[0]);
+});
+
+
+const MAX_SUPPORT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+router.post("/support/attachments/upload-url", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const conversation = await pool.query("SELECT id FROM support_conversations WHERE user_id=$1", [id]);
+  if (!conversation.rowCount) { res.status(404).json({ error: "support_conversation_not_found" }); return; }
+  const admin = getStorageAdmin();
+  if (!admin) { res.status(503).json({ error: "storage_not_configured" }); return; }
+  const cid = String(conversation.rows[0].id);
+  const path = `${cid}/${id}-${randomUUID()}.enc`;
+  const { data, error } = await admin.storage.from("support-attachments").createSignedUploadUrl(path);
+  if (error || !data) { res.status(500).json({ error: "storage_error" }); return; }
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, maxBytes: MAX_SUPPORT_ATTACHMENT_BYTES, expiresIn: 120 });
+});
+
+router.get("/support/attachments/url", requireAuth, async (req, res) => {
+  const id = userId(req);
+  const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
+  const [cid, fileName, ...extra] = path.split("/");
+  if (!cid || !fileName || extra.length || !/^[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(fileName)) {
+    res.status(400).json({ error: "invalid_attachment_path" }); return;
+  }
+  const conversation = await pool.query("SELECT id FROM support_conversations WHERE id=$1 AND user_id=$2", [cid,id]);
+  if (!conversation.rowCount) { res.status(404).json({ error: "attachment_not_found" }); return; }
+  const message = await pool.query(
+    "SELECT id FROM support_messages WHERE conversation_id=$1 AND media_url=$2 AND media_type IN ('image','file','document') LIMIT 1",
+    [cid,path]);
+  if (!message.rowCount) { res.status(404).json({ error: "attachment_not_found" }); return; }
+  const admin = getStorageAdmin();
+  if (!admin) { res.status(503).json({ error: "storage_not_configured" }); return; }
+  const { data, error } = await admin.storage.from("support-attachments").createSignedUrl(path, 300);
+  if (error || !data) { res.status(404).json({ error: "attachment_not_found" }); return; }
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ url: data.signedUrl, expiresIn: 300 });
+});
+
+router.post("/admin/support/:conversationId/attachments/upload-url", requireAuth, async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  const cid = String(req.params.conversationId);
+  const conversation = await pool.query("SELECT id FROM support_conversations WHERE id=$1", [cid]);
+  if (!conversation.rowCount) { res.status(404).json({ error: "support_conversation_not_found" }); return; }
+  const admin = getStorageAdmin();
+  if (!admin) { res.status(503).json({ error: "storage_not_configured" }); return; }
+  const id = userId(req);
+  const path = `${cid}/${id}-${randomUUID()}.enc`;
+  const { data, error } = await admin.storage.from("support-attachments").createSignedUploadUrl(path);
+  if (error || !data) { res.status(500).json({ error: "storage_error" }); return; }
+  res.json({ uploadUrl: data.signedUrl, token: data.token, path, maxBytes: MAX_SUPPORT_ATTACHMENT_BYTES, expiresIn: 120 });
+});
+
+router.get("/admin/support/:conversationId/attachments/url", requireAuth, async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  const cid = String(req.params.conversationId);
+  const path = typeof req.query["path"] === "string" ? req.query["path"] : "";
+  const [pathConversationId, fileName, ...extra] = path.split("/");
+  if (pathConversationId !== cid || !fileName || extra.length || !/^[0-9a-f-]{36}-[0-9a-f-]{36}\.enc$/i.test(fileName)) {
+    res.status(400).json({ error: "invalid_attachment_path" }); return;
+  }
+  const message = await pool.query(
+    "SELECT id FROM support_messages WHERE conversation_id=$1 AND media_url=$2 AND media_type IN ('image','file','document') LIMIT 1",
+    [cid,path]);
+  if (!message.rowCount) { res.status(404).json({ error: "attachment_not_found" }); return; }
+  const admin = getStorageAdmin();
+  if (!admin) { res.status(503).json({ error: "storage_not_configured" }); return; }
+  const { data, error } = await admin.storage.from("support-attachments").createSignedUrl(path, 300);
+  if (error || !data) { res.status(404).json({ error: "attachment_not_found" }); return; }
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ url: data.signedUrl, expiresIn: 300 });
 });
 
 export default router;
