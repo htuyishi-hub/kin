@@ -1050,7 +1050,7 @@ export default function MatchScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false, quality: 1, exif: false });
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: false, quality: 1, exif: false });
       if (picked.canceled || !picked.assets?.[0]?.uri) return;
       const asset = picked.assets[0];
       if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Please choose an image smaller than 10 MB.");
@@ -1079,7 +1079,7 @@ export default function MatchScreen() {
       const saved = await fetch(`${apiBaseUrl}/api/matches/${matchId}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          content: "kinn-attachment:v1:" + JSON.stringify(metadata), mediaType: "image", mediaUrl: uploadTarget.path,
+          content: "kinn-attachment:v1:" + JSON.stringify(metadata), mediaType: asset.type === "video" ? "file" : "image", mediaUrl: uploadTarget.path,
           clientMessageId: `attachment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         }),
       });
