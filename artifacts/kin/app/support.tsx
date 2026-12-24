@@ -119,8 +119,16 @@ export default function SupportScreen() {
     return () => { active = false; };
   }, [prepare, refresh]);
 
+  const ensureConversationReady = async () => {
+    if (conversationId && encryptionReady) return conversationId;
+    setError("Secure support setup needs to be completed. Retrying now…");
+    const ready = await prepare();
+    await refresh(ready.id);
+    return ready.id;
+  };
+
   const sendAttachment = async () => {
-  if (!conversationId || !encryptionReady || sendingAttachment) return;
+  if (sendingAttachment || sending) return;
   setSendingAttachment(true);
   try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -129,7 +137,8 @@ export default function SupportScreen() {
     if (picked.canceled || !picked.assets?.[0]?.uri) return;
     const asset = picked.assets[0];
     if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
-    const key = await getOrCreateSupportConversationKey(conversationId);
+    const activeConversationId = await ensureConversationReady();
+    const key = await getOrCreateSupportConversationKey(activeConversationId);
     const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
     const plainBytes = decodeSupportBase64(base64);
     if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
@@ -147,7 +156,7 @@ export default function SupportScreen() {
     const createdAt = new Date().toISOString();
     setMessages((current) => [...current, { id: result.message?.id || `file-${Date.now()}`, senderRole: "user", text: "", createdAt, attachment: metadata, mediaUrl: target.path }]);
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-    void refresh(conversationId).catch(() => {});
+    void refresh(activeConversationId).catch(() => {});
   } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent."); }
   finally { setSendingAttachment(false); }
 };
@@ -189,10 +198,11 @@ const openAttachment = async (message: ChatMessage) => {
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || sending || !conversationId || !encryptionReady) return;
+    if (!text || sending || sendingAttachment) return;
     setSending(true);
     try {
-      const key = await getOrCreateSupportConversationKey(conversationId);
+      const activeConversationId = await ensureConversationReady();
+      const key = await getOrCreateSupportConversationKey(activeConversationId);
       const ciphertext = await encryptSupportMessage(text, key);
       const clientMessageId = `android-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
@@ -206,7 +216,7 @@ const openAttachment = async (message: ChatMessage) => {
       requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
       // A successful POST is a successful send; a subsequent refresh failure
       // must not make the composer look as though the message was rejected.
-      void refresh(conversationId).catch(() => {});
+      void refresh(activeConversationId).catch(() => {});
     } catch (e) {
       Alert.alert("KINN Help", e instanceof Error ? e.message : "Message could not be sent.");
     } finally { setSending(false); }
@@ -240,11 +250,11 @@ const openAttachment = async (message: ChatMessage) => {
         }} />
         {error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}><Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{error}</Text><TouchableOpacity onPress={() => void (async () => { try { setError(null); const ready = await prepare(); await refresh(ready.id); } catch (e) { setError(e instanceof Error ? e.message : "Secure setup could not be completed."); } })()}><Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Retry secure setup</Text></TouchableOpacity></View> : null}
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: colors.border, backgroundColor: colors.background }]}>
-          <TouchableOpacity onPress={() => void sendAttachment()} disabled={!encryptionReady || sendingAttachment || sending} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: sendingAttachment ? 0.5 : 1 }} accessibilityRole="button" accessibilityLabel="Attach an encrypted image">
+          <TouchableOpacity onPress={() => void sendAttachment()} disabled={sendingAttachment || sending} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: sendingAttachment ? 0.5 : 1 }} accessibilityRole="button" accessibilityLabel="Attach an encrypted image">
             {sendingAttachment ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={18} color={colors.primary} />}
           </TouchableOpacity>
           <TextInput value={draft} onChangeText={setDraft} onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 250)} placeholder="Write a message…" placeholderTextColor={colors.mutedForeground} multiline maxLength={4000} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
-          <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || !encryptionReady} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
+          <TouchableOpacity onPress={() => void send()} disabled={!draft.trim() || sending || sendingAttachment} style={[styles.send, { backgroundColor: colors.primary, opacity: !draft.trim() || sending || sendingAttachment ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel="Send support message">
             {sending ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={18} color={colors.primaryForeground} />}
           </TouchableOpacity>
         </View>
