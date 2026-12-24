@@ -73,10 +73,12 @@ async function webGetItem(key: string): Promise<string | null> {
   const record = await webDbGet<{ iv: string; ciphertext: string }>(key);
   if (!record) return null;
   const wrappingKey = await getWebWrappingKey();
+  const iv = new Uint8Array(decode64(record.iv));
+  const ciphertext = new Uint8Array(decode64(record.ciphertext));
   const plain = await globalThis.crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decode64(record.iv) },
+    { name: "AES-GCM", iv },
     wrappingKey,
-    decode64(record.ciphertext),
+    ciphertext,
   );
   return fromUtf8(new Uint8Array(plain));
 }
@@ -87,7 +89,7 @@ async function webSetItem(key: string, value: string): Promise<void> {
   const encrypted = await globalThis.crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     wrappingKey,
-    utf8(value),
+    new Uint8Array(utf8(value)),
   );
   await webDbPut(key, { iv: encode64(iv), ciphertext: encode64(new Uint8Array(encrypted)) });
 }
