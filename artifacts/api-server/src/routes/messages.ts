@@ -181,6 +181,19 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
     clientMessageId?: string;
   };
 
+  if (["file", "image", "document"].includes(mediaType ?? "")) {
+    const pathParts = typeof mediaUrl === "string" ? mediaUrl.split("/") : [];
+    const fileName = pathParts[1] ?? "";
+    const fileId = fileName.startsWith(userId + "-") && fileName.endsWith(".enc")
+      ? fileName.slice(userId.length + 1, -4)
+      : "";
+    const validFileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId);
+    if (pathParts.length !== 2 || pathParts[0] !== String(matchId) || !validFileId) {
+      res.status(400).json({ error: "bad_request", code: "INVALID_ATTACHMENT_PATH" });
+      return;
+    }
+  }
+
   if (!content || content.trim().length === 0) {
     res.status(400).json({ error: "bad_request", message: "content is required" });
     return;
