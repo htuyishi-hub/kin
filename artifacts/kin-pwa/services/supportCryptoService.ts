@@ -2,8 +2,9 @@
  * KINN Help cryptography.
  *
  * Uses a per-device X25519 identity key, ephemeral X25519 key agreement for
- * key envelopes, HKDF-SHA256, and AES-256-GCM. Private identity keys and
- * conversation keys are stored in Android SecureStore, never sent to the API.
+ * key envelopes, HKDF-SHA256, and AES-256-GCM. Native keys use SecureStore;
+ * web keys are encrypted in IndexedDB with a non-extractable WebCrypto key.
+ * Private keys and conversation keys are never sent to the API.
  */
 import { x25519 } from "@noble/curves/ed25519.js";
 import { gcm } from "@noble/ciphers/aes.js";
