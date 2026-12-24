@@ -121,7 +121,7 @@ router.get("/support/messages", requireAuth, async (req, res) => {
      WHERE conversation_id = $1 AND sender_role = 'support' AND delivered_at IS NULL`, [cid]);
   const messages = await pool.query(
     `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
-            media_type AS "mediaType", media_url AS "mediaUrl", media_type AS "mediaType", media_url AS "mediaUrl", algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+            media_type AS "mediaType", media_url AS "mediaUrl", algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
      FROM support_messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT 200`, [cid]);
   res.json({ conversationId: cid, messages: messages.rows });
 });
@@ -316,7 +316,7 @@ router.get("/admin/support/:conversationId/messages", requireAuth, async (req, r
   const cid = String(req.params.conversationId);
   const messages = await pool.query(
     `SELECT id, sender_id AS "senderId", sender_role AS "senderRole", ciphertext,
-      algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
+      media_type AS "mediaType", media_url AS "mediaUrl", algorithm, delivered_at AS "deliveredAt", read_at AS "readAt", created_at AS "createdAt"
      FROM support_messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 300`, [cid]);
   await pool.query("UPDATE support_messages SET read_at=COALESCE(read_at,NOW()) WHERE conversation_id=$1 AND sender_role='user'", [cid]);
   const notes = await pool.query(
