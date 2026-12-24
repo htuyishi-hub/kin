@@ -69,7 +69,7 @@ router.post("/matches/:matchId/crypto/devices", requireAuth, async (req: any, re
   const { deviceId, publicKey, keyAlgorithm } = req.body ?? {};
   if (typeof deviceId !== "string" || deviceId.length < 8 || deviceId.length > 160 ||
       typeof publicKey !== "string" || publicKey.length < 40 || publicKey.length > 128 ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(publicKey) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(publicKey) || Buffer.from(publicKey, "base64").length !== 32 ||
       keyAlgorithm !== "X25519") {
     res.status(400).json({ error: "invalid_device_key" }); return;
   }
