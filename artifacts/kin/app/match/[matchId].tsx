@@ -42,6 +42,7 @@ import { useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorde
 import { getChatVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
+import { usePreventScreenCapture } from "expo-screen-capture";
 
 // Keep voice-note playback exclusive across every message bubble and the recording preview.
 let activeMatchVoicePlayer: any = null;
@@ -478,6 +479,7 @@ type ListItem =
     };
 
 export default function MatchScreen() {
+  usePreventScreenCapture();
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
