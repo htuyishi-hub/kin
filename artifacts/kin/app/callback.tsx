@@ -127,22 +127,38 @@ export default function Callback() {
           }
         });
 
-        // 4. Timeout fallback only if still unauthenticated after 6s
+        // Google OAuth can take longer on mobile networks. The native browser
+        // may return to this deep-link route before the sign-in screen has
+        // finished exchanging the authorization code and persisting the session.
+        // Keep listening long enough for that handoff to complete.
         timer = setTimeout(async () => {
-          if (active) {
-            subscription.unsubscribe();
-            const { data: checkData } = await supabase.auth.getSession();
-            if (checkData?.session?.user) {
+          if (!active) return;
+          try {
+            const { data: checkData, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError) {
+              console.warn("[Callback] Session check after OAuth wait failed:", sessionError.message);
+            }
+            const recoveredSession = checkData?.session;
+            if (recoveredSession?.user && active) {
+              subscription.unsubscribe();
               active = false;
-              const routing = await fetchProfileRouting(checkData.session.user.id);
+              await setSession(recoveredSession);
+              await signIn(recoveredSession.access_token, recoveredSession.user.id);
+              const routing = await fetchProfileRouting(recoveredSession.user.id);
               router.replace(routing.nextRoute as any);
               return;
             }
-            // If still no session after timeout, offer retry or back instead of blind redirect
+          } catch (err: any) {
+            console.warn("[Callback] OAuth session recovery check failed:", err?.message || err);
+          }
+
+          if (active) {
+            subscription.unsubscribe();
             active = false;
+            console.warn("[Callback] No Supabase session received before OAuth recovery timeout.");
             setErrorMsg(t("common.networkError"));
           }
-        }, 6000);
+        }, 25000);
       } catch (err: any) {
         if (active) {
           active = false;
