@@ -116,56 +116,58 @@ export default function SupportScreen() {
         if (active) setLoading(false);
       }
     })();
-    const sendAttachment = async () => {
-    if (!conversationId || !encryptionReady || sendingAttachment) return;
-    setSendingAttachment(true);
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: false, quality: 1, exif: false });
-      if (picked.canceled || !picked.assets?.[0]?.uri) return;
-      const asset = picked.assets[0];
-      if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
-      const key = await getOrCreateSupportConversationKey(conversationId);
-      const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
-      const plainBytes = decodeSupportBase64(base64);
-      if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
-      const encrypted = await encryptSupportAttachment(plainBytes, key);
-      const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
-      const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encrypted.ciphertext });
-      if (!upload.ok) throw new Error("Encrypted image upload failed.");
-      const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
-      const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
-      const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
-        ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: asset.type === "video" ? "file" : "image", mediaUrl: target.path,
-        clientMessageId: `android-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
-      }) });
-      const createdAt = new Date().toISOString();
-      setMessages((current) => [...current, { id: result.message?.id || `file-${Date.now()}`, senderRole: "user", text: "", createdAt, attachment: metadata, mediaUrl: target.path }]);
-      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-      void refresh(conversationId).catch(() => {});
-    } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent."); }
-    finally { setSendingAttachment(false); }
-  };
-
-  const openAttachment = async (message: ChatMessage) => {
-    if (!conversationId || !message.mediaUrl || !message.attachment) return;
-    try {
-      const key = await getOrCreateSupportConversationKey(conversationId);
-      const signed = await request(`/support/attachments/url?path=${encodeURIComponent(message.mediaUrl)}`);
-      const response = await fetch(signed.url);
-      if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
-      const plain = await decryptSupportAttachment(new Uint8Array(await response.arrayBuffer()), message.attachment.keyEnvelope, key);
-      const safeName = message.attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "kinn-support-file";
-      const localUri = `${FileSystemLegacy.cacheDirectory}${Date.now()}-${safeName}`;
-      await FileSystemLegacy.writeAsStringAsync(localUri, encodeSupportBase64(plain), { encoding: FileSystemLegacy.EncodingType.Base64 });
-      const contentUri = Platform.OS === "android" ? await FileSystemLegacy.getContentUriAsync(localUri) : localUri;
-      await Linking.openURL(contentUri);
-    } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "Could not open this attachment."); }
-  };
-
-  return () => { active = false; };
+    return () => { active = false; };
   }, [prepare, refresh]);
+
+  const sendAttachment = async () => {
+  if (!conversationId || !encryptionReady || sendingAttachment) return;
+  setSendingAttachment(true);
+  try {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: false, quality: 1, exif: false });
+    if (picked.canceled || !picked.assets?.[0]?.uri) return;
+    const asset = picked.assets[0];
+    if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
+    const key = await getOrCreateSupportConversationKey(conversationId);
+    const base64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
+    const plainBytes = decodeSupportBase64(base64);
+    if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or too large.");
+    const encrypted = await encryptSupportAttachment(plainBytes, key);
+    const target = await request("/support/attachments/upload-url", { method: "POST", body: "{}" });
+    const upload = await fetch(target.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" }, body: encrypted.ciphertext });
+    if (!upload.ok) throw new Error("Encrypted image upload failed.");
+    const metadata = { kind: "attachment", name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
+    const ciphertext = await encryptSupportMessage(JSON.stringify(metadata), key);
+    const result = await request("/support/messages", { method: "POST", body: JSON.stringify({
+      ciphertext, algorithm: SUPPORT_MESSAGE_ALGORITHM, mediaType: asset.type === "video" ? "file" : "image", mediaUrl: target.path,
+      clientMessageId: `android-file-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
+    }) });
+    const createdAt = new Date().toISOString();
+    setMessages((current) => [...current, { id: result.message?.id || `file-${Date.now()}`, senderRole: "user", text: "", createdAt, attachment: metadata, mediaUrl: target.path }]);
+    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    void refresh(conversationId).catch(() => {});
+  } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "The attachment could not be sent."); }
+  finally { setSendingAttachment(false); }
+};
+
+const openAttachment = async (message: ChatMessage) => {
+  if (!conversationId || !message.mediaUrl || !message.attachment) return;
+  try {
+    const key = await getOrCreateSupportConversationKey(conversationId);
+    const signed = await request(`/support/attachments/url?path=${encodeURIComponent(message.mediaUrl)}`);
+    const response = await fetch(signed.url);
+    if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
+    const plain = await decryptSupportAttachment(new Uint8Array(await response.arrayBuffer()), message.attachment.keyEnvelope, key);
+    const safeName = message.attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "kinn-support-file";
+    const localUri = `${FileSystemLegacy.cacheDirectory}${Date.now()}-${safeName}`;
+    await FileSystemLegacy.writeAsStringAsync(localUri, encodeSupportBase64(plain), { encoding: FileSystemLegacy.EncodingType.Base64 });
+    const contentUri = Platform.OS === "android" ? await FileSystemLegacy.getContentUriAsync(localUri) : localUri;
+    await Linking.openURL(contentUri);
+  } catch (e) { Alert.alert("KINN Help", e instanceof Error ? e.message : "Could not open this attachment."); }
+};
+
+
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
