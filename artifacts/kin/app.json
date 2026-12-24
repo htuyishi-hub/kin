@@ -3,6 +3,7 @@
     "name": "kinn",
     "slug": "kin",
     "version": "1.0.0",
+    "updates": { "enabled": false },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kin",
