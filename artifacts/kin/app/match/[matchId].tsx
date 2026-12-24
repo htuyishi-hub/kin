@@ -6,6 +6,8 @@ import {
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
 import * as FileSystem from "expo-file-system";
+import * as FileSystemLegacy from "expo-file-system/legacy";
+import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +45,7 @@ import { getChatVoiceSignedUrl } from "@/services/voiceIntroService";
 import { encryptMessage, decryptMessage } from "@/services/e2eeService";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { usePreventScreenCapture } from "expo-screen-capture";
+import { initializeMatchConversationCrypto, encryptMatchAttachment, decryptMatchAttachment, encodeMatchBase64, decodeMatchBase64, getStoredMatchConversationKey } from "@/services/matchCryptoService";
 
 // Keep voice-note playback exclusive across every message bubble and the recording preview.
 let activeMatchVoicePlayer: any = null;
@@ -57,7 +60,7 @@ type MessageItem = {
   promptKey?: string | null;
   promptText?: string | null;
   isSystem: boolean;
-  mediaType?: "text" | "voice" | "gift" | "game_prompt" | "date_invite";
+  mediaType?: "text" | "voice" | "gift" | "game_prompt" | "date_invite" | "image" | "file" | "document";
   mediaUrl?: string | null;
   reactions?: Record<string, string[]>;
   gameData?: { question: string; answers: Record<string, string> } | null;
@@ -74,6 +77,16 @@ type OptimisticMessage = MessageItem & {
   status: "sending" | "sent" | "failed";
   localPlaintext: string;
 };
+
+function getAttachmentMeta(content: string): { name: string; mimeType: string; size: number; keyEnvelope: string } | null {
+  const prefix = "kinn-attachment:v1:";
+  if (!content?.startsWith(prefix)) return null;
+  try {
+    const value = JSON.parse(content.slice(prefix.length));
+    if (typeof value?.name !== "string" || typeof value?.keyEnvelope !== "string") return null;
+    return { name: value.name, mimeType: typeof value.mimeType === "string" ? value.mimeType : "application/octet-stream", size: Number(value.size) || 0, keyEnvelope: value.keyEnvelope };
+  } catch { return null; }
+}
 
 function getDateKey(isoDateStr: string): string {
   const d = new Date(isoDateStr);
@@ -496,6 +509,7 @@ export default function MatchScreen() {
   const [content, setContent] = useState("");
   const [pendingVoiceUri, setPendingVoiceUri] = useState<string | null>(null);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
+  const [isSendingAttachment, setIsSendingAttachment] = useState(false);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
   const [decryptionErrors, setDecryptionErrors] = useState<Record<string, boolean>>({});
   const getReadableMessageText = (message: Pick<MessageItem, "id" | "content">): string => {
@@ -997,7 +1011,7 @@ export default function MatchScreen() {
     async function decryptAll() {
       const updates: Record<string, string> = {};
       const failures: Record<string, boolean> = {};
-      await Promise.all(messages.filter((m) => m.content && !m.deletedAt && !decryptedMap[m.id] && !decryptionErrors[m.id]).map(async (m) => {
+      await Promise.all(messages.filter((m) => m.content && !["image", "file", "document"].includes(m.mediaType ?? "") && !m.deletedAt && !decryptedMap[m.id] && !decryptionErrors[m.id]).map(async (m) => {
         try {
           updates[m.id] = await decryptMessage(m.content, String(matchId));
         } catch {
@@ -1025,6 +1039,84 @@ export default function MatchScreen() {
   // A mutual match opens a normal conversation immediately.
   const myOpeningMessageSent = false;
   const isOpeningStage = false;
+
+  async function handlePickAndSendAttachment() {
+    if (!token || !userId || !matchId || isSendingAttachment) return;
+    if (Platform.OS === "web") {
+      Alert.alert("Not available", "Encrypted file attachments are currently available in the Android app.");
+      return;
+    }
+    setIsSendingAttachment(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permission.status !== "granted") throw new Error("Allow photo access to attach an image.");
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false, quality: 1, exif: false });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      const asset = picked.assets[0];
+      if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("Please choose an image smaller than 10 MB.");
+
+      const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ??
+        (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
+      const conversationKey = await initializeMatchConversationCrypto(String(matchId), userId, token, apiBaseUrl);
+      const localBase64 = await FileSystemLegacy.readAsStringAsync(asset.uri, { encoding: FileSystemLegacy.EncodingType.Base64 });
+      const plainBytes = decodeMatchBase64(localBase64);
+      if (!plainBytes.length || plainBytes.length > 10 * 1024 * 1024) throw new Error("The selected image is empty or exceeds 10 MB.");
+      const encrypted = await encryptMatchAttachment(plainBytes, conversationKey);
+
+      const uploadUrlResponse = await fetch(`${apiBaseUrl}/api/media/chat-attachment/upload-url`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ matchId: String(matchId) }),
+      });
+      if (!uploadUrlResponse.ok) throw new Error("Could not prepare a private upload. Please try again.");
+      const uploadTarget = await uploadUrlResponse.json();
+      const uploadResponse = await fetch(uploadTarget.uploadUrl, {
+        method: "PUT", headers: { "Content-Type": "application/octet-stream", "x-upsert": "false" },
+        body: encrypted.ciphertext,
+      });
+      if (!uploadResponse.ok) throw new Error("Encrypted image upload failed.");
+
+      const metadata = { name: asset.fileName || `image-${Date.now()}.jpg`, mimeType: asset.mimeType || "image/jpeg", size: plainBytes.length, keyEnvelope: encrypted.keyEnvelope };
+      const saved = await fetch(`${apiBaseUrl}/api/matches/${matchId}/messages`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          content: "kinn-attachment:v1:" + JSON.stringify(metadata), mediaType: "image", mediaUrl: uploadTarget.path,
+          clientMessageId: `attachment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        }),
+      });
+      if (!saved.ok) {
+        const error = await saved.json().catch(() => ({}));
+        throw new Error(error.message || "Image was uploaded securely but could not be attached to the message.");
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refetchMessages();
+    } catch (error) {
+      Alert.alert("Attachment not sent", error instanceof Error ? error.message : "Please try again.");
+    } finally { setIsSendingAttachment(false); }
+  }
+
+  async function handleOpenEncryptedAttachment(message: MessageItem) {
+    if (!token || !matchId || !message.mediaUrl) return;
+    const metadata = getAttachmentMeta(message.content);
+    if (!metadata) { Alert.alert("Attachment unavailable", "This attachment does not have valid encryption details."); return; }
+    try {
+      const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ??
+        (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com");
+      let conversationKey = await getStoredMatchConversationKey(String(matchId));
+      if (!conversationKey && userId) conversationKey = await initializeMatchConversationCrypto(String(matchId), userId, token, apiBaseUrl);
+      if (!conversationKey) throw new Error("The conversation key is not available on this device yet.");
+      const signed = await fetch(`${apiBaseUrl}/api/media/chat-attachment/url?path=${encodeURIComponent(message.mediaUrl)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!signed.ok) throw new Error("You do not have access to this attachment.");
+      const signedData = await signed.json();
+      const response = await fetch(signedData.url);
+      if (!response.ok) throw new Error("The encrypted attachment could not be downloaded.");
+      const plainBytes = await decryptMatchAttachment(new Uint8Array(await response.arrayBuffer()), metadata.keyEnvelope, conversationKey);
+      const safeName = metadata.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "kinn-attachment";
+      const localUri = `${FileSystemLegacy.cacheDirectory}${Date.now()}-${safeName}`;
+      await FileSystemLegacy.writeAsStringAsync(localUri, encodeMatchBase64(plainBytes), { encoding: FileSystemLegacy.EncodingType.Base64 });
+      const contentUri = Platform.OS === "android" ? await FileSystemLegacy.getContentUriAsync(localUri) : localUri;
+      await Linking.openURL(contentUri);
+    } catch (error) { Alert.alert("Could not open attachment", error instanceof Error ? error.message : "Please try again."); }
+  }
 
   async function handleSendMessage(textToSend?: string, retryLocalId?: string) {
     const raw = (textToSend ?? content).trim();
@@ -1485,7 +1577,17 @@ export default function MatchScreen() {
                       </View>
                     )}
 
-                    {item.message.mediaType === "gift" ? (
+                    {["image", "file", "document"].includes(item.message.mediaType ?? "") ? (
+                      <TouchableOpacity onPress={() => handleOpenEncryptedAttachment(item.message)} activeOpacity={0.75}
+                        style={{ minWidth: 190, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: isMe ? "rgba(0,0,0,0.12)" : colors.secondary }}>
+                        <Feather name="lock" size={19} color={isMe ? colors.primaryForeground : colors.primary} />
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={{ color: isMe ? colors.primaryForeground : colors.foreground, fontFamily: "Inter_700Bold", fontSize: 12 }}>{getAttachmentMeta(item.message.content)?.name || "Encrypted attachment"}</Text>
+                          <Text style={{ color: isMe ? colors.primaryForeground : colors.mutedForeground, fontSize: 10, marginTop: 2 }}>Private attachment · Tap to open</Text>
+                        </View>
+                        <Feather name="download" size={15} color={isMe ? colors.primaryForeground : colors.primary} />
+                      </TouchableOpacity>
+                    ) : item.message.mediaType === "gift" ? (
                       <View style={{ alignItems: "center", paddingVertical: 6, paddingHorizontal: 8 }}>
                         <Text style={{ fontSize: 32 }}>
                           {item.message.mediaUrl === "crown" ? "👑" : item.message.mediaUrl === "champagne" ? "🥂" : "🌹"}
@@ -1968,6 +2070,15 @@ export default function MatchScreen() {
                 returnKeyType="default"
               />
               )}
+              <TouchableOpacity
+                onPress={handlePickAndSendAttachment}
+                disabled={isSendingAttachment || chatRecorderState.isRecording}
+                accessibilityRole="button"
+                accessibilityLabel="Attach an encrypted image"
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", opacity: isSendingAttachment ? 0.5 : 1 }}
+              >
+                {isSendingAttachment ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={16} color={colors.primary} />}
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleToggleChatVoiceRecord}
                 accessibilityRole="button"
