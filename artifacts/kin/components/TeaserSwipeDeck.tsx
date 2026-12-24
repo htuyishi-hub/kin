@@ -27,6 +27,7 @@ import Animated, {
 import { useTranslation } from "@workspace/i18n";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { VideoView, useVideoPlayer } from "expo-video";
+import { usePreventScreenCapture } from "expo-screen-capture";
 
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -235,6 +236,7 @@ export function TeaserSwipeDeck({
   showControls = false,
   browseOnly = false,
 }: TeaserSwipeDeckProps) {
+  usePreventScreenCapture();
   const { t } = useTranslation();
   const { token } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
