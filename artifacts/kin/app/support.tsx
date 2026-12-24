@@ -9,6 +9,7 @@ import { router } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { KLogo } from "@/components/KLogo";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import {
   encryptSupportMessage, decryptSupportMessage, getSupportDeviceIdentity,
   getOrCreateSupportConversationKey, wrapSupportConversationKey,
@@ -22,6 +23,7 @@ type ChatMessage = { id: string; senderRole: "user" | "support"; text: string; c
 type ApiMessage = { id: string; senderRole: "user" | "support"; ciphertext: string; algorithm: string; createdAt: string };
 
 export default function SupportScreen() {
+  usePreventScreenCapture();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { token, userId } = useAuth();
