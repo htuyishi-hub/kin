@@ -11,6 +11,93 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import * as SecureStore from "expo-secure-store";
 import { getRandomBytes } from "expo-crypto";
+import { Platform } from "react-native";
+
+const WEB_DB_NAME = "kinn-support-secure-store";
+const WEB_STORE_NAME = "secrets";
+const WEB_WRAPPING_KEY = "__non_extractable_wrapping_key_v1";
+
+function openWebSecretDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("Secure browser storage is unavailable. Use a supported browser with IndexedDB enabled."));
+      return;
+    }
+    const request = indexedDB.open(WEB_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(WEB_STORE_NAME)) {
+        request.result.createObjectStore(WEB_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open secure browser storage."));
+  });
+}
+
+async function webDbGet<T>(key: string): Promise<T | undefined> {
+  const db = await openWebSecretDb();
+  try {
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const request = db.transaction(WEB_STORE_NAME, "readonly").objectStore(WEB_STORE_NAME).get(key);
+      request.onsuccess = () => resolve(request.result as T | undefined);
+      request.onerror = () => reject(request.error || new Error("Could not read browser secret storage."));
+    });
+  } finally { db.close(); }
+}
+
+async function webDbPut<T>(key: string, value: T): Promise<void> {
+  const db = await openWebSecretDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(WEB_STORE_NAME, "readwrite");
+      transaction.objectStore(WEB_STORE_NAME).put(value, key);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("Could not save browser secret storage."));
+      transaction.onabort = () => reject(transaction.error || new Error("Browser secret storage write was aborted."));
+    });
+  } finally { db.close(); }
+}
+
+async function getWebWrappingKey(): Promise<CryptoKey> {
+  const existing = await webDbGet<CryptoKey>(WEB_WRAPPING_KEY);
+  if (existing) return existing;
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.subtle) throw new Error("WebCrypto is unavailable; secure support chat cannot start.");
+  const generated = await cryptoApi.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  await webDbPut(WEB_WRAPPING_KEY, generated);
+  return (await webDbGet<CryptoKey>(WEB_WRAPPING_KEY)) || generated;
+}
+
+async function webGetItem(key: string): Promise<string | null> {
+  const record = await webDbGet<{ iv: string; ciphertext: string }>(key);
+  if (!record) return null;
+  const wrappingKey = await getWebWrappingKey();
+  const plain = await globalThis.crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: decode64(record.iv) },
+    wrappingKey,
+    decode64(record.ciphertext),
+  );
+  return fromUtf8(new Uint8Array(plain));
+}
+
+async function webSetItem(key: string, value: string): Promise<void> {
+  const wrappingKey = await getWebWrappingKey();
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await globalThis.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    wrappingKey,
+    utf8(value),
+  );
+  await webDbPut(key, { iv: encode64(iv), ciphertext: encode64(new Uint8Array(encrypted)) });
+}
+
+async function getSecretItem(key: string): Promise<string | null> {
+  return Platform.OS === "web" ? webGetItem(key) : SecureStore.getItemAsync(key);
+}
+async function setSecretItem(key: string, value: string): Promise<void> {
+  if (Platform.OS === "web") await webSetItem(key, value);
+  else await SecureStore.setItemAsync(key, value);
+}
 
 const DEVICE_ID_KEY = "kinn.support.device-id.v1";
 const DEVICE_SECRET_KEY = "kinn.support.device-secret.v1";
@@ -58,18 +145,25 @@ function fromUtf8(value: Uint8Array): string {
   for (const byte of value) encoded += "%" + byte.toString(16).padStart(2, "0");
   return decodeURIComponent(encoded);
 }
-function random32(): Uint8Array { return getRandomBytes(32); }
-function random12(): Uint8Array { return getRandomBytes(12); }
+function randomBytes(length: number): Uint8Array {
+  if (Platform.OS === "web") {
+    if (!globalThis.crypto?.getRandomValues) throw new Error("Secure random generation is unavailable.");
+    return globalThis.crypto.getRandomValues(new Uint8Array(length));
+  }
+  return getRandomBytes(length);
+}
+function random32(): Uint8Array { return randomBytes(32); }
+function random12(): Uint8Array { return randomBytes(12); }
 
 export async function getSupportDeviceIdentity() {
-  let deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
-  let secret = await SecureStore.getItemAsync(DEVICE_SECRET_KEY);
+  let deviceId = await getSecretItem(DEVICE_ID_KEY);
+  let secret = await getSecretItem(DEVICE_SECRET_KEY);
   if (!deviceId || !secret) {
     const pair = x25519.keygen(random32());
     deviceId = encode64(random32()).replace(/=/g, "");
     secret = encode64(pair.secretKey);
-    await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId);
-    await SecureStore.setItemAsync(DEVICE_SECRET_KEY, secret);
+    await setSecretItem(DEVICE_ID_KEY, deviceId);
+    await setSecretItem(DEVICE_SECRET_KEY, secret);
   }
   const secretKey = decode64(secret);
   const publicKey = x25519.getPublicKey(secretKey);
@@ -98,7 +192,7 @@ export async function unwrapSupportConversationKey(
   wrappedKey: string, conversationId: string, recipientDeviceId: string,
 ): Promise<Uint8Array> {
   const identity = await getSupportDeviceIdentity();
-  const secret = decode64((await SecureStore.getItemAsync(DEVICE_SECRET_KEY)) || "");
+  const secret = decode64((await getSecretItem(DEVICE_SECRET_KEY)) || "");
   const envelope = JSON.parse(wrappedKey) as { v: number; ephemeralPublicKey: string; nonce: string; ciphertext: string };
   if (envelope.v !== 1) throw new Error("Unsupported KINN Help key version.");
   const shared = x25519.getSharedSecret(secret, decode64(envelope.ephemeralPublicKey));
@@ -110,10 +204,10 @@ export async function unwrapSupportConversationKey(
 
 export async function getOrCreateSupportConversationKey(conversationId: string): Promise<Uint8Array> {
   const storageKey = CONVERSATION_KEY_PREFIX + conversationId;
-  const saved = await SecureStore.getItemAsync(storageKey);
+  const saved = await getSecretItem(storageKey);
   if (saved) return decode64(saved);
   const key = random32();
-  await SecureStore.setItemAsync(storageKey, encode64(key));
+  await setSecretItem(storageKey, encode64(key));
   return key;
 }
 
