@@ -96,10 +96,13 @@ export default function EmailScreen() {
         return;
       }
 
-      if (res.session) {
-        await setSession(res.session);
-        await signIn(res.session.access_token, res.user.id);
+      if (!res.session) {
+        setError('The account was created, but Supabase did not return a sign-in session. Email confirmation may still be enabled in the project settings. Please contact support so we can activate the account safely.');
+        return;
       }
+
+      await setSession(res.session);
+      await signIn(res.session.access_token, res.user.id);
 
       const routing = await fetchProfileRouting(res.user.id);
       if (routing.onboardingComplete) {
