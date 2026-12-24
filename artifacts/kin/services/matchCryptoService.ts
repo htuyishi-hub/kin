@@ -119,6 +119,78 @@ export async function storeMatchConversationKey(matchId: string, key: Uint8Array
   await SecureStore.setItemAsync(MATCH_KEY_PREFIX + matchId, encode64(key));
 }
 
+export async function initializeMatchConversationCrypto(
+  matchId: string,
+  currentUserId: string,
+  accessToken: string,
+  apiBaseUrl: string,
+): Promise<Uint8Array> {
+  const base = apiBaseUrl.replace(/\\/+$/, "");
+  const endpoint = `${base}/api/matches/${encodeURIComponent(matchId)}/crypto`;
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` };
+
+  const identity = await getMatchDeviceIdentity();
+  const register = await fetch(`${endpoint}/devices`, {
+    method: "POST", headers, body: JSON.stringify(identity),
+  });
+  if (!register.ok) throw new Error("CHAT_DEVICE_REGISTRATION_FAILED");
+
+  const devicesResponse = await fetch(`${endpoint}/devices`, { headers: { Authorization: headers.Authorization } });
+  if (!devicesResponse.ok) throw new Error("CHAT_DEVICE_LOOKUP_FAILED");
+  const deviceData = await devicesResponse.json() as {
+    keyOwnerUserId: string;
+    devices: Array<{ userId: string; deviceId: string; publicKey: string; keyAlgorithm: string }>;
+  };
+  if (!Array.isArray(deviceData.devices) || !deviceData.keyOwnerUserId) {
+    throw new Error("CHAT_DEVICE_LIST_INVALID");
+  }
+
+  if (currentUserId === deviceData.keyOwnerUserId) {
+    let conversationKey = await getStoredMatchConversationKey(matchId);
+    if (!conversationKey) {
+      conversationKey = random32();
+      await storeMatchConversationKey(matchId, conversationKey);
+    }
+    for (const device of deviceData.devices) {
+      if (device.keyAlgorithm !== "X25519") continue;
+      const wrappedKey = await wrapMatchConversationKey(
+        conversationKey, device.publicKey, matchId, device.deviceId,
+      );
+      const saved = await fetch(`${endpoint}/key-envelopes`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          recipientUserId: device.userId,
+          recipientDeviceId: device.deviceId,
+          wrappedKey,
+          wrappingAlgorithm: ENVELOPE_ALGORITHM,
+          keyVersion: 1,
+        }),
+      });
+      if (!saved.ok) throw new Error("CHAT_KEY_ENVELOPE_SAVE_FAILED");
+    }
+    return conversationKey;
+  }
+
+  const stored = await getStoredMatchConversationKey(matchId);
+  if (stored) return stored;
+
+  const envelopeResponse = await fetch(`${endpoint}/key-envelopes`, {
+    headers: { Authorization: headers.Authorization },
+  });
+  if (!envelopeResponse.ok) throw new Error("CHAT_KEY_ENVELOPE_LOOKUP_FAILED");
+  const envelopeData = await envelopeResponse.json() as {
+    envelopes: Array<{ deviceId: string; keyVersion: number; wrappedKey: string }>;
+  };
+  const envelope = envelopeData.envelopes?.find((item) => item.deviceId === identity.deviceId);
+  if (!envelope) throw new Error("CHAT_KEY_PENDING_OWNER_DEVICE");
+  const conversationKey = await unwrapMatchConversationKey(
+    envelope.wrappedKey, matchId, identity.deviceId,
+  );
+  await storeMatchConversationKey(matchId, conversationKey);
+  return conversationKey;
+}
+
 export async function encryptMatchAttachment(
   fileBytes: Uint8Array, conversationKey: Uint8Array,
 ): Promise<{ ciphertext: Uint8Array; keyEnvelope: string }> {
