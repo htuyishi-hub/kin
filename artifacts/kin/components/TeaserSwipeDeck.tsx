@@ -111,27 +111,32 @@ function TeaserCardImage({
     return null;
   });
 
-  const loadUrl = async (forceRefresh = false) => {
-    if (photoId) {
-      const signed = await getPhotoSignedUrl(photoId, forceRefresh);
-      if (signed) setUri(signed);
-      return;
-    }
-    if (!photoRef) {
-      setUri(null);
-      return;
-    }
-    if (photoRef.startsWith("http://") || photoRef.startsWith("https://")) {
-      setUri(photoRef);
-      return;
-    }
-    const signed = await getPhotoSignedUrl(photoRef, forceRefresh);
+  useEffect(() => {
+    let active = true;
+    const directUrl = photoRef?.startsWith("http://") || photoRef?.startsWith("https://")
+      ? photoRef
+      : null;
+
+    // Clear the previous card's image immediately so a slow signed-URL
+    // response can never leave the previous member's photo on this card.
+    setUri(directUrl);
+
+    const resolve = async () => {
+      if (directUrl || !photoRef) return;
+      const signed = await getPhotoSignedUrl(photoId || photoRef);
+      if (active) setUri(signed ?? null);
+    };
+
+    void resolve();
+    return () => { active = false; };
+  }, [photoRef, photoId]);
+
+  const refreshUrl = async () => {
+    const reference = photoId || photoRef;
+    if (!reference) return;
+    const signed = await getPhotoSignedUrl(reference, true);
     if (signed) setUri(signed);
   };
-
-  useEffect(() => {
-    loadUrl();
-  }, [photoRef, photoId]);
 
   if (!uri) {
     return (
@@ -146,7 +151,7 @@ function TeaserCardImage({
       source={{ uri }}
       style={style}
       resizeMode="cover"
-      onError={() => loadUrl(true)}
+      onError={() => { void refreshUrl(); }}
     />
   );
 }
