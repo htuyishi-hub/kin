@@ -18,6 +18,7 @@ import { useTranslation } from "@workspace/i18n";
 
 import { useColors } from "@/hooks/useColors";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
+import { KLogo } from "@/components/KLogo";
 
 export default function MatchesScreen() {
   const colors = useColors();
@@ -75,6 +76,29 @@ export default function MatchesScreen() {
         contentContainerStyle={{ paddingBottom: paddingBottom + 16, paddingHorizontal: 16 }}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!!matches.length}
+        ListHeaderComponent={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open KINN Help support chat"
+            activeOpacity={0.82}
+            onPress={() => router.push("/support" as any)}
+            style={[styles.supportItem, { backgroundColor: colors.card, borderColor: colors.primary }]}
+          >
+            <View style={styles.supportLogo}>
+              <KLogo size={42} color="#FFC629" />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                <Text style={[styles.matchName, { color: colors.foreground }]}>KINN</Text>
+                <View style={{ backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
+                  <Text style={{ color: colors.primaryForeground, fontSize: 9, fontFamily: "Inter_700Bold" }}>OFFICIAL SUPPORT</Text>
+                </View>
+              </View>
+              <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Ask a question or report an issue</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+          </TouchableOpacity>
+        }
         ListEmptyComponent={
           <View style={[styles.empty, { paddingTop: 60 }]}>
             <Feather name="message-circle" size={48} color={colors.muted} />
@@ -172,6 +196,8 @@ const styles = StyleSheet.create({
   vouchBadgeText: { fontFamily: "Inter_700Bold", fontSize: 13 },
   vouchBannerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   vouchBannerSub: { fontFamily: "Inter_400Regular", fontSize: 13 },
+  supportItem: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13, borderRadius: 16, borderWidth: 1, marginTop: 4, marginBottom: 12 },
+  supportLogo: { width: 52, height: 52, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#101010" },
   matchItem: {
     flexDirection: "row",
     alignItems: "center",
