@@ -263,7 +263,7 @@ export default function RootLayout() {
   React.useEffect(() => {
     if (Platform.OS !== "web" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     // Register only the KINN PWA worker; it caches static app assets, never private/API data.
-    navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch((error) => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
       console.warn("[pwa] Service worker registration failed.", error);
     });
   }, []);
