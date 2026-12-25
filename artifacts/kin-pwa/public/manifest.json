@@ -1,10 +1,10 @@
 {
-  "id": "/app/",
+  "id": "/",
   "name": "KINN",
   "short_name": "KINN",
   "description": "KINN — trusted introductions and meaningful connections.",
-  "start_url": "/app/",
-  "scope": "/app/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0D1117",
@@ -12,7 +12,7 @@
   "lang": "en",
   "icons": [
     {
-      "src": "/app/pwa-icon.png",
+      "src": "/pwa-icon.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
