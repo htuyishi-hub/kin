@@ -126,6 +126,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      // Detach this browser before clearing the session so it cannot keep
+      // receiving private notifications for this account after logout.
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator && token) {
+        const registration = await navigator.serviceWorker.getRegistration("/app/");
+        const pushSubscription = await registration?.pushManager.getSubscription();
+        if (pushSubscription) {
+          await fetch(`${process.env.EXPO_PUBLIC_API_URL ?? process.env.VITE_API_URL ?? (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "https://kin-x81d.onrender.com")}/api/notifications/web-push/subscription`, {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ endpoint: pushSubscription.endpoint }),
+          });
+          await pushSubscription.unsubscribe();
+        }
+      }
+    } catch {
+      // Logout must still complete if browser push cleanup is unavailable.
+    }
+    try {
       await supabase.auth.signOut();
     } catch {
       // ignore
