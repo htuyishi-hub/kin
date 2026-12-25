@@ -45,9 +45,6 @@ self.addEventListener("notificationclick", (event) => {
     : "/";
   const target = new URL(rawUrl, self.location.origin);
   if (target.origin !== self.location.origin) return;
-  if (target.pathname !== "/app" && !target.pathname.startsWith("/app/")) {
-    target.pathname = target.pathname === "/" ? "/app/" : `/app${target.pathname}`;
-  }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
