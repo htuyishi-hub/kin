@@ -6,7 +6,7 @@ This is the isolated browser/PWA copy of the KINN application. All browser-speci
 
 - Keep this PWA branch separate from Android release work.
 - Do not change or deploy the separate `app.kinn.ink` project.
-- The intended future public entry point is `kinn.ink/app`, through an explicitly configured deployment of this PWA.
+- The PWA is intended to run at the root of its own dedicated HTTPS domain, in a separate Vercel project.
 - The service worker may cache static app assets only. It must never cache authenticated API responses, Supabase data, private profiles, messages, or call data.
 
 ## Build and validation
@@ -26,7 +26,7 @@ The Expo web export is written to `artifacts/kin-pwa/dist-web`. The GitHub Actio
 
 The preview workflow is manual and preview-only. It requires the GitHub Actions secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` to point to a dedicated PWA Vercel project. Do not point these secrets at the marketing, Android, admin, or `app.kinn.ink` project. No production alias is assigned by this workflow.
 
-The current app is configured to run under `/app/` (manifest start URL, scope, HTML metadata, and service-worker scope). The hosting project must preserve that path and serve the exported static files correctly.
+The app is configured to run at `/` on its dedicated domain (manifest start URL and scope, HTML metadata, and service-worker scope). Configure the Vercel project to serve the exported static files from the domain root. Do not mount it under `/app/` or point it at another KINN project.
 
 ## Configuration and browser requirements
 
