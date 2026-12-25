@@ -41,3 +41,7 @@ The app is configured to run at `/` on its dedicated domain (manifest start URL 
 The KINN Help chat has a separate per-device key-envelope implementation. The current match-chat `e2ee:v1` service derives a shared key from the match ID and a fixed application string; it encrypts message payloads but is **not genuine end-to-end encryption**. Do not describe match chat as end-to-end encrypted or make that security promise until a proper authenticated per-device key exchange is implemented and tested across Android and web.
 
 The PWA has passed its automated typecheck and static web-export workflow. It is **not yet approved for public release** until the browser acceptance checks in [RELEASE-CHECKLIST.md](./RELEASE-CHECKLIST.md) pass on the actual hosted preview, including authentication, uploads, chat, calls, notifications, installability, and offline shell behavior.
+
+## Workspace integration
+
+This PWA is maintained in `artifacts/kin-pwa/` on the repository `main` branch. Its workspace importer is recorded in the root `pnpm-lock.yaml`; install dependencies from the repository root with `pnpm install --frozen-lockfile`.
