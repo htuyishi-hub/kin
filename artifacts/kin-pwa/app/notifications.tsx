@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { WebPushSetup } from "@/components/WebPushSetup";
 
 type Preferences = { messageNotificationsEnabled: boolean; activityNotificationsEnabled: boolean; pushNotificationsEnabled: boolean };
 
@@ -144,6 +145,8 @@ export default function NotificationsScreen() {
           <Feather name="refresh-cw" size={19} color={colors.foreground} />
         </Pressable>
       </View>
+
+      <WebPushSetup />
 
       {showPreferences && (
         <View style={[styles.preferences, { backgroundColor: colors.card, borderColor: colors.border }]}>
