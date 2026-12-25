@@ -41,7 +41,7 @@ export function Navbar() {
             <button type="button" onClick={() => toggleLang("rw")} className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${lang === "rw" ? "bg-gold text-night font-bold" : "text-bone-dim hover:text-bone"}`}>RW</button>
           </div>
           <Link href="/download" className="inline-flex items-center gap-1.5 border border-gold/40 text-gold hover:bg-gold/10 px-3.5 py-2 rounded-full font-semibold text-xs transition-colors">
-            <Download className="w-3.5 h-3.5"/><span>Android App</span>
+            <Download className="w-3.5 h-3.5"/><span>Get KINN</span>
           </Link>
         </div>
 
@@ -59,7 +59,7 @@ export function Navbar() {
             <a href="/#pricing" onClick={() => setMobileOpen(false)} className="hover:text-bone">{isRw ? "Ibiciro" : "Pricing"}</a>
             <a href="/#faq" onClick={() => setMobileOpen(false)} className="hover:text-bone">FAQ</a>
             <Link href="/support" onClick={() => setMobileOpen(false)} className="hover:text-bone">Support</Link>
-            <Link href="/download" onClick={() => setMobileOpen(false)} className="text-gold font-semibold">{isRw ? "Kuramo Android APK" : "Download Android APK"}</Link>
+            <Link href="/download" onClick={() => setMobileOpen(false)} className="text-gold font-semibold">{isRw ? "Fungura KINN" : "Get KINN"}</Link>
             <Link href="/terms" onClick={() => setMobileOpen(false)} className="hover:text-bone">{isRw ? "Amategeko" : "Terms"}</Link>
           </div>
           <div className="flex items-center justify-between pt-3 border-t border-divider">
