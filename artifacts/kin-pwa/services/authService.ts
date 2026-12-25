@@ -66,8 +66,14 @@ export const formatRwandanPhone = formatInternationalPhone;
  */
 export async function signInWithGoogle(): Promise<AuthResult> {
   try {
-    // Generate deep-link redirect URL matching app scheme
-    const redirectUrl = Linking.createURL('callback');
+    // The installed PWA must return to its own deployed origin.
+    // Linking.createURL() can produce an Expo/deep-link URL on web, which
+    // sends browser OAuth back to the wrong application or Supabase Site URL.
+    // Keep the native deep-link unchanged for Android/iOS.
+    const redirectUrl =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? new URL('/callback', window.location.origin).toString()
+        : Linking.createURL('callback');
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
