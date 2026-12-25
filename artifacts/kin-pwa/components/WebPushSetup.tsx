@@ -33,7 +33,7 @@ export function WebPushSetup() {
 
   const syncSubscription = useCallback(async () => {
     if (!token || !supported) return;
-    const registration = await navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" });
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     await navigator.serviceWorker.ready;
     if (!registration.active) throw new Error("KINN notifications are still starting. Please try again.");
 
