@@ -45,7 +45,7 @@ self.addEventListener("notificationclick", (event) => {
     : "/app/";
   const target = new URL(rawUrl, self.location.origin);
   if (target.origin !== self.location.origin) return;
-  if (!target.pathname.startsWith("/app/")) {
+  if (target.pathname !== "/app" && !target.pathname.startsWith("/app/")) {
     target.pathname = target.pathname === "/" ? "/app/" : `/app${target.pathname}`;
   }
   event.waitUntil((async () => {
