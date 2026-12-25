@@ -8,6 +8,7 @@ on:
       - "artifacts/kin-pwa/package.json"
       - "pnpm-workspace.yaml"
       - ".github/workflows/refresh-pwa-lockfile.yml"
+      - ".github/workflows/validate-kin-pwa.yml"
   workflow_dispatch:
 
 permissions:
