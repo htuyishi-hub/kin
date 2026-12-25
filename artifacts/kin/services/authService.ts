@@ -695,7 +695,7 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
   try {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, date_of_birth, gender, occupation, primary_intent, onboarding_complete, selfie_status, account_status')
+      .select('id, full_name, date_of_birth, gender, faculty, primary_intent, onboarding_complete, selfie_status, account_status')
       .eq('id', userId)
       .maybeSingle();
 
@@ -729,7 +729,7 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
       onboardingComplete,
       hasName: Boolean(data.full_name?.trim()),
       hasPersonal,
-      hasOccupation: Boolean(data.occupation),
+      hasOccupation: Boolean(data.faculty),
       isUrStudent: false,
       isVerified,
       accountStatus,
