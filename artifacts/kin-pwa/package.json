@@ -91,5 +91,6 @@
     "@noble/curves": "2.5.0",
     "expo-crypto": "~15.0.8",
     "expo-document-picker": "~14.0.8"
-  }
+  },
+  "description": "Independent KINN browser and installable PWA application"
 }
