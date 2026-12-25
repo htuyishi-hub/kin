@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../.. && pnpm run typecheck:libs && pnpm --filter @workspace/kin-pwa run typecheck && pnpm --filter @workspace/kin-pwa run build:web",
+  "outputDirectory": "dist-web"
+}
