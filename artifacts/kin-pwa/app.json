@@ -74,7 +74,7 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true,
-      "baseUrl": "/app"
+      "baseUrl": "/"
     },
     "extra": {
       "eas": {
