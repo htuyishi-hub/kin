@@ -1,7 +1,7 @@
 /* KINN PWA worker. Never cache API, auth, Supabase, LiveKit, or member data. */
 const CACHE_NAME = "kinn-static-v1";
-const APP_ROOT = "/app/";
-const STATIC_PREFIXES = ["/app/assets/", "/app/_expo/static/"];
+const APP_ROOT = "/";
+const STATIC_PREFIXES = ["/assets/", "/_expo/static/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(APP_ROOT)));
@@ -29,11 +29,11 @@ self.addEventListener("push", (event) => {
     : "KINN";
   const options = {
     body: typeof payload.body === "string" ? payload.body : "You have a new update.",
-    icon: "/app/pwa-icon.png",
-    badge: "/app/pwa-icon.png",
+    icon: "/pwa-icon.png",
+    badge: "/pwa-icon.png",
     tag: typeof payload.tag === "string" ? payload.tag : "kinn-update",
     renotify: true,
-    data: { url: typeof payload.url === "string" ? payload.url : "/app/" },
+    data: { url: typeof payload.url === "string" ? payload.url : "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -42,7 +42,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl = typeof event.notification.data?.url === "string"
     ? event.notification.data.url
-    : "/app/";
+    : "/";
   const target = new URL(rawUrl, self.location.origin);
   if (target.origin !== self.location.origin) return;
   if (target.pathname !== "/app" && !target.pathname.startsWith("/app/")) {
