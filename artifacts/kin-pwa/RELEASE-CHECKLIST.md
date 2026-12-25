@@ -4,8 +4,8 @@ Run these checks against a dedicated HTTPS preview deployment, using test accoun
 
 ## Hosting and installation
 
-- [ ] The preview serves the app at `/app/` without redirecting to the marketing home page or another KINN project.
-- [ ] Refreshing and directly opening nested routes under `/app/` works.
+- [ ] The preview serves the app at the dedicated domain root (`/`) without redirecting to the marketing home page or another KINN project.
+- [ ] Refreshing and directly opening nested app routes works at the domain root.
 - [ ] The web manifest loads and the browser offers installation/Add to Home Screen.
 - [ ] Installed app opens in standalone display mode with the expected KINN icon and theme.
 - [ ] Service worker installs and activates; static app shell can reopen offline after one successful online visit.
