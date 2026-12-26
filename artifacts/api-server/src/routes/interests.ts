@@ -47,7 +47,7 @@ async function notifyInterestUser(
         userId: recipientId,
         title,
         body,
-        url: kind === "match" ? "/app?tab=matches" : "/app?tab=likes",
+        url: kind === "match" ? "/matches" : "/admirers",
         tag: `kinn-${kind}-${senderId}`,
       }),
     ]);

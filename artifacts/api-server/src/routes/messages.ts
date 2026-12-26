@@ -405,7 +405,7 @@ router.post("/matches/:matchId/messages", requireAuth, async (req, res) => {
         userId: recipientId,
         title: notificationTitle,
         body: notificationBody,
-        url: `/app?matchId=${encodeURIComponent(String(matchId))}`,
+        url: `/match/${encodeURIComponent(String(matchId))}`,
         tag: `kinn-message-${String(matchId)}`,
       }),
     ]);

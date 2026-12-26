@@ -189,7 +189,7 @@ export async function sendWebPushNotification({
   const payload = Buffer.from(JSON.stringify({
     title,
     body,
-    url: url.startsWith("/") && !url.startsWith("//") ? url : "/app",
+    url: url.startsWith("/") && !url.startsWith("//") ? url : "/",
     tag: tag || "kinn-message",
   }));
 
