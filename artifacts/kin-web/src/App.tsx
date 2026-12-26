@@ -47,8 +47,12 @@ function Router() {
     }
   }, [hasAuthParams, location, setLocation]);
 
+  // The marketing domains must never render application screens. The PWA is served
+  // from its own app domain/project; unknown marketing-host paths stay in the
+  // marketing router instead of falling through to the app welcome screen.
   const isMarketingRoute =
-    !hasAuthParams &&
+    isMarketingHost ||
+    (!hasAuthParams &&
     (location === "/landing" ||
      location === "/terms" ||
      location === "/download" ||
@@ -57,7 +61,7 @@ function Router() {
      location.startsWith("/features/") ||
      location === "/group-dating" ||
      location.startsWith("/invite/") ||
-     (isMarketingHost && location === "/"));
+     location === "/");
 
   if (isMarketingRoute) {
     return (
