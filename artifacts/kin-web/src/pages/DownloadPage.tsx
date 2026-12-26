@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Download, ExternalLink, Smartphone, Apple, Monitor, Laptop, ArrowUpRight, Globe, CheckCircle2 } from "lucide-react";
+import { Download, ExternalLink, Smartphone, Apple, Monitor, Laptop, Globe } from "lucide-react";
 
 const APP_URL = "https://app.kinn.ink/welcome";
 const LATEST_APK_URL = "https://github.com/htuyishi-hub/kin/releases/latest/download/app-release.apk";
