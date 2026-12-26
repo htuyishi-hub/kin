@@ -78,6 +78,7 @@ function Router() {
             <Route path="/support" component={SupportPage} />
             <Route path="/download" component={DownloadPage} />
             <Route path="/invite/:code" component={InviteLinkPage} />
+            <Route component={NotFound} />
           </Switch>
         </div>
         <Footer />
