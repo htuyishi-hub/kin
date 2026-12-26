@@ -681,61 +681,70 @@ export interface ProfileRoutingResult {
  * Education and occupation are optional; two photos and an intent are required.
  */
 export async function fetchProfileRouting(userId: string): Promise<ProfileRoutingResult> {
-  const fallback: ProfileRoutingResult = {
-    onboardingComplete: false,
-    hasName: false,
-    hasPersonal: false,
-    hasOccupation: false,
-    isUrStudent: false,
-    isVerified: false,
-    accountStatus: 'active',
-    nextRoute: '/(onboarding)/personal',
-  };
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, date_of_birth, gender, faculty, primary_intent, onboarding_complete, selfie_status, account_status')
+    .eq('id', userId)
+    .maybeSingle();
 
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, date_of_birth, gender, occupation, primary_intent, onboarding_complete, selfie_status, account_status')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (error || !data) return fallback;
-
-    const hasPersonal = Boolean(
-      data.full_name?.trim() && data.date_of_birth && data.gender?.trim()
-    );
-    const hasIntent = Boolean(data.primary_intent?.trim());
-    const { count: photoCount, error: photosError } = await supabase
-      .from('profile_photos')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId);
-    const savedPhotoCount = photosError ? 0 : (photoCount ?? 0);
-    const onboardingComplete = Boolean(
-      data.onboarding_complete && hasPersonal && hasIntent && savedPhotoCount >= 2
-    );
-    const accountStatus = data.account_status || 'active';
-    const isVerified = data.selfie_status === 'verified';
-
-    let nextRoute = '/(tabs)';
-    if (accountStatus === 'banned' || accountStatus === 'suspended') {
-      nextRoute = '/(onboarding)/appeal';
-    } else if (!hasPersonal) {
-      nextRoute = '/(onboarding)/personal';
-    } else if (!hasIntent || savedPhotoCount < 2 || !data.onboarding_complete) {
-      nextRoute = '/(onboarding)/occupation';
-    }
-
-    return {
-      onboardingComplete,
-      hasName: Boolean(data.full_name?.trim()),
-      hasPersonal,
-      hasOccupation: Boolean(data.occupation),
-      isUrStudent: false,
-      isVerified,
-      accountStatus,
-      nextRoute,
-    };
-  } catch {
-    return fallback;
+  // A genuinely missing profile is a normal first-time onboarding state.
+  // A query error is not: surface it so the caller can show a retryable error
+  // instead of misrouting a returning member into onboarding.
+  if (error) {
+    throw new Error(`Could not load your KINN profile: ${error.message}`);
   }
+
+  if (!data) {
+    return {
+      onboardingComplete: false,
+      hasName: false,
+      hasPersonal: false,
+      hasOccupation: false,
+      isUrStudent: false,
+      isVerified: false,
+      accountStatus: 'active',
+      nextRoute: '/(onboarding)/personal',
+    };
+  }
+
+  const hasPersonal = Boolean(
+    data.full_name?.trim() && data.date_of_birth && data.gender?.trim()
+  );
+  const hasIntent = Boolean(data.primary_intent?.trim());
+
+  const { count: photoCount, error: photosError } = await supabase
+    .from('profile_photos')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId);
+
+  if (photosError) {
+    throw new Error(`Could not verify your KINN profile photos: ${photosError.message}`);
+  }
+
+  const savedPhotoCount = photoCount ?? 0;
+  const onboardingComplete = Boolean(
+    data.onboarding_complete && hasPersonal && hasIntent && savedPhotoCount >= 2
+  );
+  const accountStatus = data.account_status || 'active';
+  const isVerified = data.selfie_status === 'verified';
+
+  let nextRoute = '/(tabs)';
+  if (accountStatus === 'banned' || accountStatus === 'suspended') {
+    nextRoute = '/(onboarding)/appeal';
+  } else if (!hasPersonal) {
+    nextRoute = '/(onboarding)/personal';
+  } else if (!hasIntent || savedPhotoCount < 2 || !data.onboarding_complete) {
+    nextRoute = '/(onboarding)/occupation';
+  }
+
+  return {
+    onboardingComplete,
+    hasName: Boolean(data.full_name?.trim()),
+    hasPersonal,
+    hasOccupation: Boolean(data.faculty),
+    isUrStudent: false,
+    isVerified,
+    accountStatus,
+    nextRoute,
+  };
 }
