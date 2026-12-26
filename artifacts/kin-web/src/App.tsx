@@ -61,7 +61,7 @@ function Router() {
      location.startsWith("/features/") ||
      location === "/group-dating" ||
      location.startsWith("/invite/") ||
-     location === "/");
+     location === "/"));
 
   if (isMarketingRoute) {
     return (
