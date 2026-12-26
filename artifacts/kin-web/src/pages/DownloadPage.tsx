@@ -2,8 +2,8 @@ import React from "react";
 import { Link } from "wouter";
 import { Download, ExternalLink, Smartphone, Apple } from "lucide-react";
 
-const INSTALL_URL = "https://app.kinn.ink/?install=1";
-const APP_URL = "https://app.kinn.ink/";
+const INSTALL_URL = "https://ap.kinn.ink/?install=1";
+const APP_URL = "https://ap.kinn.ink/";
 const LATEST_APK_URL = "https://github.com/htuyishi-hub/kin/releases/latest/download/app-release.apk";
 const LATEST_RELEASE_URL = "https://github.com/htuyishi-hub/kin/releases/latest";
 
