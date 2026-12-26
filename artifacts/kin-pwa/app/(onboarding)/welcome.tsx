@@ -22,8 +22,6 @@ import { Colors } from '@/constants/colors';
 import { KLogo } from '@/components/KLogo';
 import { ensureSkiaReady } from '@/utils/loadSkia';
 import { WELCOME_CONFIG } from '@/constants/welcomeConfig';
-import { useAuth } from '@/contexts/AuthContext';
-import { fetchProfileRouting } from '@/services/authService';
 
 const ShadowCanvas = lazy(async () => {
   await ensureSkiaReady();
@@ -95,7 +93,6 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { t } = useTranslation();
-  const { token, userId, isLoading: authLoading } = useAuth();
   const [currentLang, setCurrentLang] = useState<SupportedLanguage>(getCurrentLanguage());
   const [logoComplete, setLogoComplete] = useState(false);
   const animationTextOpacity = useSharedValue(0);
@@ -105,21 +102,6 @@ export default function WelcomeScreen() {
   const actionsRevealDelay = 1450 + Math.max(0, taglineWordCount - 1) * 260 + 620;
   const stageHeight = Math.min(205, Math.max(142, height * 0.22));
   const titleSize = Math.min(40, Math.max(32, width * 0.103));
-
-  useEffect(() => {
-    if (authLoading || !token || !userId) return;
-    let active = true;
-    fetchProfileRouting(userId)
-      .then((routing) => {
-        if (active) router.replace(routing.nextRoute as any);
-      })
-      .catch((error) => {
-        console.warn('[Welcome] Could not resolve signed-in profile:', error);
-      });
-    return () => {
-      active = false;
-    };
-  }, [authLoading, token, userId]);
 
   // Reveal the welcome copy only after the first complete KN animation,
   // matching the web welcome screen. The native canvas continues looping behind it.
