@@ -33,7 +33,7 @@ export async function signInWithGoogle(): Promise<AuthResult> {
   try {
     const redirectUrl = typeof window !== 'undefined'
       ? `${window.location.origin}/auth/callback`
-      : 'https://app.kinn.ink/auth/callback';
+      : 'https://ap.kinn.ink/auth/callback';
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

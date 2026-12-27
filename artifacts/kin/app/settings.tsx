@@ -185,7 +185,7 @@ export default function SettingsScreen() {
   const requestPasswordReset = async () => {
     const email = token ? (await supabase.auth.getUser()).data.user?.email : null;
     if (!email) { Alert.alert("Email unavailable", "This account does not have an email address available for password recovery."); return; }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: "https://app.kinn.ink/reset-password" });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: "https://ap.kinn.ink/reset-password" });
     if (error) Alert.alert("Couldn't send reset email", error.message);
     else Alert.alert("Check your email", `We sent a password reset link to ${email}.`);
   };

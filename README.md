@@ -4,7 +4,7 @@ KINN is an adult-focused dating and social connection platform being developed w
 
 **Project status:** Active development. A successful build confirms that the relevant code compiles and bundles; it does not, by itself, certify production behaviour or end-to-end functionality.
 
-- **Web app:** https://app.kinn.ink
+- **Web app:** https://ap.kinn.ink
 - **Primary development repository:** https://github.com/Honore23/kin
 - **Deployment mirror:** https://github.com/htuyishi-hub/kin
 
