@@ -33,6 +33,9 @@ self.addEventListener("push", (event) => {
     badge: "/pwa-icon.png",
     tag: typeof payload.tag === "string" ? payload.tag : "kinn-update",
     renotify: true,
+    // Supported browsers (notably Android Chromium) can vibrate for web push.
+    // The OS/browser still controls whether vibration and notification sound are enabled.
+    vibrate: [250, 120, 250],
     data: { url: typeof payload.url === "string" ? payload.url : "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
