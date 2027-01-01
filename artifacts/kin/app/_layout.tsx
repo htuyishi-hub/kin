@@ -79,10 +79,14 @@ async function registerPushToken(token: string | null) {
   try {
     // Android requires a notification channel before the permission prompt.
     if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync("default", {
-        name: "KINN notifications",
+      // Use a new channel ID so Android devices that already created the old
+      // channel receive the sound/vibration defaults instead of immutable old settings.
+      await Notifications.setNotificationChannelAsync("kinn-alerts-v2", {
+        name: "KINN alerts",
         importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
+        sound: "default",
+        enableVibrate: true,
+        vibrationPattern: [0, 250, 150, 250],
       });
     }
 

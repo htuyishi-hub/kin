@@ -25,6 +25,7 @@ export async function sendPushNotification({
     data,
     sound: "default",
     priority: "high",
+    channelId: "kinn-alerts-v2",
   };
 
   try {
