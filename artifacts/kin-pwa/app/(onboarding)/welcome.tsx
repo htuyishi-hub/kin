@@ -20,6 +20,7 @@ import { useTranslation, changeLanguage, getCurrentLanguage, type SupportedLangu
 
 import { Colors } from '@/constants/colors';
 import { KLogo } from '@/components/KLogo';
+import { InstallExperience } from '@/components/InstallExperience';
 import { ensureSkiaReady } from '@/utils/loadSkia';
 import { WELCOME_CONFIG } from '@/constants/welcomeConfig';
 
@@ -221,6 +222,7 @@ export default function WelcomeScreen() {
                 onSignIn={() => router.push('/(onboarding)/sign-in')}
               />
             </View>
+            <InstallExperience />
           </View>
         )}
       </View>
