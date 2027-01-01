@@ -26,7 +26,6 @@ import { initI18n, changeLanguage, type SupportedLanguage } from "@workspace/i18
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { InstallExperience } from "@/components/InstallExperience";
 
 const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_URL ??
@@ -232,7 +231,6 @@ function RootLayoutNav() {
     <>
       <StatusBar style="light" />
       <PushRegistrar />
-      <InstallExperience />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" />
