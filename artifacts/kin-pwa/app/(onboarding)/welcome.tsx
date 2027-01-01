@@ -222,7 +222,6 @@ export default function WelcomeScreen() {
                 onSignIn={() => router.push('/(onboarding)/sign-in')}
               />
             </View>
-            <InstallExperience />
           </View>
         )}
       </View>
