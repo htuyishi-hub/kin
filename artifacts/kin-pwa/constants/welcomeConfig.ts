@@ -52,7 +52,7 @@ export const WELCOME_CONFIG = {
   },
   kForm: {
     centerRatio:          0.33,
-    heightRatio:          0.16,
+    heightRatio:          0.30,
     yOffsetAboveGround:    250,
     strokeWidth:           12,
     stemPoints:            24,
