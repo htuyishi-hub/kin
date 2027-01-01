@@ -224,6 +224,7 @@ export default function WelcomeScreen() {
             </View>
           </View>
         )}
+        <InstallExperience />
       </View>
     </View>
   );
