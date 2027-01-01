@@ -66,13 +66,13 @@ export const formatRwandanPhone = formatInternationalPhone;
  */
 export async function signInWithGoogle(): Promise<AuthResult> {
   try {
-    // The installed PWA must return to its own deployed origin.
-    // Linking.createURL() can produce an Expo/deep-link URL on web, which
-    // sends browser OAuth back to the wrong application or Supabase Site URL.
-    // Keep the native deep-link unchanged for Android/iOS.
+    // Production browser OAuth must always return to the canonical PWA host.
+    // Do not derive this from window.location.origin: users may arrive through
+    // an old Vercel deployment hostname, which does not own the production
+    // callback route. Native Android/iOS continue using the kin:// deep link.
     const redirectUrl =
-      Platform.OS === 'web' && typeof window !== 'undefined'
-        ? new URL('/callback', window.location.origin).toString()
+      Platform.OS === 'web'
+        ? 'https://ap.kinn.ink/callback'
         : Linking.createURL('callback');
 
     const { data, error } = await supabase.auth.signInWithOAuth({
