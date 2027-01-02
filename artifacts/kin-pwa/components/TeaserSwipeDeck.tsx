@@ -569,7 +569,7 @@ export function TeaserSwipeDeck({
           accessibilityRole="button"
           accessibilityLabel={fullScreenPhoto ? "Exit full-screen photo" : "View full-screen photo"}
           activeOpacity={0.85}
-          style={{ position: "absolute", top: 12, right: 12, zIndex: 80, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(13,17,23,0.82)", borderWidth: 1, borderColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" }}
+          style={{ position: "absolute", top: 62, right: 12, zIndex: 80, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(13,17,23,0.82)", borderWidth: 1, borderColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" }}
         >
           <Feather name={fullScreenPhoto ? "minimize-2" : "maximize-2"} size={19} color={Colors.bone} />
         </TouchableOpacity>
