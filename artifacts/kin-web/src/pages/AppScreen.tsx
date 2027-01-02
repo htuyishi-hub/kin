@@ -358,7 +358,7 @@ export default function AppScreen() {
     setIsSelfieVerified(Boolean(data.isVerified || data.selfieStatus === 'verified'));
     setIsIncognito(Boolean(data.isIncognito));
     const photoCount = Number(data.photoCount ?? data.photo_count ?? 0);
-    if (nextAccountStatus !== 'banned' && (photoCount < 2 || !data.onboardingComplete)) {
+    if (nextAccountStatus !== 'banned' && (photoCount < 3 || !data.onboardingComplete)) {
       setLocation('/onboarding/occupation');
     }
   }, [token, setLocation]);
@@ -3226,7 +3226,7 @@ export default function AppScreen() {
 
   const profileCompletionItems = [
     { label: 'Name and basic details', complete: Boolean(marriageProfile?.fullName && marriageProfile?.dateOfBirth && marriageProfile?.gender) },
-    { label: 'Profile photos (at least 2)', complete: Number(marriageProfile?.photoCount ?? managedPhotos.length) >= 2 },
+    { label: 'Profile photos (at least 3)', complete: Number(marriageProfile?.photoCount ?? managedPhotos.length) >= 3 },
     { label: 'Bio', complete: Boolean(marriageProfile?.bio?.trim()) },
     { label: 'Interests', complete: Array.isArray(marriageProfile?.tags) && marriageProfile.tags.length > 0 },
     { label: 'Relationship intention', complete: Boolean(marriageProfile?.primaryIntent) },
