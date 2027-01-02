@@ -813,7 +813,6 @@ export default function ProfileScreen() {
   const handleAvatarUpload = (publicUrl: string, storagePath: string, photoId?: string) => {
     setPrimaryPhotoUrl(publicUrl);
     setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, id: photoId ?? s.id, publicUrl, storagePath, isPrimary: true } : s));
-    void queryClient.invalidateQueries({ queryKey: [\"/api/me/photos\"] });
   };
 
   useEffect(() => {
