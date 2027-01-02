@@ -142,7 +142,7 @@ export default function OccupationScreen() {
       setError(t("onboarding.occupation.selectIntent"));
       return;
     }
-    if (photoCount < 2) {
+    if (photoCount < 3) {
       setError(t("onboarding.occupation.photoRequired"));
       return;
     }
@@ -217,7 +217,7 @@ export default function OccupationScreen() {
             }}
           />
         )}
-        <Text style={[styles.photoCount, { color: photoCount >= 2 ? colors.primary : colors.mutedForeground }]}>
+        <Text style={[styles.photoCount, { color: photoCount >= 3 ? colors.primary : colors.mutedForeground }]}>
           {photoCount}/6 · {t("onboarding.occupation.minimumPhotos")}
         </Text>
       </View>
