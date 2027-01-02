@@ -124,7 +124,7 @@
       "city": "AGACE / UMUJI",
       "cityPlaceholder": "Andika agace cyangwa umujyi utuyemo",
       "lookingFor": "URASHAKA IKI?",
-      "photoLabel": "Amafoto yawe",
+      "photoLabel": "Ifoto y’umwirondoro n’andi mafoto",
       "uploadPhoto": "Shyiraho Ifoto",
       "photoUploaded": "Ifoto yagiye",
       "photoRequired": "Shyiraho ifoto imwe y'umwirondoro n'andi mafoto abiri kugira ngo ukomeze.",
@@ -134,7 +134,7 @@
       "newFriends": "Inshuti nshya",
       "figuringItOut": "Ndacyatekereza icyo nshaka",
       "intentHint": "Ibyo uhisemo bidufasha gushyira imbere abantu bashobora guhuza nawe. Ntibikubuza kubona, gukunda cyangwa kuvugana n'abandi.",
-      "photoHint": "Shyiraho ifoto imwe y'umwirondoro n'andi mafoto abiri agaragara neza. Ushobora kongeraho agera kuri atandatu.",
+      "photoHint": "Banza ushyireho ifoto igaragara neza y'umwirondoro, wongeremo andi mafoto abiri. Ushobora kugira amafoto atandatu yose hamwe.",
       "minimumPhotos": "Hasabwa ifoto y'umwirondoro n'andi mafoto abiri",
       "personalDetailsRequired": "Uzuza amazina yawe, igitsina n'itariki y'amavuko mbere yo gukomeza."
     },
