@@ -190,7 +190,7 @@ export default function OnboardingOccupation() {
   }
 
   async function removePhoto(photo: PhotoSlot) {
-    if (!photo.id || photoCount <= 2 || uploadingPhotos) return;
+    if (!photo.id || photoCount <= 3 || uploadingPhotos) return;
     if (!window.confirm('Remove this photo from your profile?')) return;
     const response = await apiFetch(`/api/media/photo/${encodeURIComponent(photo.id)}`, { method: 'DELETE' });
     if (!response.ok) {
@@ -284,7 +284,7 @@ export default function OnboardingOccupation() {
               <h2 className="text-xs uppercase tracking-wider font-semibold text-[#A8A49E]">{t('onboarding.occupation.photoLabel')}</h2>
               <p className="text-sm text-[#A8A49E] mt-1">{t('onboarding.occupation.photoHint')}</p>
             </div>
-            <span className={`text-xs font-semibold ${photoCount >= 2 ? 'text-[#3FB950]' : 'text-[#A8A49E]'}`}>{photoCount}/6</span>
+            <span className={`text-xs font-semibold ${photoCount >= 3 ? 'text-[#3FB950]' : 'text-[#A8A49E]'}`}>{photoCount}/6</span>
           </div>
           <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handlePhotoSelection} className="hidden" />
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
@@ -311,7 +311,7 @@ export default function OnboardingOccupation() {
         </section>
 
         {error ? <p role="alert" className="text-sm text-[#FF6B6B]">{error}</p> : null}
-        <button type="submit" disabled={pending || uploadingPhotos || loadingPhotos || !intent || photoCount < 2} className="w-full h-14 rounded-full bg-[#E94057] text-white font-bold text-base disabled:opacity-40 flex items-center justify-center gap-2">
+        <button type="submit" disabled={pending || uploadingPhotos || loadingPhotos || !intent || photoCount < 3} className="w-full h-14 rounded-full bg-[#E94057] text-white font-bold text-base disabled:opacity-40 flex items-center justify-center gap-2">
           {pending ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
           {t('onboarding.occupation.finish')}
         </button>
