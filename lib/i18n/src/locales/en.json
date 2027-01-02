@@ -127,15 +127,15 @@
       "photoLabel": "Profile photos",
       "uploadPhoto": "Upload Photo",
       "photoUploaded": "Photo ready",
-      "photoRequired": "Add at least two profile photos to continue.",
+      "photoRequired": "Add one profile picture and two additional photos to continue.",
       "finish": "Continue to KINN",
       "longTermOpenShort": "Long-term, open to short",
       "shortTermOpenLong": "Short-term, open to long",
       "newFriends": "New friends",
       "figuringItOut": "Still figuring it out",
       "intentHint": "Your choice helps us prioritise relevant introductions. It never limits who you can discover, like or connect with.",
-      "photoHint": "Add at least two clear photos. You can add up to six.",
-      "minimumPhotos": "At least two photos are required",
+      "photoHint": "Add one clear profile picture and two additional photos. You can add up to six.",
+      "minimumPhotos": "One profile picture and two additional photos are required",
       "personalDetailsRequired": "Please complete your name, gender and date of birth before continuing."
     },
     "ur": {
