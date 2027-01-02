@@ -225,9 +225,9 @@ export default function OccupationScreen() {
       {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
 
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: colors.primary, opacity: isPending || photosLoading || !intent || photoCount < 2 ? 0.5 : 1 }]}
+        style={[styles.button, { backgroundColor: colors.primary, opacity: isPending || photosLoading || !intent || photoCount < 3 ? 0.5 : 1 }]}
         onPress={handleNext}
-        disabled={isPending || photosLoading || !intent || photoCount < 2}
+        disabled={isPending || photosLoading || !intent || photoCount < 3}
         activeOpacity={0.85}
       >
         {isPending ? (
