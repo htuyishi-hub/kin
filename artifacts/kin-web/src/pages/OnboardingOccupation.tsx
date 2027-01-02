@@ -222,7 +222,7 @@ export default function OnboardingOccupation() {
       setError(t('onboarding.occupation.selectIntent'));
       return;
     }
-    if (photoCount < 2) {
+    if (photoCount < 3) {
       setError(t('onboarding.occupation.photoRequired'));
       return;
     }
@@ -307,7 +307,7 @@ export default function OnboardingOccupation() {
             {uploadingPhotos ? 'Uploading…' : 'Add photos'}
           </button>
           {loadingPhotos ? <p className="text-xs text-[#8B949E] mt-2">Loading your saved photos…</p> : null}
-          {photoCount < 2 ? <p className="text-xs text-[#E94057] mt-2">{t('onboarding.occupation.minimumPhotos')}</p> : null}
+          {photoCount < 3 ? <p className="text-xs text-[#E94057] mt-2">{t('onboarding.occupation.minimumPhotos')}</p> : null}
         </section>
 
         {error ? <p role="alert" className="text-sm text-[#FF6B6B]">{error}</p> : null}
