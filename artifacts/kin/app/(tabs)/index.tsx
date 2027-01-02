@@ -32,19 +32,7 @@ export default function DiscoverScreen() {
   const navigation = useNavigation<any>();
   const { token } = useAuth();
   const [chromeVisible, setChromeVisible] = useState(false);
-  useEffect(() => {
-    navigation.setOptions({
-      tabBarStyle: chromeVisible ? {
-        backgroundColor: Colors.ink,
-        borderTopColor: Colors.divider,
-        borderTopWidth: 1,
-        height: Platform.OS === "ios" ? 80 : 64,
-        paddingBottom: Platform.OS === "ios" ? 24 : 10,
-        paddingTop: 8,
-        elevation: 0,
-      } : { display: "none" },
-    });
-  }, [chromeVisible, navigation]);
+  const [fullScreenPhoto, setFullScreenPhoto] = useState(false);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("blur", () => setChromeVisible(false));
@@ -490,8 +478,10 @@ export default function DiscoverScreen() {
           )}
           <TeaserSwipeDeck
             candidates={candidates}
-            immersive={!chromeVisible}
+            immersive={fullScreenPhoto}
             showControls={chromeVisible}
+            fullScreenPhoto={fullScreenPhoto}
+            onToggleFullScreenPhoto={() => setFullScreenPhoto((current) => !current)}
             browseOnly={swipesRemaining <= 0}
             bottomInset={insets.bottom}
             onSwipeRight={handleSwipeRight}
