@@ -142,7 +142,7 @@ export default function OccupationScreen() {
       setError(t("onboarding.occupation.selectIntent"));
       return;
     }
-    if (photoCount < 2) {
+    if (photoCount < 3) {
       setError(t("onboarding.occupation.photoRequired"));
       return;
     }
@@ -217,7 +217,7 @@ export default function OccupationScreen() {
             }}
           />
         )}
-        <Text style={[styles.photoCount, { color: photoCount >= 2 ? colors.primary : colors.mutedForeground }]}>
+        <Text style={[styles.photoCount, { color: photoCount >= 3 ? colors.primary : colors.mutedForeground }]}>
           {photoCount}/6 · {t("onboarding.occupation.minimumPhotos")}
         </Text>
       </View>
@@ -225,9 +225,9 @@ export default function OccupationScreen() {
       {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
 
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: colors.primary, opacity: isPending || photosLoading || !intent || photoCount < 2 ? 0.5 : 1 }]}
+        style={[styles.button, { backgroundColor: colors.primary, opacity: isPending || photosLoading || !intent || photoCount < 3 ? 0.5 : 1 }]}
         onPress={handleNext}
-        disabled={isPending || photosLoading || !intent || photoCount < 2}
+        disabled={isPending || photosLoading || !intent || photoCount < 3}
         activeOpacity={0.85}
       >
         {isPending ? (

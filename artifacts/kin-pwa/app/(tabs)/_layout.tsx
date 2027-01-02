@@ -2,6 +2,7 @@ import { Tabs, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import { Platform, View, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "@workspace/i18n";
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +13,8 @@ function TabIcon({ name, color, size }: { name: any; color: string; size: number
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, Platform.OS === "web" ? 18 : 10);
   const { t } = useTranslation();
   const { token, isLoading: authLoading, signOut } = useAuth();
   const { data: profile, isLoading: profileLoading, error: profileError } = useGetMe({
@@ -46,7 +49,7 @@ export default function TabLayout() {
     }
     const photoCount = Number((profile as any).photoCount ?? (profile as any).photo_count ?? 0);
     const onboardingComplete = Boolean((profile as any).onboardingComplete ?? (profile as any).onboarding_complete);
-    if (photoCount < 2 || !onboardingComplete) {
+    if (photoCount < 3 || !onboardingComplete) {
       router.replace("/(onboarding)/occupation");
     }
   }, [authLoading, token, profileLoading, profileError, profile, signOut]);
@@ -59,9 +62,9 @@ export default function TabLayout() {
           backgroundColor: Colors.ink,
           borderTopColor: Colors.divider,
           borderTopWidth: 1,
-          height: Platform.OS === "ios" ? 80 : 64,
-          paddingBottom: Platform.OS === "ios" ? 24 : 10,
-          paddingTop: 8,
+          height: 58 + bottomPadding,
+          paddingBottom: bottomPadding,
+          paddingTop: 6,
           elevation: 0,
         },
         tabBarActiveTintColor: Colors.trust,

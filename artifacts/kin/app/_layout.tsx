@@ -207,7 +207,7 @@ function RootLayoutNav() {
         (currentProfile as any).primaryIntent ??
         (currentProfile as any).primary_intent
       );
-      if (photoCount < 2 || !onboardingComplete || !hasIntent) {
+      if (photoCount < 3 || !onboardingComplete || !hasIntent) {
         router.replace("/(onboarding)/occupation");
       }
     }

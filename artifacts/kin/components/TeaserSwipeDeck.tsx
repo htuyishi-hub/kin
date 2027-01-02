@@ -91,6 +91,8 @@ interface TeaserSwipeDeckProps {
   goldenBidsRemaining?: number;
   onRefresh?: () => void;
   immersive?: boolean;
+  fullScreenPhoto?: boolean;
+  onToggleFullScreenPhoto?: () => void;
   bottomInset?: number;
   showControls?: boolean;
   browseOnly?: boolean;
@@ -226,6 +228,8 @@ export function TeaserSwipeDeck({
   goldenBidsRemaining = 3,
   onRefresh,
   immersive = false,
+  fullScreenPhoto = false,
+  onToggleFullScreenPhoto,
   bottomInset = 0,
   showControls = false,
   browseOnly = false,
@@ -559,6 +563,17 @@ export function TeaserSwipeDeck({
 
   return (
     <View style={[styles.container, immersive && styles.immersiveContainer]}>
+      {onToggleFullScreenPhoto && (
+        <TouchableOpacity
+          onPress={onToggleFullScreenPhoto}
+          accessibilityRole="button"
+          accessibilityLabel={fullScreenPhoto ? "Exit full-screen photo" : "View full-screen photo"}
+          activeOpacity={0.85}
+          style={{ position: "absolute", top: 62, right: 12, zIndex: 80, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(13,17,23,0.82)", borderWidth: 1, borderColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" }}
+        >
+          <Feather name={fullScreenPhoto ? "minimize-2" : "maximize-2"} size={19} color={Colors.bone} />
+        </TouchableOpacity>
+      )}
       {/* Background card preview */}
       {nextCandidate && (
         <View style={[styles.card, styles.nextCard]}>
@@ -1118,9 +1133,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
   },
   card: {
-    width: SCREEN_WIDTH - 32,
-    height: SCREEN_HEIGHT * 0.65,
-    borderRadius: 24,
+    width: SCREEN_WIDTH - 12,
+    height: SCREEN_HEIGHT * 0.82,
+    borderRadius: 18,
     backgroundColor: Colors.ink,
     overflow: "hidden",
     position: "relative",

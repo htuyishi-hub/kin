@@ -124,7 +124,7 @@ router.delete("/me/photos/:photoId", requireAuth, async (req, res) => {
     const currentPhotos = await tx.select()
       .from(profilePhotosTable)
       .where(eq(profilePhotosTable.userId, userId));
-    if (currentPhotos.length <= 2) return { kind: "minimum" as const };
+    if (currentPhotos.length <= 3) return { kind: "minimum" as const };
     const [deleted] = await tx.delete(profilePhotosTable)
       .where(and(eq(profilePhotosTable.id, String(photoId)), eq(profilePhotosTable.userId, userId)))
       .returning();
@@ -145,7 +145,7 @@ router.delete("/me/photos/:photoId", requireAuth, async (req, res) => {
     res.status(400).json({
       error: "minimum_photos_required",
       code: "MINIMUM_PHOTOS_REQUIRED",
-      message: "Keep at least two profile photos. Upload a replacement before deleting this one.",
+      message: "Keep at least three profile photos: one profile picture and two additional photos. Upload a replacement before deleting this one.",
     });
     return;
   }

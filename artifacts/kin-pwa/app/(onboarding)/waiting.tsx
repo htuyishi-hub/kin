@@ -24,7 +24,7 @@ export default function WaitingScreen() {
       return;
     }
     if (!isLoading && profile && !restricted) {
-      router.replace(photoCount < 2 || !onboardingComplete ? "/(onboarding)/occupation" : "/(tabs)");
+      router.replace(photoCount < 3 || !onboardingComplete ? "/(onboarding)/occupation" : "/(tabs)");
     }
   }, [isLoading, profile, profileMissing, restricted, photoCount, onboardingComplete]);
 

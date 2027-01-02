@@ -810,9 +810,10 @@ export default function ProfileScreen() {
     return () => { active = false; };
   }, [token, apiBaseUrl]);
 
-  const handleAvatarUpload = (publicUrl: string, storagePath: string) => {
+  const handleAvatarUpload = (publicUrl: string, storagePath: string, photoId?: string) => {
     setPrimaryPhotoUrl(publicUrl);
-    setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, publicUrl, storagePath } : s));
+    setPhotoSlots(prev => prev.map(s => s.sortOrder === 0 ? { ...s, id: photoId ?? s.id, publicUrl, storagePath, isPrimary: true } : s));
+    void queryClient.invalidateQueries({ queryKey: [\"/api/me/photos\"] });
   };
 
   useEffect(() => {
@@ -998,7 +999,7 @@ export default function ProfileScreen() {
 
   const profileCompletionItems = [
     { label: t("profile.completionBasics"), complete: Boolean(profile?.fullName && profile?.age) },
-    { label: t("profile.completionPhotos"), complete: photoSlots.filter((photo) => photo.id).length >= 2 },
+    { label: t("profile.completionPhotos"), complete: photoSlots.filter((photo) => photo.id).length >= 3 },
     { label: t("profile.completionBio"), complete: Boolean(bioText.trim()) },
     { label: t("profile.completionInterests"), complete: selectedTags.length > 0 },
     { label: t("profile.completionVoice"), complete: Boolean((profile as any)?.voiceIntroPath || (profile as any)?.voiceBioUrl) },

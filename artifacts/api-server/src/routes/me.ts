@@ -309,11 +309,11 @@ router.patch("/me", requireAuth, async (req, res) => {
       .select({ count: sql<number>`count(*)::int` })
       .from(profilePhotosTable)
       .where(eq(profilePhotosTable.userId, userId));
-    if ((photoRow?.count ?? 0) < 2) {
+    if ((photoRow?.count ?? 0) < 3) {
       res.status(400).json({
         error: "photo_required",
         code: "PHOTO_REQUIRED",
-        message: "At least 2 profile photos are required.",
+        message: "One profile picture and two additional photos are required.",
       });
       return;
     }
@@ -465,7 +465,7 @@ router.post("/me/onboarding", requireAuth, async (req, res) => {
     res.status(400).json({
       error: "photo_required",
       code: "PHOTO_REQUIRED",
-      message: "At least 2 profile photos are required before using KINN.",
+      message: "One profile picture and two additional photos are required before using KINN.",
     });
     return;
   }

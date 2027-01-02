@@ -61,7 +61,7 @@ export default function IndexScreen() {
 
     const photoCount = Number((profile as any)?.photoCount ?? (profile as any)?.photo_count ?? 0);
     const onboardingComplete = Boolean((profile as any)?.onboardingComplete ?? (profile as any)?.onboarding_complete);
-    if (photoCount < 2 || !onboardingComplete) {
+    if (photoCount < 3 || !onboardingComplete) {
       router.replace("/(onboarding)/occupation");
       return;
     }

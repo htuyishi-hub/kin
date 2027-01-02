@@ -717,7 +717,7 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
       .eq('user_id', userId);
     const savedPhotoCount = photosError ? 0 : (photoCount ?? 0);
     const onboardingComplete = Boolean(
-      data.onboarding_complete && hasPersonal && hasIntent && savedPhotoCount >= 2
+      data.onboarding_complete && hasPersonal && hasIntent && savedPhotoCount >= 3
     );
     const accountStatus = data.account_status || 'active';
     const isVerified = data.selfie_status === 'verified';
@@ -727,7 +727,7 @@ export async function fetchProfileRouting(userId: string): Promise<ProfileRoutin
       nextRoute = '/(onboarding)/appeal';
     } else if (!hasPersonal) {
       nextRoute = '/(onboarding)/personal';
-    } else if (!hasIntent || savedPhotoCount < 2 || !data.onboarding_complete) {
+    } else if (!hasIntent || savedPhotoCount < 3 || !data.onboarding_complete) {
       nextRoute = '/(onboarding)/occupation';
     }
 
