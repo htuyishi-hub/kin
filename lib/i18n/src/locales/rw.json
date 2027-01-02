@@ -127,15 +127,15 @@
       "photoLabel": "Amafoto yawe",
       "uploadPhoto": "Shyiraho Ifoto",
       "photoUploaded": "Ifoto yagiye",
-      "photoRequired": "Shyiraho nibura amafoto abiri kugira ngo ukomeze.",
+      "photoRequired": "Shyiraho ifoto imwe y'umwirondoro n'andi mafoto abiri kugira ngo ukomeze.",
       "finish": "Komeza kuri KINN",
       "longTermOpenShort": "Igihe kirekire, ariko yemera n'igihe gito",
       "shortTermOpenLong": "Igihe gito, ariko yemera n'igihe kirekire",
       "newFriends": "Inshuti nshya",
       "figuringItOut": "Ndacyatekereza icyo nshaka",
       "intentHint": "Ibyo uhisemo bidufasha gushyira imbere abantu bashobora guhuza nawe. Ntibikubuza kubona, gukunda cyangwa kuvugana n'abandi.",
-      "photoHint": "Shyiraho nibura amafoto abiri agaragara neza. Ushobora kongeraho agera kuri atandatu.",
-      "minimumPhotos": "Hasabwa nibura amafoto abiri",
+      "photoHint": "Shyiraho ifoto imwe y'umwirondoro n'andi mafoto abiri agaragara neza. Ushobora kongeraho agera kuri atandatu.",
+      "minimumPhotos": "Hasabwa ifoto y'umwirondoro n'andi mafoto abiri",
       "personalDetailsRequired": "Uzuza amazina yawe, igitsina n'itariki y'amavuko mbere yo gukomeza."
     },
     "ur": {
