@@ -12,7 +12,7 @@ import { Colors } from '../constants/colors';
 type Props = {
   currentPhotoUrl: string | null;
   initials?:       string;
-  onUploadSuccess: (publicUrl: string, storagePath: string) => void;
+  onUploadSuccess: (publicUrl: string, storagePath: string, photoId?: string) => void;
   size?:           number;
 };
 
@@ -92,7 +92,7 @@ export function AvatarUpload({
       return;
     }
 
-    onUploadSuccess(result.signedUrl, result.storagePath);
+    onUploadSuccess(result.signedUrl, result.storagePath, result.photoId);
     Alert.alert('Photo uploaded', 'Your profile photo was uploaded successfully.');
   };
 
