@@ -594,7 +594,7 @@ router.post("/media/photo/confirm", requireAuth, async (req, res) => {
         AND full_name IS NOT NULL AND btrim(full_name) <> ''
         AND date_of_birth IS NOT NULL
         AND gender IS NOT NULL AND btrim(gender) <> ''
-        AND (SELECT count(*)::int FROM profile_photos WHERE user_id = ${userId}) >= 2
+        AND (SELECT count(*)::int FROM profile_photos WHERE user_id = ${userId}) >= 3
     `);
 
     res.status(201).json({
@@ -748,11 +748,11 @@ router.delete("/media/photo/:photoId", requireAuth, async (req, res) => {
   const currentPhotos = await db.select()
     .from(profilePhotosTable)
     .where(eq(profilePhotosTable.userId, userId));
-  if (currentPhotos.length <= 2) {
+  if (currentPhotos.length <= 3) {
     res.status(400).json({
       error: "minimum_photos_required",
       code: "MINIMUM_PHOTOS_REQUIRED",
-      message: "Keep at least two profile photos. Upload a replacement before deleting this one.",
+      message: "Keep at least three profile photos: one profile picture and two additional photos. Upload a replacement before deleting this one.",
     });
     return;
   }
